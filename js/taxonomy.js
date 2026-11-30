@@ -2,11 +2,219 @@
    /js/taxonomy.js — MyGolfLab
    Fuente única de verdad de las taxonomías del swing.
    Lo usan: coach-ai.html, library.html y dashboard.html
+
+   ── v2.0 · PASO 1 DE LA MIGRACIÓN A FALLAS ────────────────────
+   QUÉ CAMBIA
+   Se agrega el catálogo de FALLAS. Una falla es un defecto concreto
+   del swing ("las caderas se acercan a la pelota en la bajada"), a
+   diferencia de un componente, que es solo una categoría ("postura").
+
+   QUÉ NO CAMBIA
+   Nada de lo que ya había. Los 8 componentes, los pilares, los
+   errores de vuelo, las severidades, los colores y los validadores
+   quedan exactamente iguales. Las dos listas conviven.
+   Este archivo, por sí solo, NO modifica el comportamiento de
+   ninguna página: solo pone datos nuevos a disposición.
+
+   QUIÉN LO USA TODAVÍA
+   Nadie. Los pasos siguientes (motor, Coach IA, base de datos) van
+   a leer de acá. Por eso este paso no puede romper nada.
+
+   ── ORIGEN DEL CATÁLOGO ───────────────────────────────────────
+   21 fallas. 17 están nombradas en el contenido de la Biblioteca
+   de MyGolfLab; 4 se dedujeron de los drills que las atacan y
+   están marcadas como 'por_validar' hasta que Nico las revise.
+
+   ── LA JERARQUÍA DE PILARES ───────────────────────────────────
+   El orden BT > GF > KS > WC es una propuesta de trabajo, no un
+   hecho verificado en fuentes. Pendiente de validación de Nico.
+   Cambiar el orden en PILAR_ORDEN de abajo cambia la prioridad en
+   todo el sistema.
+
+   Sin template literals (el editor de GitHub los corrompe).
    ══════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
 
+  /* ── Orden de prioridad entre pilares. Menor número = más prioritario.
+        PENDIENTE: lo valida Nico. ─────────────────────────────── */
+  var PILAR_ORDEN = { BT: 1, GF: 2, KS: 3, WC: 4 };
+
+  /* ── CATÁLOGO DE FALLAS ─────────────────────────────────────────
+     Cada falla tiene:
+       tecnico    nombre estándar del golf. Es el que usa el Coach IA
+                  internamente y el que nunca debe variar.
+       simple     cómo se le dice al jugador. Sin ángulos ni jerga.
+       pilar      pilar PRINCIPAL. Define la prioridad. Uno solo.
+       relacion   otros pilares que toca. Para filtros y Biblioteca.
+       medicion   qué métrica del motor la comprueba, y de qué lado
+                  del rango. null = el motor todavía no la mide y
+                  depende del criterio del Coach IA.
+       vista      desde qué ángulo se ve: 'face', 'dtl' o 'ambas'.
+       estado     'confirmada'  — nombrada en la Biblioteca
+                  'por_validar' — deducida de los drills, falta Nico
+     ──────────────────────────────────────────────────────────── */
+  var FALLAS = {
+
+    /* ─── BT · BODY TILTS · el chasis ───────────────────────── */
+    early_extension: {
+      tecnico: 'Early extension',
+      simple: 'Tus caderas se acercan a la pelota en la bajada',
+      pilar: 'BT', relacion: ['BT', 'GF'],
+      medicion: { id: 'early_extension', lado: 'alto' },
+      vista: 'dtl', estado: 'confirmada'
+    },
+    reverse_spine: {
+      tecnico: 'Reverse spine',
+      simple: 'Tu torso se inclina hacia el objetivo en el tope del swing',
+      pilar: 'BT', relacion: ['BT'],
+      medicion: { id: 'inclinacion_top', lado: 'alto' },
+      vista: 'face', estado: 'confirmada'
+    },
+    standing_up: {
+      tecnico: 'Standing up',
+      simple: 'Te levantas en la bajada y pierdes la postura',
+      pilar: 'BT', relacion: ['BT'],
+      medicion: { id: 'perdida_columna', lado: 'alto' },
+      vista: 'dtl', estado: 'confirmada'
+    },
+    sway: {
+      tecnico: 'Sway',
+      simple: 'Te desplazas hacia atrás en la subida en vez de rotar',
+      pilar: 'BT', relacion: ['BT', 'GF'],
+      medicion: { id: 'sway_top', lado: 'alto' },
+      vista: 'face', estado: 'confirmada'
+    },
+    slide: {
+      tecnico: 'Slide',
+      simple: 'Te desplazas de más hacia el objetivo en la bajada',
+      pilar: 'BT', relacion: ['BT', 'GF'],
+      medicion: { id: 'pelvis_impacto', lado: 'alto' },
+      vista: 'face', estado: 'confirmada'
+    },
+    low_point_atras: {
+      tecnico: 'Low point behind the ball',
+      simple: 'El palo toca el suelo antes de llegar a la pelota',
+      pilar: 'BT', relacion: ['BT'],
+      medicion: { id: 'inclinacion_impacto', lado: 'bajo', comparte: 'hanging_back' },
+      vista: 'face', estado: 'por_validar'
+    },
+
+    /* ─── GF · GROUND FORCES · el motor ─────────────────────── */
+    hanging_back: {
+      tecnico: 'Hanging back',
+      simple: 'Te quedas apoyado en el pie de atrás al pegarle',
+      pilar: 'GF', relacion: ['GF', 'BT'],
+      medicion: { id: 'pelvis_impacto', lado: 'bajo' },
+      vista: 'face', estado: 'confirmada'
+    },
+    negative_footwork: {
+      tecnico: 'Negative footwork',
+      simple: 'Tus pies trabajan en contra del giro',
+      pilar: 'GF', relacion: ['GF'],
+      medicion: null,
+      vista: 'face', estado: 'confirmada'
+    },
+
+    /* ─── KS · KINEMATIC SEQUENCE · la transmisión ──────────── */
+    over_the_top: {
+      tecnico: 'Over the top',
+      simple: 'El palo baja por fuera de la línea',
+      pilar: 'KS', relacion: ['KS'],
+      medicion: { id: 'manos_afuera_bajada', lado: 'alto' },
+      vista: 'dtl', estado: 'confirmada'
+    },
+    path_interno_excesivo: {
+      tecnico: 'Excessive in-to-out (stuck)',
+      simple: 'El palo baja demasiado por dentro y te quedas atrapado',
+      pilar: 'KS', relacion: ['KS'],
+      medicion: null,
+      vista: 'dtl', estado: 'por_validar'
+    },
+    pivot_stall: {
+      tecnico: 'Pivot stall',
+      simple: 'Tu cuerpo deja de girar antes de pegarle',
+      pilar: 'KS', relacion: ['KS', 'GF'],
+      medicion: null,
+      vista: 'face', estado: 'confirmada'
+    },
+    casting: {
+      tecnico: 'Casting',
+      simple: 'Sueltas el palo antes de tiempo en la bajada',
+      pilar: 'KS', relacion: ['KS', 'WC'],
+      medicion: null,
+      vista: 'dtl', estado: 'confirmada'
+    },
+    brazos_primero: {
+      tecnico: 'Arms first',
+      simple: 'La bajada la empiezan los brazos en vez de las caderas',
+      pilar: 'KS', relacion: ['KS'],
+      medicion: { id: 'cadera_lidera_ms', lado: 'alto' },
+      vista: 'face', estado: 'confirmada'
+    },
+    secuencia_invertida: {
+      tecnico: 'Reverse sequence',
+      simple: 'Tu cuerpo se mueve en el orden equivocado',
+      pilar: 'KS', relacion: ['KS', 'GF'],
+      medicion: null,
+      vista: 'ambas', estado: 'confirmada'
+    },
+    disconnection: {
+      tecnico: 'Disconnection',
+      simple: 'Tus brazos se despegan del cuerpo',
+      pilar: 'KS', relacion: ['KS'],
+      medicion: null,
+      vista: 'ambas', estado: 'por_validar'
+    },
+    narrow_downswing: {
+      tecnico: 'Narrow downswing',
+      simple: 'Tus manos bajan muy pegadas al cuerpo y pierdes ancho',
+      pilar: 'KS', relacion: ['KS'],
+      medicion: null,
+      vista: 'dtl', estado: 'por_validar'
+    },
+
+    /* ─── WC · WRIST CONDITIONS · el volante ────────────────── */
+    cupping: {
+      tecnico: 'Cupping',
+      simple: 'Tu muñeca de adelante se quiebra hacia atrás',
+      pilar: 'WC', relacion: ['WC'],
+      medicion: null,
+      vista: 'dtl', estado: 'confirmada'
+    },
+    bowing_excesivo: {
+      tecnico: 'Excessive bowing',
+      simple: 'Tu muñeca de adelante se arquea de más',
+      pilar: 'WC', relacion: ['WC'],
+      medicion: null,
+      vista: 'dtl', estado: 'confirmada'
+    },
+    flip: {
+      tecnico: 'Flip',
+      simple: 'Tus manos llegan atrasadas y tratas de levantar la pelota',
+      pilar: 'WC', relacion: ['WC', 'KS'],
+      medicion: { id: 'manos_impacto', lado: 'bajo' },
+      vista: 'face', estado: 'confirmada'
+    },
+    cara_abierta: {
+      tecnico: 'Open clubface',
+      simple: 'La cara del palo llega abierta a la pelota',
+      pilar: 'WC', relacion: ['WC'],
+      medicion: null,
+      vista: 'dtl', estado: 'confirmada'
+    },
+    cara_cerrada: {
+      tecnico: 'Closed clubface',
+      simple: 'La cara del palo llega cerrada a la pelota',
+      pilar: 'WC', relacion: ['WC'],
+      medicion: null,
+      vista: 'dtl', estado: 'confirmada'
+    }
+  };
+
   window.MGL_TAX = {
+
+    /* ═══ LO QUE YA EXISTÍA — sin cambios ═══════════════════════ */
 
     /* ─── Listas cerradas: la IA solo puede usar estos valores ─── */
     componentes: ['cara', 'path', 'lowpoint', 'secuencia',
@@ -62,10 +270,84 @@
     esComponente: function (v) { return this.componentes.indexOf(v) >= 0; },
     esPilar:      function (v) { return this.pilares.indexOf(v)     >= 0; },
     esError:      function (v) { return this.errores.indexOf(v)     >= 0; },
-    esSeveridad:  function (v) { return this.severidades.indexOf(v) >= 0; }
+    esSeveridad:  function (v) { return this.severidades.indexOf(v) >= 0; },
+
+    /* ═══ NUEVO — el catálogo de fallas ═════════════════════════ */
+
+    fallas: Object.keys(FALLAS),
+
+    fallaInfo: FALLAS,
+
+    pilarOrden: PILAR_ORDEN,
+
+    esFalla: function (v) { return Object.prototype.hasOwnProperty.call(FALLAS, v); },
+
+    /* Nombre técnico estándar. Es el que usa el Coach IA. */
+    fallaTecnico: function (v) { return FALLAS[v] ? FALLAS[v].tecnico : null; },
+
+    /* Nombre en castellano simple. Es el que ve el jugador. */
+    fallaSimple: function (v) { return FALLAS[v] ? FALLAS[v].simple : null; },
+
+    /* Pilar principal de una falla. */
+    fallaPilar: function (v) { return FALLAS[v] ? FALLAS[v].pilar : null; },
+
+    /* Todas las fallas de un pilar. */
+    fallasDePilar: function (p) {
+      var out = [];
+      for (var k in FALLAS) {
+        if (FALLAS[k].pilar === p) out.push(k);
+      }
+      return out;
+    },
+
+    /* Qué falla comprueba una medición del motor, según de qué lado
+       del rango esté el valor. Devuelve el id de la falla o null. */
+    fallaPorMedicion: function (idMedicion, lado) {
+      for (var k in FALLAS) {
+        var m = FALLAS[k].medicion;
+        if (m && m.id === idMedicion && m.lado === lado) return k;
+      }
+      return null;
+    },
+
+    /* Las fallas que el motor sí puede comprobar con un número. */
+    fallasMedibles: function () {
+      var out = [];
+      for (var k in FALLAS) { if (FALLAS[k].medicion) out.push(k); }
+      return out;
+    },
+
+    /* Las que todavía dependen del criterio del Coach IA. */
+    fallasNoMedibles: function () {
+      var out = [];
+      for (var k in FALLAS) { if (!FALLAS[k].medicion) out.push(k); }
+      return out;
+    },
+
+    /* Las que están esperando validación de Nico. */
+    fallasPorValidar: function () {
+      var out = [];
+      for (var k in FALLAS) { if (FALLAS[k].estado === 'por_validar') out.push(k); }
+      return out;
+    },
+
+    /* Compara dos fallas y dice cuál tiene prioridad.
+       Devuelve negativo si 'a' va primero. Para usar con .sort() */
+    compararPrioridad: function (a, b) {
+      var pa = PILAR_ORDEN[this.fallaPilar(a)] || 99;
+      var pb = PILAR_ORDEN[this.fallaPilar(b)] || 99;
+      return pa - pb;
+    }
   };
 
-  console.log('✅ MGL_TAX cargada —',
+  var medibles  = window.MGL_TAX.fallasMedibles().length;
+  var porValidar = window.MGL_TAX.fallasPorValidar().length;
+
+  console.log('✅ MGL_TAX v2.0 cargada —',
               window.MGL_TAX.componentes.length, 'componentes,',
-              window.MGL_TAX.pilares.length, 'pilares');
+              window.MGL_TAX.pilares.length, 'pilares,',
+              window.MGL_TAX.fallas.length, 'fallas');
+  console.log('   ' + medibles + ' fallas con medición del motor · ' +
+              (window.MGL_TAX.fallas.length - medibles) + ' dependen del Coach IA · ' +
+              porValidar + ' por validar con Nico');
 })();

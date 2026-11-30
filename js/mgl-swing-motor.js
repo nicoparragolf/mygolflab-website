@@ -1,7 +1,31 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    MyGolfLab · Motor de swing (pose + fases + mediciones)
    Archivo: /js/mgl-swing-motor.js
-   Versión: 1.3 · 2026-11-23  ·  iPhone: videos grandes
+   Versión: 1.4 · 2026-11-30  ·  iPhone: videos grandes
+
+   ── v1.4: GUARDAR LO QUE YA SE LEÍA Y SE BOTABA ────────────────────────────
+   Este cambio NO modifica ninguna medición ni ningún resultado. Solo deja
+   disponibles datos que el detector ya producía y que se descartaban.
+
+   1. worldLandmarks. MediaPipe entrega DOS salidas en la misma pasada: los
+      puntos en la imagen (planos, en píxeles) y los worldLandmarks, que son
+      coordenadas en METROS, en 3D, con origen en el centro de las caderas.
+      El motor usaba solo los primeros. Ahora se guardan los dos. Leer el
+      segundo no cuesta procesamiento: ya estaba calculado.
+
+   2. Puntos individuales. Antes se leían los 33 puntos y se guardaban solo
+      cuatro promedios (manos, pelvis, hombros, cabeza). Ahora se guardan
+      además cada hombro, cada codo, cada muñeca, cada nudillo índice, cada
+      cadera, cada tobillo y cada talón, más el ancho aparente de caderas.
+
+   PARA QUÉ: habilita medir disconnection, narrow downswing, cupping, bowing,
+   pivot stall, secuencia invertida y path interno excesivo, y detectar las
+   posiciones P3, P5 y P9 de forma geométrica exacta en vez de por fracción
+   del arco. Nada de eso está escrito todavía: esto solo abre la puerta.
+
+   QUÉ NO CAMBIA: VIS_IDX, los UMBRALES, las 13 mediciones actuales, la
+   detección de fases, la detección de vista y el hash del video. Un análisis
+   hecho con v1.4 debe dar exactamente el mismo resultado que con v1.3.
 
    ── v1.2: NUNCA QUEDARSE PEGADO ─────────────────────────────────────────────
    · El detector ya no se precarga al abrir la página (en algunos equipos
@@ -82,7 +106,7 @@
   if (typeof window === 'undefined') return;
   if (window.MGL_MOTOR) return;
 
-  var VERSION = '1.3';
+  var VERSION = '1.4';
   var ES_SAFARI = /^((?!chrome|android|crios|fxios|edgios).)*safari/i.test(navigator.userAgent || '');
   var TIMEOUT_DETECTOR = 30000;
   var MAX_TRAMO = 30;        // segundos máximos del tramo a analizar
@@ -225,29 +249,71 @@
      SERIE TEMPORAL A PARTIR DE LAS MUESTRAS DE POSE
      muestras: [{ t: segundos, lm: [33 × {x,y,v}] en PÍXELES | null }]
      ═════════════════════════════════════════════════════════════════════════ */
+  /* VIS_IDX decide qué tan "visible" está el jugador y de eso depende que una
+     medición sea evaluable o no. NO se toca: cambiarlo cambiaría qué análisis
+     se consideran válidos en todos los videos anteriores. */
   var VIS_IDX = [0, 11, 12, 15, 16, 23, 24];
+
+  /* Punto seguro: si el modelo no entregó ese landmark, devuelve el de
+     respaldo en vez de romper. */
+  function pt(lm, i, respaldo) {
+    var p = lm[i];
+    if (!p || !isFinite(p.x) || !isFinite(p.y)) return respaldo;
+    return { x: p.x, y: p.y };
+  }
 
   function derivar(lm) {
     var v = 0;
     VIS_IDX.forEach(function (k) { v += (lm[k].v == null ? 1 : lm[k].v); });
+    var manos   = mid(lm[15], lm[16]);
+    var pelvis  = mid(lm[23], lm[24]);
+    var hombros = mid(lm[11], lm[12]);
     return {
-      H:  mid(lm[15], lm[16]),           // manos
-      HP: mid(lm[23], lm[24]),           // pelvis
-      SH: mid(lm[11], lm[12]),           // hombros
+      /* ─── lo que ya existía, sin cambios ─── */
+      H:  manos,                         // manos
+      HP: pelvis,                        // pelvis
+      SH: hombros,                       // hombros
       HD: { x: lm[0].x, y: lm[0].y },    // cabeza (nariz)
       SW: dist(lm[11], lm[12]),          // ancho aparente de hombros
-      TT: dist(mid(lm[11], lm[12]), mid(lm[23], lm[24])), // largo de torso
-      V:  v / VIS_IDX.length
+      TT: dist(hombros, pelvis),         // largo de torso
+      V:  v / VIS_IDX.length,
+
+      /* ─── v1.4 · puntos individuales ───────────────────────────────
+         Antes se leían y se descartaban al promediarlos. Se guardan para
+         poder medir disconnection, narrow downswing, cupping, bowing,
+         pivot stall, secuencia invertida y las posiciones P3, P5 y P9
+         exactas. Ningún cálculo actual los usa todavía. */
+      SI: pt(lm, 11, hombros),           // hombro izquierdo
+      SD: pt(lm, 12, hombros),           // hombro derecho
+      CI: pt(lm, 13, hombros),           // codo izquierdo
+      CD: pt(lm, 14, hombros),           // codo derecho
+      MI: pt(lm, 15, manos),             // muñeca izquierda
+      MD: pt(lm, 16, manos),             // muñeca derecha
+      NI: pt(lm, 19, manos),             // nudillo índice izquierdo
+      ND: pt(lm, 20, manos),             // nudillo índice derecho
+      PI: pt(lm, 23, pelvis),            // cadera izquierda
+      PD: pt(lm, 24, pelvis),            // cadera derecha
+      TI: pt(lm, 27, pelvis),            // tobillo izquierdo
+      TD: pt(lm, 28, pelvis),            // tobillo derecho
+      LI: pt(lm, 29, pelvis),            // talón izquierdo
+      LD: pt(lm, 30, pelvis),            // talón derecho
+
+      /* Ancho aparente de caderas: con los hombros (SW) permite estimar
+         cuánto rota cada segmento visto de frente. */
+      HW: dist(lm[23], lm[24])
     };
   }
 
-  var PUNTOS = ['H', 'HP', 'SH', 'HD'];
-  var ESCALARES = ['SW', 'TT', 'V'];
+  var PUNTOS = ['H', 'HP', 'SH', 'HD',
+                'SI', 'SD', 'CI', 'CD', 'MI', 'MD', 'NI', 'ND',
+                'PI', 'PD', 'TI', 'TD', 'LI', 'LD'];
+  var ESCALARES = ['SW', 'TT', 'V', 'HW'];
 
   function construirSerie(muestras) {
-    var t = [], d = [], lm = [], det = [];
+    var t = [], d = [], lm = [], wlm = [], det = [];
     muestras.forEach(function (m) {
       t.push(m.t); lm.push(m.lm || null);
+      wlm.push(m.wlm || null);           // v1.4 · 3D en metros, crudo
       d.push(m.lm ? derivar(m.lm) : null);
       det.push(!!m.lm);
     });
@@ -274,7 +340,7 @@
     }
 
     /* Suavizado centrado de 3 muestras (quita el temblor del detector) */
-    var S = { t: t, lm: lm, det: det, n: n };
+    var S = { t: t, lm: lm, wlm: wlm, det: det, n: n };
     PUNTOS.forEach(function (k) {
       S[k] = d.map(function (_, j) {
         var x = 0, y = 0, c = 0;
@@ -600,7 +666,7 @@
     for (var i = 0; i < tiempos.length; i++) {
       var t = tiempos[i];
       var ok = await buscar(video, t);
-      var lm = null;
+      var lm = null, wlm = null;
       if (ok) {
         try {
           var r = pose.detect(video);
@@ -609,9 +675,21 @@
               return { x: p.x * W, y: p.y * H, v: p.visibility == null ? 1 : p.visibility };
             });
           }
-        } catch (e) { lm = null; }
+          /* v1.4 · worldLandmarks. El detector ya los calcula en la misma
+             pasada: son coordenadas en METROS, en 3D, con origen en el
+             centro de las caderas. Antes se descartaban y solo se usaba la
+             proyección plana. No se usan todavía para medir: se guardan
+             crudos para las mediciones nuevas. Leerlos no cuesta
+             procesamiento adicional. */
+          if (r && r.worldLandmarks && r.worldLandmarks[0]) {
+            wlm = r.worldLandmarks[0].map(function (p) {
+              return { x: p.x, y: p.y, z: p.z,
+                       v: p.visibility == null ? 1 : p.visibility };
+            });
+          }
+        } catch (e) { lm = null; wlm = null; }
       }
-      res.push({ t: t, lm: lm });
+      res.push({ t: t, lm: lm, wlm: wlm });
       if (alAvanzar && (i % 4 === 0 || i === tiempos.length - 1)) alAvanzar((i + 1) / tiempos.length);
     }
     return res;
