@@ -3,6 +3,12 @@
    Fuente única de verdad de las taxonomías del swing.
    Lo usan: coach-ai.html, library.html y dashboard.html
 
+   ── v2.1 · CATÁLOGO DE 18, CONECTADO AL MOTOR v1.5 ────────────
+   · Fuera cara abierta y cara cerrada: necesitan ver el palo.
+   · low point behind the ball se fusionó con hanging back.
+   · 7 fallas más quedaron conectadas a mediciones del motor v1.5.
+   Las tres decisiones están PENDIENTES de confirmación de Nico.
+
    ── v2.0 · PASO 1 DE LA MIGRACIÓN A FALLAS ────────────────────
    QUÉ CAMBIA
    Se agrega el catálogo de FALLAS. Una falla es un defecto concreto
@@ -21,7 +27,7 @@
    a leer de acá. Por eso este paso no puede romper nada.
 
    ── ORIGEN DEL CATÁLOGO ───────────────────────────────────────
-   21 fallas. 17 están nombradas en el contenido de la Biblioteca
+   18 fallas. 15 están nombradas en el contenido de la Biblioteca
    de MyGolfLab; 4 se dedujeron de los drills que las atacan y
    están marcadas como 'por_validar' hasta que Nico las revise.
 
@@ -92,20 +98,16 @@
       medicion: { id: 'pelvis_impacto', lado: 'alto' },
       vista: 'face', estado: 'confirmada'
     },
-    low_point_atras: {
-      tecnico: 'Low point behind the ball',
-      simple: 'El palo toca el suelo antes de llegar a la pelota',
-      pilar: 'BT', relacion: ['BT'],
-      medicion: { id: 'inclinacion_impacto', lado: 'bajo', comparte: 'hanging_back' },
-      vista: 'face', estado: 'por_validar'
-    },
-
     /* ─── GF · GROUND FORCES · el motor ─────────────────────── */
     hanging_back: {
+      /* v2.1 · aquí se fusionó "low point behind the ball": las dos apuntaban
+         a la misma medición y describían el mismo patrón. Queda una sola,
+         con este nombre. PENDIENTE de confirmar con Nico. */
       tecnico: 'Hanging back',
-      simple: 'Te quedas apoyado en el pie de atrás al pegarle',
+      simple: 'Te quedas apoyado en el pie de atrás y el palo toca el suelo antes que la pelota',
       pilar: 'GF', relacion: ['GF', 'BT'],
       medicion: { id: 'pelvis_impacto', lado: 'bajo' },
+      medicionSecundaria: { id: 'inclinacion_impacto', lado: 'bajo' },
       vista: 'face', estado: 'confirmada'
     },
     negative_footwork: {
@@ -128,14 +130,14 @@
       tecnico: 'Excessive in-to-out (stuck)',
       simple: 'El palo baja demasiado por dentro y te quedas atrapado',
       pilar: 'KS', relacion: ['KS'],
-      medicion: null,
+      medicion: { id: 'manos_afuera_bajada', lado: 'bajo' },
       vista: 'dtl', estado: 'por_validar'
     },
     pivot_stall: {
       tecnico: 'Pivot stall',
       simple: 'Tu cuerpo deja de girar antes de pegarle',
       pilar: 'KS', relacion: ['KS', 'GF'],
-      medicion: null,
+      medicion: { id: 'pelvis_frena', lado: 'bajo' },
       vista: 'face', estado: 'confirmada'
     },
     casting: {
@@ -156,21 +158,21 @@
       tecnico: 'Reverse sequence',
       simple: 'Tu cuerpo se mueve en el orden equivocado',
       pilar: 'KS', relacion: ['KS', 'GF'],
-      medicion: null,
+      medicion: { id: 'orden_secuencia', lado: 'bajo' },
       vista: 'ambas', estado: 'confirmada'
     },
     disconnection: {
       tecnico: 'Disconnection',
       simple: 'Tus brazos se despegan del cuerpo',
       pilar: 'KS', relacion: ['KS'],
-      medicion: null,
+      medicion: { id: 'codo_despegado', lado: 'alto' },
       vista: 'ambas', estado: 'por_validar'
     },
     narrow_downswing: {
       tecnico: 'Narrow downswing',
       simple: 'Tus manos bajan muy pegadas al cuerpo y pierdes ancho',
       pilar: 'KS', relacion: ['KS'],
-      medicion: null,
+      medicion: { id: 'ancho_bajada', lado: 'bajo' },
       vista: 'dtl', estado: 'por_validar'
     },
 
@@ -179,14 +181,14 @@
       tecnico: 'Cupping',
       simple: 'Tu muñeca de adelante se quiebra hacia atrás',
       pilar: 'WC', relacion: ['WC'],
-      medicion: null,
+      medicion: { id: 'muneca_top', lado: 'alto' },
       vista: 'dtl', estado: 'confirmada'
     },
     bowing_excesivo: {
       tecnico: 'Excessive bowing',
       simple: 'Tu muñeca de adelante se arquea de más',
       pilar: 'WC', relacion: ['WC'],
-      medicion: null,
+      medicion: { id: 'muneca_top', lado: 'bajo' },
       vista: 'dtl', estado: 'confirmada'
     },
     flip: {
@@ -196,20 +198,12 @@
       medicion: { id: 'manos_impacto', lado: 'bajo' },
       vista: 'face', estado: 'confirmada'
     },
-    cara_abierta: {
-      tecnico: 'Open clubface',
-      simple: 'La cara del palo llega abierta a la pelota',
-      pilar: 'WC', relacion: ['WC'],
-      medicion: null,
-      vista: 'dtl', estado: 'confirmada'
-    },
-    cara_cerrada: {
-      tecnico: 'Closed clubface',
-      simple: 'La cara del palo llega cerrada a la pelota',
-      pilar: 'WC', relacion: ['WC'],
-      medicion: null,
-      vista: 'dtl', estado: 'confirmada'
-    }
+    /* v2.1 · "cara abierta" y "cara cerrada" salieron del catálogo.
+       La orientación de la cara del palo no se deduce del cuerpo: MediaPipe
+       entrega 33 puntos humanos y ninguno es el palo. Ni siquiera Onform,
+       que tiene un modelo 3D propio para golf, reconstruye el palo en 3D
+       (lo aproxima desde el video y lo dibuja con línea punteada).
+       Vuelven si algún día existe detección de palo. PENDIENTE de Nico. */
   };
 
   window.MGL_TAX = {
@@ -264,6 +258,12 @@
       ground:    '#06b6d4',
       conexion:  '#10b981',
       distancia: '#fb923c'
+    },
+
+    /* ─── A qué pilar pertenece cada componente. Tabla fija. ─── */
+    pilarDe: {
+      cara: 'WC', path: 'KS', lowpoint: 'BT', secuencia: 'KS',
+      postura: 'BT', ground: 'GF', conexion: 'KS', distancia: 'WC'
     },
 
     /* ─── Validadores ─── */
@@ -343,7 +343,7 @@
   var medibles  = window.MGL_TAX.fallasMedibles().length;
   var porValidar = window.MGL_TAX.fallasPorValidar().length;
 
-  console.log('✅ MGL_TAX v2.0 cargada —',
+  console.log('✅ MGL_TAX v2.1 cargada —',
               window.MGL_TAX.componentes.length, 'componentes,',
               window.MGL_TAX.pilares.length, 'pilares,',
               window.MGL_TAX.fallas.length, 'fallas');

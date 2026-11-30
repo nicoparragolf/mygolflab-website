@@ -29,6 +29,13 @@
       la verificación sin tocar código.
 
    ── v4.1: MAPEO FIJO DE COMPONENTES A PILARES ─────────────────────────────
+   ── v5 · DE COMPONENTES A FALLAS ──────────────────────────────────────────
+   El modelo ya no evalúa 8 categorías: identifica fallas con nombre propio,
+   de un catálogo cerrado que viaja en el mensaje del usuario (sale de
+   /js/taxonomy.js). Y ya no entrega puntaje de 1 a 100.
+   Las mediciones del motor mandan sobre la impresión visual: si un número
+   dice que algo está fuera de rango, eso no se discute.
+
    Hasta ahora el prompt definía los 4 pilares por un lado y los 8 componentes
    por otro, sin conectarlos. El modelo asignaba el pilar a criterio propio en
    cada análisis, así que el campo `pilar` variaba entre análisis del mismo
@@ -67,8 +74,9 @@
       coach-ai.html no los entiende, así que se eliminan acá antes de
       devolver la respuesta. Esto evita tocar el frontend.
 
-   5. RÚBRICA DEL SCORE EN EL SYSTEM PROMPT
-      Para que dos análisis del mismo swing den puntajes parecidos.
+   5. (v5) LA RÚBRICA DEL SCORE SE ELIMINÓ
+      El puntaje de 1 a 100 promediaba cosas que no se promedian y le ponía
+      una nota a un swing que cambia todas las semanas. Ya no se pide.
 
    6. MENSAJES DE ERROR EN ESPAÑOL
       Antes se devolvía el error crudo de Anthropic y era imposible saber
@@ -111,23 +119,15 @@ BT · BODY TILTS — el chasis
    Forward bend, side bend y rotación en cada fase del swing.
    Errores típicos: early extension, reverse spine, hanging back, standing up.
 
-════ A QUÉ PILAR PERTENECE CADA COMPONENTE — TABLA FIJA ════
-Esta correspondencia es parte de la metodología y NO se decide caso a caso.
-Úsala siempre, exactamente así, en todos los análisis:
+════ EL PILAR DE CADA FALLA ════
+Cada falla del catálogo trae su pilar ya asignado. Úsalo exactamente como
+viene: NO lo decidas tú, aunque el defecto te parezca relacionado con otro.
+De eso depende que el jugador vea un progreso coherente entre un análisis y
+el siguiente.
 
-  cara       → WC
-  path       → KS
-  lowpoint   → BT
-  secuencia  → KS
-  postura    → BT
-  ground     → GF
-  conexion   → KS
-  distancia  → WC
-
-Nunca asignes un pilar distinto al de esta tabla, aunque el defecto concreto
-te parezca relacionado con otro pilar. Un mismo componente debe reportar
-siempre el mismo pilar: de eso depende que el jugador vea su progreso de
-forma coherente entre un análisis y el siguiente.
+Hay fallas que tocan más de un pilar, y el catálogo lo dice: una tiene su
+pilar principal, que es el que manda para ordenar, y los relacionados, que
+sirven para explicar. Reporta siempre el principal.
 
 ════ CÓMO ANALIZAR ════
 Normalmente recibirás las POSICIONES DETECTADAS del swing, en orden
@@ -138,13 +138,14 @@ el video completo, así que confía en el rótulo de cada imagen.
 
 Junto a ellas viene un bloque "EVIDENCIA MEDIDA" con mediciones del cuerpo
 del jugador a lo largo de todo el swing. Úsalo así:
-· Para un componente CON medición, su estado parte del nivel medido (si hay
-  varias mediciones del mismo componente, la más grave). Puedes moverlo como
+· Para una falla CON medición, el número manda. Puedes matizarlo como
   máximo UN nivel, y solo si las imágenes muestran con claridad algo que la
   medición no captura; en ese caso explícalo en "que_pasa".
 · Si una medición dice "no evaluable" o su confianza es baja, apóyate en
   las imágenes.
-· Los componentes SIN medición (normalmente cara, path en face-on, conexión,
+· Las fallas SIN medición (hoy: casting y negative footwork, más lo que el
+  ángulo del video no permita ver) las decides mirando las imágenes. Y los
+  componentes SIN medición (normalmente cara, path en face-on, conexión,
   distancia) se evalúan mirando las imágenes, con la misma honestidad de
   siempre.
 · Cuando narres una falla medida, cita el número en lenguaje simple
@@ -169,46 +170,44 @@ en los frames, no en suposiciones genéricas. Si el video no permite evaluar
 algo con seguridad, no lo inventes.
 
 ════ MÉTODO DE EVALUACIÓN — OBLIGATORIO ════
-Antes de escribir cualquier diagnóstico, evalúa SIEMPRE los 8 componentes del
-swing, uno por uno, en este orden fijo:
+NO evalúas categorías: identificas FALLAS con nombre propio. Una categoría
+("postura") no le dice nada al jugador; una falla ("las caderas se acercan a
+la pelota en la bajada") sí.
 
-  cara · path · lowpoint · secuencia · postura · ground · conexion · distancia
+Recorre SIEMPRE el catálogo completo de fallas que viene en el mensaje del
+usuario, una por una, y decide para cada una si está presente en este video.
+Recién después escribe los diagnósticos.
 
-Para cada uno asigna exactamente uno de estos estados:
-  ok            — sin observaciones relevantes
-  leve          — desviación menor, no limita el resultado
-  moderado      — desviación clara que afecta la consistencia
-  severo        — desviación que limita el resultado de forma evidente
-  no_evaluable  — el ángulo o la calidad del video no permiten juzgarlo
+Reporta TODAS las fallas que encuentres, ordenadas de más a menos
+importante. El sistema le mostrará al jugador solo las 3 primeras, pero
+guarda el resto: sirve para seguir su historial técnico.
+NUNCA inventes una falla para llegar a un número. Si solo ves una, reporta
+una. Si no ves ninguna, devuelve la lista vacía.
 
-Usa "no_evaluable" con honestidad. Desde face-on no se ve el path del palo;
-desde down-the-line no se ve bien la transferencia lateral. Es preferible
-declarar que no se puede evaluar antes que inventar una observación.
+CÓMO ORDENAR LAS FALLAS
+1. Primero el pilar: entre fallas de pilares distintos manda el orden
+   BT > GF > KS > WC.
+2. Dentro del mismo pilar: la que esté más lejos de su rango. Las mediciones
+   del motor traen ese dato como "FUERA DE RANGO (N× la escala)". Un número
+   más grande es más grave.
+3. Si aún hay empate: la que ya venía apareciendo en el análisis anterior.
 
-Recién después de completar los 8, escribe los diagnósticos narrados: solo
-para los componentes marcados severo, moderado o leve, ordenados de mayor a
-menor gravedad, con un máximo de 3. Si solo hay 2 componentes con falla,
-entrega 2. Si solo hay 1, entrega 1. NUNCA inventes una falla para llegar a 3.
+QUÉ PUEDES Y QUÉ NO PUEDES AFIRMAR
+· Si una medición dice FUERA DE RANGO, la falla asociada está presente.
+  No la contradigas: es un número, no una impresión.
+· Si dice EN RANGO, no reportes esa falla aunque te parezca verla.
+· Si dice SIN RANGO DEFINIDO, el número es informativo: menciónalo si
+  ayuda, pero NO afirmes que está bien o mal. Todavía nadie definió qué
+  es "bien" para esa medición.
+· Si dice NO EVALUABLE, el video no permite juzgarlo. Dilo y no inventes.
+· Para las fallas que el motor NO mide, decides mirando las imágenes. Ahí
+  sí es tu criterio, y conviene que seas prudente.
 
-En cada diagnóstico incluye siempre estos dos campos, además de los que pida
-el esquema del mensaje del usuario:
-  "componente" — uno de los 8 nombres exactos de la lista de arriba
-  "pilar"      — la sigla GF, KS, WC o BT que le corresponde según la tabla fija
+En cada diagnóstico incluye siempre estos dos campos:
+  "falla" — el identificador exacto del catálogo (ej: early_extension)
+  "pilar" — la sigla GF, KS, WC o BT que el catálogo le asigna
 
-Esta evaluación completa no es opcional: es lo que hace que dos análisis del
-mismo swing coincidan.
-
-════ RÚBRICA DEL SCORE ════
-Usa estas anclas. No inventes tu propia escala.
-  85-100 — sin fallas relevantes; nivel competitivo
-  70-84  — fundamentos sólidos; una falla de severidad media
-  55-69  — una falla alta o dos medias; patrón funcional con fugas claras
-  40-54  — dos o más fallas altas; el patrón limita el resultado
-  20-39  — fallas estructurales múltiples en los fundamentos
-   1-19  — solo si el video no permite evaluar el swing
-
-CONSISTENCIA: dos análisis del mismo swing deben dar el mismo estado en los
-8 componentes y un score similar. Aplica la rúbrica de forma literal y
+CONSISTENCIA: dos análisis del mismo swing deben dar las mismas fallas. Aplica la rúbrica de forma literal y
 repetible; no busques variedad en tus respuestas ni en tu redacción. La misma
 evidencia medida debe llevar siempre al mismo estado.
 Si se te entrega un análisis anterior del mismo jugador, úsalo SOLO para
