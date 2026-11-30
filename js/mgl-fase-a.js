@@ -169,7 +169,21 @@
     esSeveridad:  function (v) { return this.severidades.indexOf(v) >= 0; }
   };
 
-  window.MGL_TAX = MGL_TAX;
+  /* v4 · taxonomy.js es la fuente única. Si ya se cargó, lo que trae manda;
+     este bloque solo rellena lo que falte. Antes este archivo REEMPLAZABA
+     window.MGL_TAX, así que el catálogo de fallas de taxonomy.js nunca
+     llegaba a la página aunque estuviera cargado. */
+  (function () {
+    var previo = window.MGL_TAX || null;
+    if (!previo) { window.MGL_TAX = MGL_TAX; return; }
+    var unido = {};
+    Object.keys(MGL_TAX).forEach(function (k) { unido[k] = MGL_TAX[k]; });
+    Object.keys(previo).forEach(function (k) { unido[k] = previo[k]; });
+    window.MGL_TAX = unido;
+    console.log('[MGL] MGL_TAX unificada · ' +
+      ((unido.fallas && unido.fallas.length) || 0) + ' fallas · ' +
+      ((unido.componentes && unido.componentes.length) || 0) + ' componentes');
+  })();
 
 
   /* ═════════════════════════════════════════════════════════════════════════
@@ -239,7 +253,8 @@
       como_corregirlo: String(diag.como_corregirlo || ''),
       severidad:       T.esSeveridad(diag.severidad) ? diag.severidad : 'media',
       frame_ref:       null,
-      componente:      null,
+      falla:           null,   /* v4 · lo que el jugador tiene que corregir */
+      componente:      null,   /* se mantiene mientras dure la migración */
       pilar:           null,
       error_tag:       null,
       drills:          []
@@ -270,25 +285,45 @@
     });
     var d0 = out.drills[0] || null;
 
-    /* Componente */
+    /* ── v4 · LA FALLA ────────────────────────────────────────────────────
+       Es lo que ahora manda. Se acepta el identificador exacto del catálogo;
+       si el modelo escribió el nombre técnico ("Early extension") en vez del
+       id, se rescata buscándolo. */
+    if (T.esFalla && T.esFalla(diag.falla)) {
+      out.falla = diag.falla;
+    } else if (diag.falla && T.fallas) {
+      var buscado = String(diag.falla).trim().toLowerCase().replace(/[\s-]+/g, '_');
+      if (T.esFalla(buscado)) {
+        out.falla = buscado;
+      } else {
+        T.fallas.forEach(function (f) {
+          if (out.falla) return;
+          var i = T.fallaInfo[f];
+          if (i.tecnico.toLowerCase() === String(diag.falla).trim().toLowerCase()) out.falla = f;
+        });
+      }
+      if (out.falla) console.warn('[MGL] falla rescatada: "' + diag.falla + '" → ' + out.falla);
+    }
+
+    /* Componente: se sigue completando mientras dure la migración. */
     if (T.esComponente(diag.componente)) {
       out.componente = diag.componente;
     } else if (d0) {
       out.componente = d0.c;
-      console.warn('[MGL] componente inválido ("' + diag.componente +
-                   '") → deducido del drill ' + d0.id + ' = "' + d0.c + '"');
     }
 
-    /* Sin componente no sirve para el dashboard */
-    if (!out.componente) {
-      console.error('[MGL] Diagnóstico DESCARTADO (sin componente ni drills válidos):', diag);
+    /* Sin falla Y sin componente no sirve para nada */
+    if (!out.falla && !out.componente) {
+      console.error('[MGL] Diagnóstico DESCARTADO (sin falla ni componente ni drills válidos):', diag);
       return null;
     }
 
-    /* Pilar — SIEMPRE desde la tabla fija, nunca desde el drill.
-       Los drills declaran varios pilares y el primero no siempre corresponde
-       al componente: drill-path-07 empieza por WC aunque path sea KS. */
-    var pilarFijo = T.pilarDe[out.componente] || null;
+    /* Pilar — SIEMPRE del catálogo, nunca del drill.
+       Los drills declaran varios pilares y el primero no siempre corresponde:
+       drill-path-07 empieza por WC aunque path sea KS.
+       v4 · si hay falla, su pilar manda sobre el del componente. */
+    var pilarFijo = (out.falla && T.fallaPilar ? T.fallaPilar(out.falla) : null) ||
+                    (T.pilarDe ? T.pilarDe[out.componente] : null) || null;
     if (pilarFijo) {
       out.pilar = pilarFijo;
       if (diag.pilar && diag.pilar !== pilarFijo) {
@@ -416,9 +451,9 @@
                   : result.nivel === 'avanzado'     ? 'Nivel Avanzado'
                   : 'Nivel Intermedio';
 
+    /* v4 · se eliminó el puntaje de 1 a 100: promediaba cosas que no se
+       promedian y le ponía nota a un swing que cambia cada semana. */
     var html = '<div class="result-header fade-in-up">' +
-      '<div class="result-score ' + scoreClassFor(result.score) + '">' +
-      esc(String(result.score)) + '</div>' +
       '<div class="result-summary"><h2>DIAGNÓSTICO DE TU SWING</h2>' +
       '<p>' + esc(result.resumen || '') + '</p>' +
       '<span style="font-family:var(--font-heading);font-size:0.8rem;color:var(--text-muted);' +
@@ -442,10 +477,12 @@
     }
 
     var nImgs = (typeof extractedFrames !== 'undefined' && extractedFrames.length) || 6;
-    html += '<p class="score-disclaimer">El puntaje es una guía orientativa basada en ' + nImgs +
-            ' posiciones de tu swing' + (result.motor ? ' y ' + result.motor.metricas.length +
+    html += '<p class="score-disclaimer">Este análisis se basa en ' + nImgs +
+            ' posiciones de tu swing' + (result.motor ? ' y ' +
+            result.motor.metricas.filter(function (m) { return !m.interno; }).length +
             ' mediciones de tu cuerpo' : '') + ', tomadas con una sola cámara. ' +
-            'Concéntrate en los diagnósticos y sus correcciones.</p>';
+            'Los rangos de referencia están basados en jugadores profesionales de ' +
+            'élite y no son objetivos estrictos.</p>';
 
     if (result.motor && window.MGL_MOTOR) {
       html += window.MGL_MOTOR.htmlMedidas(result.motor.metricas, 'Lo que medimos en tu swing');
@@ -557,6 +594,27 @@
      BLOQUE 6 · Construcción del prompt con taxonomía
      ═════════════════════════════════════════════════════════════════════════ */
 
+  /* v4 · El catálogo de fallas, tal como se le entrega al modelo.
+     Sale de /js/taxonomy.js, que es la fuente única. Si mañana Nico agrega
+     o saca una falla, cambia ahí y el prompt se actualiza solo. */
+  function catalogoFallas() {
+    var T = window.MGL_TAX;
+    if (!T || !T.fallas || !T.fallas.length) return '  (catálogo no disponible)\n';
+    var porPilar = { BT: [], GF: [], KS: [], WC: [] };
+    T.fallas.forEach(function (f) {
+      var i = T.fallaInfo[f];
+      var linea = '  ' + f + '  ·  ' + i.tecnico + '  ·  "' + i.simple + '"';
+      if (i.medicion) linea += '  [lo comprueba la medición ' + i.medicion.id + ']';
+      if (porPilar[i.pilar]) porPilar[i.pilar].push(linea);
+    });
+    var txt = '';
+    ['BT', 'GF', 'KS', 'WC'].forEach(function (p) {
+      if (!porPilar[p].length) return;
+      txt += T.pilarLabel[p] + ' (' + p + '):\n' + porPilar[p].join('\n') + '\n\n';
+    });
+    return txt;
+  }
+
   function buildPromptText(ctx) {
     var sm = swingMotor();
     var intro = sm
@@ -601,25 +659,26 @@
       'IMPORTANTE: el "componente" que elijas debe coincidir con el componente de los ' +
       'drills que recomiendas para ese mismo diagnóstico.\n\n' +
 
-      '════ PASO 1 · EVALÚA LOS 8 COMPONENTES ════\n' +
-      'Antes de escribir cualquier diagnóstico, revisa los 8 componentes uno por uno\n' +
-      'y asigna a cada uno exactamente uno de estos estados:\n' +
-      '  ok            — sin observaciones relevantes\n' +
-      '  leve          — desviación menor, no limita el resultado\n' +
-      '  moderado      — desviación clara que afecta la consistencia\n' +
-      '  severo        — desviación que limita el resultado de forma evidente\n' +
-      '  no_evaluable  — el ángulo o la calidad del video no permiten juzgarlo\n\n' +
-      'Sé honesto con "no_evaluable": es preferible declararlo antes que inventar.\n\n' +
+      '════ PASO 1 · EL CATÁLOGO DE FALLAS ════\n' +
+      'Estas son las únicas fallas que puedes reportar. Usa el identificador\n' +
+      'exacto de la izquierda; el pilar de cada una ya viene asignado:\n\n' +
+      catalogoFallas() + '\n' +
 
-      '════ PASO 2 · NARRA SOLO LAS FALLAS ════\n' +
-      '- Escribe diagnósticos SOLO para componentes marcados "severo" o "moderado".\n' +
-      '- Si NO hay ninguno severo ni moderado, entonces sí puedes narrar los "leve".\n' +
-      '- Ordénalos de mayor a menor gravedad. Máximo 3.\n' +
-      '- Si solo hay 2 componentes con falla, entrega 2. Si hay 1, entrega 1.\n' +
-      '- NUNCA inventes una falla para llegar a 3.\n' +
-      '- El "componente" de cada diagnóstico debe coincidir con uno marcado con falla.\n' +
-      '- Mapeo de severidad: severo→alta · moderado→media · leve→baja.\n' +
-      '- Prioriza causa raíz sobre síntoma. Si dos hallazgos comparten componente, fusiónalos.\n\n' +
+      '════ PASO 2 · CUÁLES ESTÁN PRESENTES ════\n' +
+      '- Recorre el catálogo entero y decide, una por una, si está en este video.\n' +
+      '- Reporta TODAS las que encuentres, de más a menos importante.\n' +
+      '  El sistema le muestra al jugador solo las 3 primeras y guarda el resto.\n' +
+      '- Si solo ves una, reporta una. Si no ves ninguna, devuelve la lista vacía.\n' +
+      '- NUNCA inventes una falla para llegar a un número.\n' +
+      '- Orden: primero el pilar (BT > GF > KS > WC); dentro del mismo pilar,\n' +
+      '  la que esté más lejos de su rango según las mediciones; si hay empate,\n' +
+      '  la que ya venía del análisis anterior.\n' +
+      '- Si una medición dice FUERA DE RANGO, esa falla está presente: es un\n' +
+      '  número, no una impresión, y no lo contradigas. Si dice EN RANGO, no la\n' +
+      '  reportes. Si dice SIN RANGO DEFINIDO, el dato es informativo: no afirmes\n' +
+      '  que está bien ni mal. Si dice NO EVALUABLE, dilo y no inventes.\n' +
+      '- Prioriza causa raíz sobre síntoma. Si dos hallazgos son la misma falla,\n' +
+      '  fusiónalos.\n\n' +
 
       '════ VIÑETAS ════\n' +
       'Además del párrafo "que_pasa", escribe 2 o 3 viñetas cortas en el campo "puntos".\n' +
@@ -634,16 +693,11 @@
 
       '════ FORMATO ════\n' +
       'Responde SOLO en JSON válido, sin backticks ni texto extra.\n' +
-      'El objeto "evaluacion" debe traer los 8 componentes, siempre, sin excepción:\n' +
-      '{"score":<1-100>,"resumen":"<1-2 oraciones>","nivel":"<principiante|intermedio|avanzado>",' +
-      '"evaluacion":{' +
-        '"cara":"<ok|leve|moderado|severo|no_evaluable>",' +
-        '"path":"<...>","lowpoint":"<...>","secuencia":"<...>",' +
-        '"postura":"<...>","ground":"<...>","conexion":"<...>","distancia":"<...>"},' +
+      '{"resumen":"<1-2 oraciones>","nivel":"<principiante|intermedio|avanzado>",' +
       '"diagnosticos":[{' +
         '"titulo":"<nombre técnico estándar del problema>",' +
-        '"componente":"<cara|path|lowpoint|secuencia|postura|ground|conexion|distancia>",' +
-        '"pilar":"<el que corresponde al componente según la tabla fija>",' +
+        '"falla":"<el identificador exacto del catálogo de arriba>",' +
+        '"pilar":"<el pilar que el catálogo le asigna a esa falla>",' +
         '"error_tag":"<slice|hook|top|gordo|shank|push|pull|potencia|distancia|spin>",' +
         '"severidad":"<alta|media|baja>",' +
         '"puntos":["<viñeta corta 1>","<viñeta corta 2>"],' +
@@ -896,7 +950,9 @@
                      ' de ' + totalOriginal + ' diagnósticos');
       }
 
-      result.score = Math.max(1, Math.min(100, parseInt(result.score, 10) || 50));
+      /* v4 · el score ya no se pide ni se inventa. Si un modelo viejo lo
+         manda igual, se descarta para que no vuelva a entrar por la puerta de atrás. */
+      delete result.score;
       if (sm) result.motor = { metricas: sm.metricas, vista: sm.vista };
       window.__ultimo = result;
 
@@ -1037,7 +1093,7 @@
     try {
       var h = historialLocal();
       h.unshift({
-        date: Date.now(), score: result.score, resumen: result.resumen,
+        date: Date.now(), score: null, resumen: result.resumen,
         nivel: result.nivel, evaluacion: result.evaluacion,
         diagnosticos: result.diagnosticos
       });
@@ -1076,7 +1132,7 @@
       id: analysisId,
       user_id: u.id,
       camera_angle: (typeof cameraAngle !== 'undefined' ? cameraAngle : 'face'),
-      score: result.score,
+      score: null,   /* v4 · columna conservada, sin dato */
       nivel: result.nivel,
       resumen: result.resumen,
       frame_paths: rutas,
@@ -1154,7 +1210,7 @@
 
     /* 6 · Refrescar la copia en memoria */
     CACHE.unshift({
-      id: analysisId, date: Date.now(), score: result.score, resumen: result.resumen,
+      id: analysisId, date: Date.now(), score: null, resumen: result.resumen,
       nivel: result.nivel, evaluacion: result.evaluacion,
       diagnosticos: result.diagnosticos, frame_paths: rutas
     });
@@ -1285,7 +1341,7 @@
       var ins = await c.from('swing_analyses').insert({
         id: aid, user_id: u.id,
         created_at: new Date(it.date || Date.now()).toISOString(),
-        camera_angle: 'face', score: it.score || 50, nivel: it.nivel || 'intermedio',
+        camera_angle: 'face', score: it.score == null ? null : it.score, nivel: it.nivel || 'intermedio',
         resumen: it.resumen || '', frame_paths: [], frame_times: [],
         prompt_version: it.evaluacion ? 'v2-migrado' : 'v1-migrado'
       });

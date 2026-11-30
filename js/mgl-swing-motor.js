@@ -1,7 +1,53 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    MyGolfLab · Motor de swing (pose + fases + mediciones)
    Archivo: /js/mgl-swing-motor.js
-   Versión: 1.4 · 2026-11-30  ·  iPhone: videos grandes
+   Versión: 1.5 · 2026-11-30  ·  iPhone: videos grandes
+
+   ── v1.5: SE ACABAN LAS ETIQUETAS DE GRAVEDAD, Y 5 MEDICIONES NUEVAS ───────
+
+   1. FUERA DE RANGO EN VEZ DE LEVE / MODERADO / SEVERO
+      Una medición solo puede estar DENTRO o FUERA del rango bueno. Qué tan
+      fuera lo dice un número continuo (campo `distancia`): 1.0 es el borde
+      de lo que antes se llamaba "moderado", 1.8 es casi el doble. La escala
+      de cada medición sale de sus propios umbrales, así que no se inventa
+      ninguna referencia nueva. Ganamos: Nico define 12 rangos en vez de 36,
+      y dejamos de perder información al meter un número continuo en cuatro
+      baldes.
+
+   2. EL TEMPO YA NO SE LE MUESTRA AL JUGADOR
+      Cada jugador tiene su tempo: es una característica, no un defecto.
+      Se sigue midiendo y guardando, pero no aparece en pantalla ni se le
+      presenta a Claude como falla.
+
+   3. PISO EN "MANOS HACIA AFUERA"
+      Antes solo miraba hacia arriba (over the top) y cualquier valor
+      negativo pasaba como bueno. El lado negativo es el path interno
+      excesivo (stuck). El piso es PROVISIONAL, espejo del techo.
+
+   4. CENTÍMETROS REALES
+      Antes se asumían 50 cm de torso para todo el mundo. Ahora sale de los
+      worldLandmarks, en metros, del propio jugador.
+
+   5. P3, P5 y P9 POR GEOMETRÍA
+      Antes P3 y P5 se estimaban como una fracción del arco recorrido. Ahora
+      se busca el cuadro donde el brazo queda paralelo al suelo. P9 es nueva
+      (brazo de atrás paralelo) y se calcula, pero NO se extrae como imagen:
+      no agrega costo por análisis.
+      OJO: esto CAMBIA el valor de manos_afuera_bajada, que usa P3 y P5. El
+      valor nuevo es más correcto pero no es comparable con los de antes.
+
+   6. CINCO MEDICIONES NUEVAS, TODAS SIN RANGO TODAVÍA
+      codo_despegado (disconnection) · ancho_bajada (narrow downswing) ·
+      muneca_top (cupping / bowing) · pelvis_frena (pivot stall) ·
+      orden_secuencia (secuencia invertida).
+      Reportan el número y nada más: no dicen si está bien o mal, porque
+      nadie definió qué es "bien". Nico tiene que ver estos números en
+      swings reales y recién ahí fijar los rangos. La única con rango es
+      orden_secuencia, porque su rango es lógico, no una opinión.
+
+   LÍMITE CONOCIDO: el signo de muneca_top (qué lado es cupping y cuál
+   bowing) no se puede validar sin un video real. La magnitud y la simetría
+   sí están comprobadas.
 
    ── v1.4: GUARDAR LO QUE YA SE LEÍA Y SE BOTABA ────────────────────────────
    Este cambio NO modifica ninguna medición ni ningún resultado. Solo deja
@@ -106,7 +152,7 @@
   if (typeof window === 'undefined') return;
   if (window.MGL_MOTOR) return;
 
-  var VERSION = '1.4';
+  var VERSION = '1.5';
   var ES_SAFARI = /^((?!chrome|android|crios|fxios|edgios).)*safari/i.test(navigator.userAgent || '');
   var TIMEOUT_DETECTOR = 30000;
   var MAX_TRAMO = 30;        // segundos máximos del tramo a analizar
@@ -146,10 +192,30 @@
     /* Línea de tiro (down-the-line) */
     early_extension:     { ok: [-99, 5],  leve: [-99, 9],  moderado: [-99, 15] },   // % torso hacia la bola
     perdida_columna:     { ok: [-99, 5],  leve: [-99, 9],  moderado: [-99, 14] },   // ° perdidos
-    manos_afuera_bajada: { ok: [-99, 4],  leve: [-99, 10], moderado: [-99, 18] },   // % torso hacia afuera
+    /* v1.5 · PISO AGREGADO. Antes esta medición solo miraba hacia arriba
+       (manos por fuera = over the top) y cualquier valor negativo pasaba
+       como bueno. Pero el lado negativo tiene nombre propio en el catálogo:
+       path interno excesivo (stuck). El piso es el espejo del techo:
+       PROVISIONAL, pendiente de que Nico lo defina. */
+    manos_afuera_bajada: { ok: [-4, 4],   leve: [-10, 10], moderado: [-18, 18] }, // % torso hacia afuera
     /* Ambas vistas */
     cabeza_vertical:     { ok: [-6, 6],   leve: [-10, 10], moderado: [-16, 16] },   // % torso (+ = sube)
-    tempo:               { ok: [2.5, 3.6], leve: [2.1, 4.2], moderado: [1.7, 5.0] } // backswing : bajada
+    tempo:               { ok: [2.5, 3.6], leve: [2.1, 4.2], moderado: [1.7, 5.0] }, // backswing : bajada
+
+    /* ── v1.5 · MEDICIONES NUEVAS ───────────────────────────────────────────
+       SIN RANGO DEFINIDO TODAVÍA. El motor calcula y reporta el número, pero
+       no dice si está bien o mal, porque nadie ha definido qué es "bien".
+       No invento un rango: Nico tiene que ver estos números en swings reales
+       de jugadores de nivel conocido y recién ahí fijarlos. Hasta entonces
+       estas mediciones salen como dato, sin veredicto.
+       La única con rango es el orden de la secuencia, porque su rango es
+       lógico y no una opinión: lo correcto es que los dos pasos estén en
+       orden (pelvis antes que torso, torso antes que manos). */
+    codo_despegado:      null,
+    ancho_bajada:        null,
+    muneca_top:          null,
+    pelvis_frena:        null,
+    orden_secuencia:     { ok: [2, 2], leve: [2, 2], moderado: [1, 2] } // pasos en orden, de 2
   };
 
   var PILAR = { cara: 'WC', path: 'KS', lowpoint: 'BT', secuencia: 'KS',
@@ -205,7 +271,37 @@
       bajo: 'la cabeza baja al impacto (dip)',
       alto: 'la cabeza sube al impacto (se levanta)'
     },
+    codo_despegado: {
+      nombre: 'Codo de adelante separado del cuerpo (P3)', componente: 'conexion',
+      unidad: 'pct', confianza: 'media', sinRango: true,
+      alto: 'el brazo de adelante se despega del torso en la subida (disconnection)'
+    },
+    ancho_bajada: {
+      nombre: 'Ancho de la bajada respecto de la subida', componente: 'conexion',
+      unidad: 'porcentaje', confianza: 'media', sinRango: true,
+      bajo: 'las manos bajan más pegadas al cuerpo de lo que subieron (narrow downswing)'
+    },
+    muneca_top: {
+      nombre: 'Ángulo de la muñeca de adelante en el top', componente: 'cara',
+      unidad: 'grados', confianza: 'baja', sinRango: true,
+      alto: 'la muñeca de adelante se quiebra hacia atrás (cupping)',
+      bajo: 'la muñeca de adelante se arquea de más (bowing)'
+    },
+    pelvis_frena: {
+      nombre: 'Rotación de pelvis al impacto respecto de su máximo', componente: 'secuencia',
+      unidad: 'porcentaje', confianza: 'media', sinRango: true,
+      bajo: 'la pelvis deja de rotar antes del impacto (pivot stall)'
+    },
+    orden_secuencia: {
+      nombre: 'Orden de la secuencia: pelvis, torso, manos', componente: 'secuencia',
+      unidad: 'pasos', confianza: 'media',
+      bajo: 'los segmentos no aceleran en el orden correcto (secuencia invertida)'
+    },
     tempo: {
+      /* v1.5 · interno: el tempo es una CARACTERÍSTICA del jugador, no un
+         defecto. Cada swing tiene el suyo. Se mide y se guarda para la
+         plataforma, pero no se le muestra al jugador como si fuera una falla. */
+      interno: true,
       nombre: 'Tempo backswing : bajada', componente: 'secuencia', unidad: 'ratio', confianza: 'media',
       bajo: 'backswing apurado respecto de la bajada',
       alto: 'backswing muy lento o bajada sin aceleración'
@@ -225,8 +321,15 @@
     { id: 'P10', etiqueta: 'P10 Finish',                orden: 5 }
   ];
 
-  var NIVELES = ['ok', 'leve', 'moderado', 'severo'];
-  var NIVEL_TXT = { ok: 'ok', leve: 'leve', moderado: 'moderado', severo: 'severo', no_evaluable: 'no evaluable' };
+  /* v1.5 · Se eliminan las etiquetas de gravedad (leve/moderado/severo).
+     Una medición solo puede estar DENTRO o FUERA del rango bueno, y qué tan
+     fuera lo dice un número continuo (ver distanciaNormalizada). Las etiquetas
+     eran el dato más inventado del sistema: ni Sportsbox ni Onform publican
+     bandas de gravedad, y bucketizar un número continuo pierde información
+     (14% y 11% caían en el mismo balde). */
+  var NIVELES = ['ok', 'fuera'];
+  var NIVEL_TXT = { ok: 'en rango', fuera: 'fuera de rango',
+                    sin_rango: 'sin rango definido', no_evaluable: 'no evaluable' };
 
 
   /* ═════════════════════════════════════════════════════════════════════════
@@ -237,6 +340,18 @@
   function deg(r) { return r * 180 / Math.PI; }
   function sign(v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
   function r1(v) { return Math.round(v * 10) / 10; }
+  /* v1.5 · distancia perpendicular de un punto a la recta que pasa por a y b */
+  function distARecta(p, a, b) {
+    var vx = b.x - a.x, vy = b.y - a.y;
+    var L = Math.sqrt(vx * vx + vy * vy);
+    if (!(L > 0)) return dist(p, a);
+    return Math.abs((p.x - a.x) * vy - (p.y - a.y) * vx) / L;
+  }
+  /* v1.5 · ángulo entre dos vectores, con signo según el producto cruz */
+  function anguloFirmado(ax, ay, bx, by) {
+    var cruz = ax * by - ay * bx, punto = ax * bx + ay * by;
+    return deg(Math.atan2(cruz, punto));
+  }
   function mediana(arr) {
     var a = arr.filter(function (x) { return isFinite(x); }).slice().sort(function (p, q) { return p - q; });
     if (!a.length) return NaN;
@@ -448,9 +563,58 @@
       P6: porArco(S, iTop, iImp, 0.80),
       P7: iImp,
       P8: porArco(S, iImp, iFin, 0.30),
+      P9: porArco(S, iImp, iFin, 0.65),
       P10: iFin
     };
-    return { idx: idx, vMax: vMax, iPeak: iPeak };
+
+    /* v1.5 · P3, P5 y P9 por geometría real en vez de por fracción del arco.
+       Cada una solo se reemplaza si el cruce es creíble y si no rompe el
+       orden cronológico; si no, se queda la estimación de siempre. */
+    var F0 = { idx: idx };
+    var lead = ladoAdelante(S, F0);
+    var trail = lead === 'I' ? 'D' : 'I';
+    var exactas = {
+      P3: brazoParalelo(S, iA,   iTop, lead),
+      P5: brazoParalelo(S, iTop, iImp, lead),
+      P9: brazoParalelo(S, iImp, iFin, trail)
+    };
+    var geometricas = {};
+    ['P3', 'P5', 'P9'].forEach(function (k) {
+      var v = exactas[k];
+      if (v == null) { geometricas[k] = false; return; }
+      var min = k === 'P3' ? iA : (k === 'P5' ? iTop : iImp);
+      var max = k === 'P3' ? iTop : (k === 'P5' ? iImp : iFin);
+      if (v < min || v > max) { geometricas[k] = false; return; }
+      idx[k] = v; geometricas[k] = true;
+    });
+
+    return { idx: idx, vMax: vMax, iPeak: iPeak, lado: lead, geometricas: geometricas };
+  }
+
+  /* ── v1.5 · BRAZO PARALELO AL SUELO ─────────────────────────────────────
+     P3, P5 y P9 se definen por el brazo paralelo al suelo. Antes P3 y P5 se
+     estimaban como "60% y 40% del arco recorrido", que es una aproximación
+     arbitraria. Esto las calcula de verdad: busca, dentro del tramo, el
+     cuadro donde el hombro y la muñeca de ese brazo están a la misma altura.
+
+     OJO: esto CAMBIA el valor de manos_afuera_bajada, que usa P3 y P5. El
+     valor nuevo es más correcto, pero no es comparable con los guardados
+     antes de v1.5.
+
+     Si no encuentra un cruce creíble devuelve null y el llamador usa la
+     fracción de arco de siempre. */
+  function brazoParalelo(S, i0, i1, lado) {
+    var SS = S['S' + lado], MM = S['M' + lado];
+    if (!SS || !MM || i1 <= i0) return null;
+    var mejor = -1, min = Infinity;
+    for (var i = i0; i <= i1; i++) {
+      if (!SS[i] || !MM[i]) continue;
+      var dy = Math.abs(MM[i].y - SS[i].y);
+      if (dy < min) { min = dy; mejor = i; }
+    }
+    /* El cruce tiene que ser real: menos de un 15% del torso de diferencia */
+    if (mejor < 0 || !(S.escala > 0) || min > 0.15 * S.escala) return null;
+    return mejor;
   }
 
   function porArco(S, i0, i1, frac) {
@@ -480,6 +644,22 @@
     return { vista: vista, confianza: confianza, ratio: r1(ratio * 100) / 100 };
   }
 
+  /* ── v1.5 · QUÉ LADO ES EL DE ADELANTE ──────────────────────────────────
+     Para un diestro el lado de adelante es el izquierdo; para un zurdo, el
+     derecho. Lo autoritativo es el perfil del jugador (mano_dominante), que
+     mgl-fase-a.js deja en window.MGL_MANO. Si no está, se deduce del grip:
+     en el agarre la mano de atrás va MÁS ABAJO en el palo, así que en el
+     setup la muñeca de adelante queda más arriba en la imagen (menor y).
+     Devuelve 'I' (izquierdo) o 'D' (derecho). */
+  function ladoAdelante(S, F) {
+    var mano = (typeof window !== 'undefined' && window.MGL_MANO) || null;
+    if (mano === 'diestro') return 'I';
+    if (mano === 'zurdo')   return 'D';
+    var a = F.idx.P1;
+    if (!S.MI || !S.MD || !S.MI[a] || !S.MD[a]) return 'I';
+    return (S.MI[a].y <= S.MD[a].y) ? 'I' : 'D';
+  }
+
   /* Face-on: +1 si el target está hacia la derecha de la imagen */
   function direccionTarget(S, F) {
     var a = F.idx.P1;
@@ -497,18 +677,52 @@
      MEDICIONES
      ═════════════════════════════════════════════════════════════════════════ */
   function clasificar(valor, spec) {
-    function dentro(r) { return valor >= r[0] && valor <= r[1]; }
-    if (dentro(spec.ok)) return 'ok';
-    if (dentro(spec.leve)) return 'leve';
-    if (dentro(spec.moderado)) return 'moderado';
-    return 'severo';
+    return (valor >= spec.ok[0] && valor <= spec.ok[1]) ? 'ok' : 'fuera';
   }
 
-  function textoUnidad(valor, unidad) {
-    if (unidad === 'pct') return Math.round(valor) + '% del torso (≈' + Math.round(Math.abs(valor) * 0.5) + ' cm)';
+  /* ── QUÉ TAN FUERA DEL RANGO ─────────────────────────────────────────────
+     Devuelve un número sin unidad, para poder comparar mediciones que están
+     en grados, en porcentaje de torso o en una razón de tiempos.
+
+     0      = dentro del rango bueno
+     1      = justo en el borde de lo que antes se llamaba "moderado"
+     1.8    = casi el doble de esa distancia
+
+     La escala de cada medición sale de sus propios umbrales: la distancia
+     entre el borde del rango bueno y el borde de "moderado". Así no se
+     inventa ninguna referencia nueva: se reusa la información que ya estaba
+     en UMBRALES, pero como escala en vez de como etiqueta.
+
+     Si una medición no tiene borde por ese lado (los -99 / 99), no hay escala
+     posible y se devuelve null: el número se reporta sin distancia. */
+  function distanciaNormalizada(valor, spec) {
+    if (!isFinite(valor)) return null;
+    if (valor >= spec.ok[0] && valor <= spec.ok[1]) return 0;
+
+    var porAbajo = valor < spec.ok[0];
+    var bordeOk  = porAbajo ? spec.ok[0] : spec.ok[1];
+    var bordeMod = porAbajo ? spec.moderado[0] : spec.moderado[1];
+
+    /* Sin borde real por ese lado no hay con qué escalar */
+    if (!isFinite(bordeMod) || Math.abs(bordeMod) >= 99 || bordeMod <= -400) return null;
+
+    var escala = Math.abs(bordeMod - bordeOk);
+    if (!(escala > 0)) return null;
+    return r1(Math.abs(valor - bordeOk) / escala);
+  }
+
+  function textoUnidad(valor, unidad, torsoCm) {
+    if (unidad === 'pct') {
+      /* v1.5 · con el torso real del jugador si lo tenemos; si no, el
+         supuesto de 50 cm que se usaba antes para todos. */
+      var cm = Math.round(Math.abs(valor) / 100 * (torsoCm || 50));
+      return Math.round(valor) + '% del torso (≈' + cm + ' cm)';
+    }
     if (unidad === 'grados') return Math.round(valor) + '°';
     if (unidad === 'ms') return (valor > 0 ? '+' : '') + Math.round(valor) + ' ms';
     if (unidad === 'ratio') return (Math.round(valor * 10) / 10) + ':1';
+    if (unidad === 'pasos') return Math.round(valor) + ' de 2 en orden';
+    if (unidad === 'porcentaje') return Math.round(valor) + '%';
     return String(valor);
   }
   function textoRango(spec, unidad) {
@@ -524,9 +738,150 @@
     return 'ideal entre ' + f(lo) + ' y ' + f(hi);
   }
 
+  /* v1.5 · Largo real del torso del jugador, en centímetros.
+     Antes los cm se calculaban asumiendo 50 cm de torso PARA TODO EL MUNDO
+     (la línea `valor * 0.5`). Con los worldLandmarks que el motor guarda
+     desde v1.4 tenemos la medida real en metros, así que el centímetro que
+     ve cada jugador es el suyo. Si no hay worldLandmarks (navegador que no
+     los entrega, o detección fallida), devuelve null y se usa el supuesto
+     de siempre. */
+  function torsoRealCm(S) {
+    if (!S || !S.wlm) return null;
+    var largos = [];
+    for (var i = 0; i < S.n; i++) {
+      var w = S.wlm[i];
+      if (!w || !w[11] || !w[12] || !w[23] || !w[24]) continue;
+      var hx = (w[11].x + w[12].x) / 2, hy = (w[11].y + w[12].y) / 2, hz = (w[11].z + w[12].z) / 2;
+      var px = (w[23].x + w[24].x) / 2, py = (w[23].y + w[24].y) / 2, pz = (w[23].z + w[24].z) / 2;
+      var d = Math.sqrt((hx - px) * (hx - px) + (hy - py) * (hy - py) + (hz - pz) * (hz - pz));
+      if (isFinite(d) && d > 0.20 && d < 0.90) largos.push(d * 100); // 20–90 cm: fuera de ahí es error
+    }
+    if (largos.length < 4) return null;
+    return Math.round(mediana(largos));
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     v1.5 · MEDICIONES NUEVAS
+     Todas usan los puntos individuales que v1.4 empezó a guardar.
+     Ninguna tiene rango definido todavía: reportan el número y nada más.
+     ═══════════════════════════════════════════════════════════════════════ */
+
+  /* Codo de adelante separado del cuerpo, en P3 (disconnection).
+     Distancia perpendicular del codo al eje del torso, en % del torso. */
+  function codoDespegado(S, F, lado) {
+    var i = F.idx.P3, C = S['C' + lado];
+    if (!C || !C[i] || !(S.escala > 0)) return NaN;
+    return distARecta(C[i], S.SH[i], S.HP[i]) / S.escala * 100;
+  }
+
+  /* Ancho de la bajada respecto de la subida (narrow downswing).
+     100% = baja igual de ancho que subió. Menos = baja más pegado. */
+  function anchoBajada(S, F) {
+    var i3 = F.idx.P3, i5 = F.idx.P5;
+    if (!(S.escala > 0)) return NaN;
+    var subida = distARecta(S.H[i3], S.SH[i3], S.HP[i3]);
+    var bajada = distARecta(S.H[i5], S.SH[i5], S.HP[i5]);
+    if (!(subida > 0.02 * S.escala)) return NaN;
+    return bajada / subida * 100;
+  }
+
+  /* Ángulo de la muñeca de adelante en el top (cupping / bowing).
+     Entre el antebrazo (codo→muñeca) y la mano (muñeca→nudillo índice).
+     0 = muñeca recta. Positivo = cupping (se quiebra hacia atrás).
+     Negativo = bowing (se arquea).
+
+     OJO CON EL SIGNO: la magnitud y la simetría están comprobadas con el
+     swing sintético, pero CUÁL de los dos lados es cupping y cuál es bowing
+     no se puede validar sin un video real donde ya sepamos la respuesta.
+     Si en el primer video real sale al revés, se invierte el signo acá y
+     listo. Hasta entonces, esta medición dice cuánto se quiebra la muñeca,
+     y hacia qué lado con la reserva anotada. */
+  function munecaTop(S, F, lado) {
+    var i = F.idx.P4, C = S['C' + lado], M = S['M' + lado], N = S['N' + lado];
+    if (!C || !M || !N || !C[i] || !M[i] || !N[i]) return NaN;
+    var ax = M[i].x - C[i].x, ay = M[i].y - C[i].y;
+    var bx = N[i].x - M[i].x, by = N[i].y - M[i].y;
+    if (!(Math.sqrt(ax * ax + ay * ay) > 0) || !(Math.sqrt(bx * bx + by * by) > 0)) return NaN;
+    var g = anguloFirmado(ax, ay, bx, by);
+    return lado === 'I' ? -g : g;
+  }
+
+  /* Serie de rotación de la pelvis, en grados.
+     Con worldLandmarks es el ángulo real de la línea de caderas vista desde
+     arriba. Sin ellos, cae al ancho aparente de caderas, que es el método
+     estándar en 2D pero solo da la magnitud del giro, no su sentido. */
+  function rotacionPelvis(S) {
+    var out = [], i, w;
+    var hay3D = !!S.wlm;
+    if (hay3D) {
+      for (i = 0; i < S.n; i++) {
+        w = S.wlm[i];
+        if (!w || !w[23] || !w[24]) { out.push(NaN); continue; }
+        out.push(deg(Math.atan2(w[24].z - w[23].z, w[24].x - w[23].x)));
+      }
+      if (out.filter(function (v) { return isFinite(v); }).length >= 8) return out;
+      out = [];
+    }
+    var ref = mediana(S.HW);
+    for (i = 0; i < S.n; i++) {
+      var r = (S.HW[i] || 0) / (ref || 1);
+      out.push(deg(Math.acos(Math.max(-1, Math.min(1, r)))));
+    }
+    return out;
+  }
+
+  /* Velocidad de rotación de la pelvis al impacto, como % de su máximo
+     durante la bajada. Bajo = la pelvis frenó antes de llegar (pivot stall). */
+  function pelvisFrena(S, F) {
+    var rot = rotacionPelvis(S), i0 = F.idx.P4, i1 = F.idx.P7;
+    if (i1 - i0 < 3) return NaN;
+    var vel = [], i;
+    for (i = i0 + 1; i <= i1; i++) {
+      var dt = S.t[i] - S.t[i - 1];
+      var dr = Math.abs(rot[i] - rot[i - 1]);
+      vel.push(dt > 0 && isFinite(dr) ? dr / dt : NaN);
+    }
+    var buenas = vel.filter(function (v) { return isFinite(v); });
+    if (buenas.length < 3) return NaN;
+    var max = Math.max.apply(null, buenas);
+    if (!(max > 0)) return NaN;
+    /* promedio de los últimos 3 tramos antes del impacto */
+    var ult = vel.slice(-3).filter(function (v) { return isFinite(v); });
+    if (!ult.length) return NaN;
+    var prom = ult.reduce(function (a, b) { return a + b; }, 0) / ult.length;
+    return prom / max * 100;
+  }
+
+  /* Orden de la secuencia en la bajada: pelvis, torso, manos.
+     Devuelve cuántos de los dos pasos están en orden (0, 1 o 2). */
+  function ordenSecuencia(S, F) {
+    var i0 = F.idx.P4, i1 = F.idx.P7;
+    if (i1 - i0 < 4) return NaN;
+    var rot = rotacionPelvis(S);
+    function picoDe(fn) {
+      var mejor = -1, max = -Infinity;
+      for (var i = i0 + 1; i <= i1; i++) {
+        var dt = S.t[i] - S.t[i - 1];
+        if (!(dt > 0)) continue;
+        var v = fn(i) / dt;
+        if (isFinite(v) && v > max) { max = v; mejor = i; }
+      }
+      return mejor;
+    }
+    var pPelvis  = picoDe(function (i) { return Math.abs(rot[i] - rot[i - 1]); });
+    var pTorso   = picoDe(function (i) { return Math.abs(S.SW[i] - S.SW[i - 1]); });
+    var pManos   = picoDe(function (i) { return dist(S.H[i], S.H[i - 1]); });
+    if (pPelvis < 0 || pTorso < 0 || pManos < 0) return NaN;
+    var pasos = 0;
+    if (pPelvis <= pTorso) pasos++;
+    if (pTorso  <= pManos) pasos++;
+    return pasos;
+  }
+
   function medir(S, F, vista) {
     var I = F.idx, E = S.escala;
     var out = [];
+    var torsoCm = torsoRealCm(S);
     function pct(v) { return v / E * 100; }
     function vis(indices) {
       var m = 1;
@@ -536,9 +891,12 @@
     function agregar(id, valor, indices, fase) {
       var def = DEF[id], spec = UMBRALES[id];
       var visible = vis(indices);
-      var nivel = (!isFinite(valor) || visible < 0.45) ? 'no_evaluable' : clasificar(valor, spec);
+      /* v1.5 · spec null = medición sin rango definido todavía. Se reporta el
+         número pero no se dice si está bien o mal: eso lo define Nico. */
+      var nivel = (!isFinite(valor) || visible < 0.45) ? 'no_evaluable'
+                : (!spec ? 'sin_rango' : clasificar(valor, spec));
       var lado = null;
-      if (nivel !== 'ok' && nivel !== 'no_evaluable') lado = valor < spec.ok[0] ? 'bajo' : 'alto';
+      if (nivel === 'fuera') lado = valor < spec.ok[0] ? 'bajo' : 'alto';
       out.push({
         id: id,
         nombre: def.nombre,
@@ -546,10 +904,14 @@
         pilar: PILAR[def.componente],
         valor: isFinite(valor) ? r1(valor) : null,
         unidad: def.unidad,
-        texto: isFinite(valor) ? textoUnidad(valor, def.unidad) : '—',
+        texto: isFinite(valor) ? textoUnidad(valor, def.unidad, torsoCm) : '—',
         nivel: nivel,
+        /* v1.5 · qué tan fuera del rango, sin unidad, para poder priorizar */
+        distancia: (nivel === 'no_evaluable' || !spec) ? null : distanciaNormalizada(valor, spec),
+        /* v1.5 · interno: se guarda pero no se le muestra al jugador */
+        interno: !!def.interno,
         lectura: lado ? (def[lado] || '') : '',
-        referencia: textoRango(spec, def.unidad),
+        referencia: spec ? textoRango(spec, def.unidad) : 'rango por definir',
         confianza: visible < 0.6 ? 'baja' : def.confianza,
         fase: fase
       });
@@ -575,6 +937,14 @@
         [I.P3, I.P5], 'P5');
     }
     agregar('cabeza_vertical', pct(S.HD[I.P1].y - S.HD[I.P7].y), [I.P1, I.P7], 'P7');
+
+    /* v1.5 · mediciones nuevas, en ambas vistas. Sin rango definido todavía. */
+    var lead = F.lado || 'I';
+    agregar('codo_despegado',  codoDespegado(S, F, lead), [I.P3], 'P3');
+    agregar('ancho_bajada',    anchoBajada(S, F),         [I.P3, I.P5], 'P5');
+    agregar('muneca_top',      munecaTop(S, F, lead),     [I.P4], 'P4');
+    agregar('pelvis_frena',    pelvisFrena(S, F),         [I.P4, I.P7], 'P7');
+    agregar('orden_secuencia', ordenSecuencia(S, F),      [I.P4, I.P7], 'P5');
     agregar('tempo', tTempo, [I.P1, I.P4, I.P7], 'P4');
     return out;
   }
@@ -600,7 +970,7 @@
   function componentesMedidos(metricas) {
     var res = {};
     metricas.forEach(function (m) {
-      if (m.nivel === 'no_evaluable') return;
+      if (m.nivel === 'no_evaluable' || m.nivel === 'sin_rango' || m.interno) return;
       var prev = res[m.componente];
       if (!prev || NIVELES.indexOf(m.nivel) > NIVELES.indexOf(prev)) res[m.componente] = m.nivel;
     });
@@ -918,9 +1288,18 @@
       'Duración: backswing ' + res.tiempos.backswing_ms + ' ms · bajada ' + res.tiempos.bajada_ms + ' ms\n\n' +
       'Mediciones (100% del torso ≈ 45–55 cm en un adulto; los cm son aproximados):\n';
     res.metricas.forEach(function (m) {
+      /* v1.5 · sin etiqueta de gravedad. En su lugar, qué tan fuera del rango
+         está, como número sin unidad: 1.0 es el borde de lo que antes se
+         llamaba moderado, 1.8 es casi el doble de esa distancia. */
+      var estado = m.nivel === 'no_evaluable' ? 'NO EVALUABLE'
+        : m.nivel === 'sin_rango' ? 'SIN RANGO DEFINIDO (dato informativo: no afirmes si está bien o mal)'
+        : m.nivel === 'ok' ? 'EN RANGO'
+        : 'FUERA DE RANGO' + (m.distancia != null ? ' (' + m.distancia + '× la escala de esta medición)' : '');
       s += '- [' + m.componente + ' · ' + m.pilar + '] ' + m.nombre + ': ' + m.texto +
-           ' → ' + NIVEL_TXT[m.nivel].toUpperCase() + ' (' + m.referencia + '; confianza ' + m.confianza +
-           ', fase ' + m.fase + ')' + (m.lectura ? '. Lectura: ' + m.lectura : '') + '\n';
+           ' → ' + estado + ' (' + m.referencia + '; confianza ' + m.confianza +
+           ', fase ' + m.fase + ')' +
+           (m.interno ? '. CONTEXTO, no es una falla: no se lo menciones al jugador como defecto' : '') +
+           (m.lectura ? '. Lectura: ' + m.lectura : '') + '\n';
     });
     var conMedida = Object.keys(res.componentes);
     var sinMedida = ['cara', 'path', 'lowpoint', 'secuencia', 'postura', 'ground', 'conexion', 'distancia']
@@ -956,8 +1335,8 @@
       '.mgl-medida-ref{display:block;font-size:.72rem;color:var(--text-muted)}' +
       '.mgl-medida-valor{white-space:nowrap;text-align:right}' +
       '.mgl-nivel{font-family:var(--font-heading);font-size:.7rem;letter-spacing:1px;text-transform:uppercase;margin-left:8px}' +
-      '.mgl-nivel.ok{color:#10b981}.mgl-nivel.leve{color:#f59e0b}.mgl-nivel.moderado{color:#fb923c}' +
-      '.mgl-nivel.severo{color:#ef4444}.mgl-nivel.no_evaluable{color:var(--text-muted)}' +
+      '.mgl-nivel.ok{color:#10b981}.mgl-nivel.fuera{color:#E0A458}' +
+      '.mgl-nivel.no_evaluable,.mgl-nivel.sin_rango{color:var(--text-muted)}' +
       '.diagnosis-frame img{aspect-ratio:auto!important;max-height:340px;object-fit:contain!important;background:#000}' +
       '.frames-mini img{aspect-ratio:auto!important;width:auto}' +
       /* recorte */
@@ -997,8 +1376,12 @@
   /* Lista de mediciones (se usa aquí y en los resultados de Fase A) */
   function htmlMedidas(metricas, titulo) {
     if (!metricas || !metricas.length) return '';
+    /* v1.5 · las mediciones marcadas como internas (el tempo) se guardan pero
+       no se le muestran al jugador: no son defectos, son características. */
+    var visibles = metricas.filter(function (m) { return !m.interno; });
+    if (!visibles.length) return '';
     var h = '<div class="mgl-medidas-titulo">' + esc(titulo || 'Lo que medimos en tu swing') + '</div><div class="mgl-medidas">';
-    metricas.forEach(function (m) {
+    visibles.forEach(function (m) {
       h += '<div class="mgl-medida"><span class="mgl-medida-nombre">' + esc(m.nombre) +
         '<span class="mgl-medida-ref">' + esc(m.referencia) + (m.lectura ? ' · ' + esc(m.lectura) : '') + '</span></span>' +
         '<span class="mgl-medida-valor">' + esc(m.texto) +
@@ -1049,9 +1432,11 @@
       grid.appendChild(fig);
     });
 
-    var obs = res.metricas.filter(function (m) { return m.nivel !== 'ok' && m.nivel !== 'no_evaluable'; }).length;
+    var obs = res.metricas.filter(function (m) {
+      return !m.interno && m.nivel === 'fuera'; }).length;
     extra.innerHTML = htmlMedidas(res.metricas,
-      'Mediciones · ' + res.metricas.length + ' tomadas, ' + obs + ' con observaciones');
+      'Mediciones · ' + res.metricas.filter(function (m) { return !m.interno; }).length +
+      ' tomadas, ' + obs + ' con observaciones');
   }
 
   function limpiarPintado(gridId, previewId) {
@@ -1475,8 +1860,50 @@
       lm[0] = { x: head.x, y: head.y, v: 0.99 };
       lm[11] = { x: sh.x - halfSW, y: sh.y, v: 0.99 }; lm[12] = { x: sh.x + halfSW, y: sh.y, v: 0.99 };
       lm[15] = { x: hand.x - 8, y: hand.y, v: 0.95 }; lm[16] = { x: hand.x + 8, y: hand.y, v: 0.95 };
-      lm[23] = { x: hip.x - halfSW * 0.8, y: hip.y, v: 0.99 }; lm[24] = { x: hip.x + halfSW * 0.8, y: hip.y, v: 0.99 };
-      muestras.push({ t: r3(t), lm: lm });
+
+      /* ── v1.5 · rotación de pelvis ──────────────────────────────────────
+         El ancho aparente de caderas se angosta al rotar. Si opts.frena está
+         puesto, la pelvis deja de girar justo antes del impacto. */
+      var rotP = 0;
+      if (t > tA && t <= tTop) rotP = -40 * (t - tA) / (tTop - tA);
+      else if (t > tTop && t <= tImp) {
+        var q = (t - tTop) / (tImp - tTop);
+        if (opts.frena) q = Math.min(q, 0.35) / 0.35 * 0.55;  // frena al 55% y se queda
+        rotP = -40 + 80 * q;
+      } else if (t > tImp) rotP = 40;
+      var cosP = Math.abs(Math.cos(rotP * Math.PI / 180));
+      var halfHip = halfSW * 0.8 * Math.max(0.15, cosP);
+      lm[23] = { x: hip.x - halfHip, y: hip.y, v: 0.99 };
+      lm[24] = { x: hip.x + halfHip, y: hip.y, v: 0.99 };
+
+      /* ── v1.5 · codos y nudillos ────────────────────────────────────────
+         El codo va a mitad de camino entre hombro y muñeca, desplazado hacia
+         afuera del eje del torso según opts.codo (disconnection).
+         Los nudillos continúan la línea del antebrazo; opts.muneca la quiebra
+         ese ángulo en grados (cupping positivo, bowing negativo). */
+      [[11, 13, 15, -1], [12, 14, 16, 1]].forEach(function (par) {
+        var hom = lm[par[0]], mun = lm[par[2]];
+        var ex = (opts.codo || 0) * par[3];
+        lm[par[1]] = { x: (hom.x + mun.x) / 2 + ex, y: (hom.y + mun.y) / 2, v: 0.93 };
+        var fx = mun.x - lm[par[1]].x, fy = mun.y - lm[par[1]].y;
+        var L = Math.sqrt(fx * fx + fy * fy) || 1;
+        var g = (opts.muneca || 0) * par[3] * Math.PI / 180;
+        var ux = (fx * Math.cos(g) - fy * Math.sin(g)) / L;
+        var uy = (fx * Math.sin(g) + fy * Math.cos(g)) / L;
+        lm[par[2] === 15 ? 19 : 20] = { x: mun.x + ux * 35, y: mun.y + uy * 35, v: 0.9 };
+      });
+
+      /* ── v1.5 · worldLandmarks sintéticos, en metros ────────────────────
+         Solo las caderas, que es lo que usa la rotación 3D. */
+      var wlm = [];
+      for (i = 0; i < 33; i++) wlm.push({ x: 0, y: 0, z: 0, v: 0.95 });
+      var rr = rotP * Math.PI / 180;
+      wlm[23] = { x: -0.16 * Math.cos(rr), y: 0, z: -0.16 * Math.sin(rr), v: 0.99 };
+      wlm[24] = { x:  0.16 * Math.cos(rr), y: 0, z:  0.16 * Math.sin(rr), v: 0.99 };
+      wlm[11] = { x: -0.20, y: -0.50, z: 0, v: 0.99 };
+      wlm[12] = { x:  0.20, y: -0.50, z: 0, v: 0.99 };
+
+      muestras.push({ t: r3(t), lm: lm, wlm: wlm });
     }
     return { muestras: muestras, W: W, H: H, esperado: { tA: tA, tTop: tTop, tImp: tImp } };
   }
@@ -1499,6 +1926,7 @@
       var M = medir(S, F, vista);
       var tempo = M.filter(function (m) { return m.id === 'tempo'; })[0];
       if (!tempo || tempo.nivel !== 'ok') fallas.push(vista + ': tempo ' + (tempo && tempo.texto));
+      if (!tempo || !tempo.interno) fallas.push(vista + ': el tempo debería venir marcado como interno');
     });
     var swE = swingSintetico('dtl', { early: true });
     var SE = construirSerie(swE.muestras), FE = detectarFases(SE);
@@ -1508,6 +1936,46 @@
     var SS = construirSerie(swS.muestras), FS = detectarFases(SS);
     var sw2 = FS && medir(SS, FS, 'face').filter(function (m) { return m.id === 'sway_top'; })[0];
     if (!sw2 || sw2.nivel === 'ok') fallas.push('sway inyectado no detectado (' + (sw2 && sw2.texto) + ')');
+    /* ── v1.5 · las mediciones nuevas detectan su defecto ──────────────── */
+    function medirSint(vista, opts, id) {
+      var sw = swingSintetico(vista, opts);
+      var S = construirSerie(sw.muestras), F = detectarFases(S);
+      if (!F) return null;
+      var m = medir(S, F, vista).filter(function (x) { return x.id === id; })[0];
+      return m ? m.valor : null;
+    }
+    var sano, malo;
+    sano = medirSint('face', {}, 'codo_despegado');
+    malo = medirSint('face', { codo: 70 }, 'codo_despegado');
+    if (!(malo > sano + 5)) fallas.push('codo despegado no se detecta (' + sano + ' → ' + malo + ')');
+
+    if (!(Math.abs(medirSint('face', {}, 'muneca_top')) < 5)) fallas.push('muñeca recta no mide ~0°');
+    if (!(medirSint('face', { muneca: 35 }, 'muneca_top') > 20)) fallas.push('cupping no da ángulo positivo');
+    if (!(medirSint('face', { muneca: -35 }, 'muneca_top') < -20)) fallas.push('bowing no da ángulo negativo');
+
+    sano = medirSint('face', {}, 'pelvis_frena');
+    malo = medirSint('face', { frena: true }, 'pelvis_frena');
+    if (!(sano != null && malo != null && malo < sano - 15)) fallas.push('pivot stall no se detecta (' + sano + ' → ' + malo + ')');
+
+    if (!(medirSint('dtl', {}, 'ancho_bajada') > 0)) fallas.push('ancho de bajada no mide');
+
+    /* Las posiciones geométricas: el brazo tiene que quedar horizontal */
+    var swG = swingSintetico('face', {});
+    var SG = construirSerie(swG.muestras), FG = detectarFases(SG);
+    if (FG) {
+      ['P3', 'P5'].forEach(function (k) {
+        if (!FG.geometricas || !FG.geometricas[k]) return;
+        var i = FG.idx[k], L = FG.lado;
+        var dy = Math.abs(SG['M' + L][i].y - SG['S' + L][i].y) / SG.escala * 100;
+        if (dy > 15) fallas.push(k + ': el brazo no quedó horizontal (' + r1(dy) + '% del torso)');
+      });
+      var orden = ['P1','P2','P3','P4','P5','P6','P7','P8','P9','P10'];
+      for (var q = 1; q < orden.length; q++) {
+        if (FG.idx[orden[q]] != null && FG.idx[orden[q - 1]] != null &&
+            FG.idx[orden[q]] < FG.idx[orden[q - 1]]) fallas.push('P1–P10 fuera de orden en ' + orden[q]);
+      }
+    }
+
     return { ok: fallas.length === 0, fallas: fallas };
   }
 
