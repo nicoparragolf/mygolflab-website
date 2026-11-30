@@ -1,7 +1,32 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    MyGolfLab · Motor de swing (pose + fases + mediciones)
    Archivo: /js/mgl-swing-motor.js
-   Versión: 1.5 · 2026-11-30  ·  iPhone: videos grandes
+   Versión: 1.6 · 2026-11-30  ·  iPhone: videos grandes
+
+   ── v1.6: SEIS MEDICIONES MÁS, Y LAS 18 FALLAS QUEDAN CON NÚMERO ──────────
+
+   · brazo_top — ángulo del codo de adelante en el top. ÚNICA con rango de
+     origen externo (155-180°, de un proyecto abierto de análisis de swing).
+     No es de Nico: hay que validarlo igual.
+   · radio_temprano — casting, medido por el radio del arco en el pre-impacto
+     contra el del impacto. NO es el ángulo de lag: eso necesita ver la
+     varilla. Es la firma mecánica del casting medida con el cuerpo.
+   · talon_atras_ms — negative footwork, por cuándo despega el talón de atrás
+     respecto del impacto. MIDE EL MOVIMIENTO DEL PIE, NO LA FUERZA: una
+     cámara no ve fuerza contra el suelo.
+   · x_factor — cuánto más giraron los hombros que la pelvis en el top.
+   · rodillas_impacto — flexión perdida entre el setup y el impacto.
+   · equilibrio_finish — dónde queda la pelvis respecto de los tobillos.
+
+   También: se guardan las rodillas, y el texto del rango dejó de decir
+   "ideal entre 2% y 2%" para las mediciones que no son porcentajes.
+
+   El swing sintético ahora rota los hombros (más que la pelvis, que es lo
+   que crea el X-factor), flexiona las rodillas y levanta el talón, así que
+   las seis se prueban inyectando su defecto.
+
+   NO cambia ninguna medición de v1.5: comprobado alimentando las dos
+   versiones con el mismo swing.
 
    ── v1.5: SE ACABAN LAS ETIQUETAS DE GRAVEDAD, Y 5 MEDICIONES NUEVAS ───────
 
@@ -152,7 +177,7 @@
   if (typeof window === 'undefined') return;
   if (window.MGL_MOTOR) return;
 
-  var VERSION = '1.5';
+  var VERSION = '1.6';
   var ES_SAFARI = /^((?!chrome|android|crios|fxios|edgios).)*safari/i.test(navigator.userAgent || '');
   var TIMEOUT_DETECTOR = 30000;
   var MAX_TRAMO = 30;        // segundos máximos del tramo a analizar
@@ -215,7 +240,19 @@
     ancho_bajada:        null,
     muneca_top:          null,
     pelvis_frena:        null,
-    orden_secuencia:     { ok: [2, 2], leve: [2, 2], moderado: [1, 2] } // pasos en orden, de 2
+    orden_secuencia:     { ok: [2, 2], leve: [2, 2], moderado: [1, 2] }, // pasos en orden, de 2
+
+    /* ── v1.6 ───────────────────────────────────────────────────────────── */
+    /* Única con rango de origen externo: el proyecto abierto de análisis de
+       swing en el navegador publica 155-180° para el codo de adelante en el
+       top. NO es de Nico: hay que validarlo igual. */
+    brazo_top:           { ok: [155, 180], leve: [145, 190], moderado: [130, 200] }, // grados
+
+    radio_temprano:      null,   // casting: el arco se estira antes del impacto
+    talon_atras_ms:      null,   // negative footwork: cuándo despega el talón
+    x_factor:            null,   // hombros menos pelvis en el top
+    rodillas_impacto:    null,   // flexión perdida entre el setup y el impacto
+    equilibrio_finish:   null    // cadera sobre los tobillos al terminar
   };
 
   var PILAR = { cara: 'WC', path: 'KS', lowpoint: 'BT', secuencia: 'KS',
@@ -270,6 +307,38 @@
       nombre: 'Movimiento vertical de la cabeza al impacto', componente: 'postura', unidad: 'pct', confianza: 'alta',
       bajo: 'la cabeza baja al impacto (dip)',
       alto: 'la cabeza sube al impacto (se levanta)'
+    },
+    brazo_top: {
+      nombre: 'Extensión del brazo de adelante en el top', componente: 'conexion',
+      unidad: 'grados', confianza: 'media',
+      bajo: 'el brazo de adelante se dobla en el top y pierde ancho'
+    },
+    radio_temprano: {
+      nombre: 'El arco se estira antes del impacto (casting)', componente: 'secuencia',
+      unidad: 'porcentaje', confianza: 'baja', sinRango: true,
+      alto: 'los brazos ya están estirados antes de llegar a la pelota (casting)'
+    },
+    talon_atras_ms: {
+      nombre: 'Despegue del talón de atrás respecto del impacto', componente: 'ground',
+      unidad: 'ms', confianza: 'baja', sinRango: true,
+      bajo: 'el talón de atrás despega muy temprano',
+      alto: 'el talón de atrás se queda pegado al suelo'
+    },
+    x_factor: {
+      nombre: 'X-factor: hombros menos pelvis en el top', componente: 'secuencia',
+      unidad: 'grados', confianza: 'media', sinRango: true,
+      bajo: 'poca separación entre hombros y pelvis en el top'
+    },
+    rodillas_impacto: {
+      nombre: 'Flexión de rodillas perdida al impacto', componente: 'postura',
+      unidad: 'grados', confianza: 'media', sinRango: true,
+      alto: 'las rodillas se estiran al impacto'
+    },
+    equilibrio_finish: {
+      nombre: 'Equilibrio en el finish', componente: 'ground',
+      unidad: 'pct', confianza: 'media', sinRango: true,
+      alto: 'el peso queda adelantado respecto de los pies al terminar',
+      bajo: 'el peso queda atrasado respecto de los pies al terminar'
     },
     codo_despegado: {
       nombre: 'Codo de adelante separado del cuerpo (P3)', componente: 'conexion',
@@ -408,6 +477,8 @@
       ND: pt(lm, 20, manos),             // nudillo índice derecho
       PI: pt(lm, 23, pelvis),            // cadera izquierda
       PD: pt(lm, 24, pelvis),            // cadera derecha
+      RI: pt(lm, 25, pelvis),            // rodilla izquierda
+      RD: pt(lm, 26, pelvis),            // rodilla derecha
       TI: pt(lm, 27, pelvis),            // tobillo izquierdo
       TD: pt(lm, 28, pelvis),            // tobillo derecho
       LI: pt(lm, 29, pelvis),            // talón izquierdo
@@ -421,7 +492,7 @@
 
   var PUNTOS = ['H', 'HP', 'SH', 'HD',
                 'SI', 'SD', 'CI', 'CD', 'MI', 'MD', 'NI', 'ND',
-                'PI', 'PD', 'TI', 'TD', 'LI', 'LD'];
+                'PI', 'PD', 'RI', 'RD', 'TI', 'TD', 'LI', 'LD'];
   var ESCALARES = ['SW', 'TT', 'V', 'HW'];
 
   function construirSerie(muestras) {
@@ -727,12 +798,16 @@
   }
   function textoRango(spec, unidad) {
     var lo = spec.ok[0], hi = spec.ok[1];
+    /* v1.6 · el orden de la secuencia no es un porcentaje: decía
+       "ideal entre 2% y 2%", que no significa nada. */
+    if (unidad === 'pasos') return 'ideal: los ' + hi + ' pasos en orden';
     function f(v) {
       if (unidad === 'ratio') return (Math.round(v * 10) / 10) + ':1';
       if (unidad === 'grados') return v + '°';
       if (unidad === 'ms') return v + ' ms';
       return v + '%';
     }
+    if (lo === hi) return 'ideal ' + f(lo);
     if (lo <= -99 || lo <= -400) return 'ideal ≤ ' + f(hi);
     if (hi >= 99) return 'ideal ≥ ' + f(lo);
     return 'ideal entre ' + f(lo) + ' y ' + f(hi);
@@ -878,6 +953,88 @@
     return pasos;
   }
 
+  /* ── v1.6 · MEDICIONES ADICIONALES ───────────────────────────────────── */
+
+  /* Ángulo del codo de adelante en el top. 180° = brazo recto. */
+  function brazoTop(S, F, lado) {
+    var i = F.idx.P4, SS = S['S' + lado], CC = S['C' + lado], MM = S['M' + lado];
+    if (!SS || !CC || !MM || !SS[i] || !CC[i] || !MM[i]) return NaN;
+    var ax = SS[i].x - CC[i].x, ay = SS[i].y - CC[i].y;
+    var bx = MM[i].x - CC[i].x, by = MM[i].y - CC[i].y;
+    var la = Math.sqrt(ax * ax + ay * ay), lb = Math.sqrt(bx * bx + by * by);
+    if (!(la > 0) || !(lb > 0)) return NaN;
+    return deg(Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / (la * lb)))));
+  }
+
+  /* Casting, por el radio del arco. Distancia manos→hombro de adelante en el
+     pre-impacto comparada con la del impacto. Cerca de 100% = los brazos ya
+     estaban estirados antes de llegar a la bola.
+     NO es el ángulo de lag (eso necesita ver la varilla): es la firma
+     mecánica del casting medida con el cuerpo. */
+  function radioTemprano(S, F, lado) {
+    var SS = S['S' + lado];
+    if (!SS) return NaN;
+    var r6 = dist(S.H[F.idx.P6], SS[F.idx.P6]);
+    var r7 = dist(S.H[F.idx.P7], SS[F.idx.P7]);
+    if (!(r7 > 0)) return NaN;
+    return r6 / r7 * 100;
+  }
+
+  /* Negative footwork, por el talón de atrás. Milisegundos entre que el
+     talón empieza a despegar y el impacto. Negativo = despegó antes.
+     MIDE EL MOVIMIENTO DEL PIE, NO LA FUERZA: una cámara no ve fuerza. */
+  function talonAtras(S, F, lado) {
+    var trail = lado === 'I' ? 'D' : 'I';
+    var LL = S['L' + trail], TT = S['T' + trail];
+    if (!LL || !TT || !(S.escala > 0)) return NaN;
+    var i0 = F.idx.P1, i1 = F.idx.P10;
+    var base = LL[i0].y;
+    for (var i = F.idx.P4; i <= i1; i++) {
+      if (!LL[i]) continue;
+      if ((base - LL[i].y) > 0.04 * S.escala) return (S.t[i] - S.t[F.idx.P7]) * 1000;
+    }
+    return NaN;
+  }
+
+  /* X-factor: cuánto más giraron los hombros que la pelvis en el top.
+     En 2D se estima por cuánto se angostó cada ancho aparente respecto del
+     setup. Es un indicador de separación, no un goniómetro. */
+  function xFactor(S, F) {
+    var i0 = F.idx.P1, i4 = F.idx.P4;
+    function giro(ancho) {
+      var r = (ancho[i4] || 0) / (ancho[i0] || 1);
+      return deg(Math.acos(Math.max(-1, Math.min(1, r))));
+    }
+    if (!S.SW || !S.HW || !(S.SW[i0] > 0) || !(S.HW[i0] > 0)) return NaN;
+    return giro(S.SW) - giro(S.HW);
+  }
+
+  /* Flexión de rodillas perdida entre el setup y el impacto.
+     Positivo = las rodillas se estiraron. */
+  function rodillasImpacto(S, F, lado) {
+    function ang(i, L) {
+      var P = S['P' + L], R = S['R' + L], T = S['T' + L];
+      if (!P || !R || !T || !P[i] || !R[i] || !T[i]) return NaN;
+      var ax = P[i].x - R[i].x, ay = P[i].y - R[i].y;
+      var bx = T[i].x - R[i].x, by = T[i].y - R[i].y;
+      var la = Math.sqrt(ax * ax + ay * ay), lb = Math.sqrt(bx * bx + by * by);
+      if (!(la > 0) || !(lb > 0)) return NaN;
+      return deg(Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / (la * lb)))));
+    }
+    var a1 = ang(F.idx.P1, lado), a7 = ang(F.idx.P7, lado);
+    if (!isFinite(a1) || !isFinite(a7)) return NaN;
+    return a7 - a1;
+  }
+
+  /* Equilibrio en el finish: dónde quedó la pelvis respecto del punto medio
+     de los tobillos, en % del torso. 0 = justo encima. */
+  function equilibrioFinish(S, F) {
+    var i = F.idx.P10;
+    if (!S.TI || !S.TD || !S.TI[i] || !S.TD[i] || !(S.escala > 0)) return NaN;
+    var tob = (S.TI[i].x + S.TD[i].x) / 2;
+    return (S.HP[i].x - tob) / S.escala * 100;
+  }
+
   function medir(S, F, vista) {
     var I = F.idx, E = S.escala;
     var out = [];
@@ -945,6 +1102,14 @@
     agregar('muneca_top',      munecaTop(S, F, lead),     [I.P4], 'P4');
     agregar('pelvis_frena',    pelvisFrena(S, F),         [I.P4, I.P7], 'P7');
     agregar('orden_secuencia', ordenSecuencia(S, F),      [I.P4, I.P7], 'P5');
+
+    /* v1.6 */
+    agregar('brazo_top',         brazoTop(S, F, lead),        [I.P4], 'P4');
+    agregar('radio_temprano',    radioTemprano(S, F, lead),   [I.P6, I.P7], 'P6');
+    agregar('talon_atras_ms',    talonAtras(S, F, lead),      [I.P4, I.P7], 'P7');
+    agregar('x_factor',          xFactor(S, F),               [I.P1, I.P4], 'P4');
+    agregar('rodillas_impacto',  rodillasImpacto(S, F, lead), [I.P1, I.P7], 'P7');
+    agregar('equilibrio_finish', equilibrioFinish(S, F),      [I.P10], 'P10');
     agregar('tempo', tTempo, [I.P1, I.P4, I.P7], 'P4');
     return out;
   }
@@ -1858,7 +2023,16 @@
       for (var i = 0; i < 33; i++) lm.push({ x: hip.x, y: hip.y, v: 0.95 });
       var halfSW = T * swRatio / 2;
       lm[0] = { x: head.x, y: head.y, v: 0.99 };
-      lm[11] = { x: sh.x - halfSW, y: sh.y, v: 0.99 }; lm[12] = { x: sh.x + halfSW, y: sh.y, v: 0.99 };
+      /* v1.6 · los hombros también rotan, y más que la pelvis: eso es lo que
+         crea el X-factor. Al rotar, el ancho aparente se angosta.
+         En el setup la rotación es 0, así que detectarVista no se mueve. */
+      var rotH = 0;
+      if (t > tA && t <= tTop) rotH = -90 * (t - tA) / (tTop - tA);
+      else if (t > tTop && t <= tImp) rotH = -90 + 130 * (t - tTop) / (tImp - tTop);
+      else if (t > tImp) rotH = 40;
+      var halfHom = halfSW * Math.max(0.15, Math.abs(Math.cos(rotH * Math.PI / 180)));
+      lm[11] = { x: sh.x - halfHom, y: sh.y, v: 0.99 };
+      lm[12] = { x: sh.x + halfHom, y: sh.y, v: 0.99 };
       lm[15] = { x: hand.x - 8, y: hand.y, v: 0.95 }; lm[16] = { x: hand.x + 8, y: hand.y, v: 0.95 };
 
       /* ── v1.5 · rotación de pelvis ──────────────────────────────────────
@@ -1891,6 +2065,30 @@
         var ux = (fx * Math.cos(g) - fy * Math.sin(g)) / L;
         var uy = (fx * Math.sin(g) + fy * Math.cos(g)) / L;
         lm[par[2] === 15 ? 19 : 20] = { x: mun.x + ux * 35, y: mun.y + uy * 35, v: 0.9 };
+      });
+
+      /* ── v1.6 · piernas: rodillas, tobillos y talones ───────────────────
+         El talón de atrás despega en el momento que diga opts.talon (en
+         segundos respecto del impacto). Las rodillas se estiran al impacto
+         según opts.rodillas (en grados). */
+      var yTob = hip.y + T * 1.05, yRod = hip.y + T * 0.55;
+      /* La flexión de rodilla se representa como cuánto se adelanta la rodilla
+         respecto de la línea cadera–tobillo. Estirarla acerca la rodilla a esa
+         línea, o sea reduce el adelantamiento. */
+      var flexBase = T * 0.18;
+      var flex = flexBase;
+      if (opts.rodillas && t > tTop) {
+        var q2 = Math.min(1, (t - tTop) / (tImp - tTop));
+        flex = flexBase * Math.max(0, 1 - q2 * (opts.rodillas / 40));
+      }
+      [[25, 27, 29, -1], [26, 28, 30, 1]].forEach(function (par) {
+        var sx = par[3] * halfSW * 0.8;
+        lm[par[0]] = { x: hip.x + sx + flex * d, y: yRod, v: 0.92 };           // rodilla
+        lm[par[1]] = { x: hip.x + sx,       y: yTob, v: 0.92 };                // tobillo
+        var sube = 0;
+        var esAtras = (par[3] === 1); // lado derecho = atrás para un diestro
+        if (esAtras && opts.talon != null && t >= tImp + opts.talon) sube = T * 0.10;
+        lm[par[2]] = { x: hip.x + sx, y: yTob + T * 0.06 - sube, v: 0.9 };     // talón
       });
 
       /* ── v1.5 · worldLandmarks sintéticos, en metros ────────────────────
@@ -1958,6 +2156,26 @@
     if (!(sano != null && malo != null && malo < sano - 15)) fallas.push('pivot stall no se detecta (' + sano + ' → ' + malo + ')');
 
     if (!(medirSint('dtl', {}, 'ancho_bajada') > 0)) fallas.push('ancho de bajada no mide');
+
+    /* v1.6 · las seis nuevas */
+    if (!(medirSint('face', {}, 'brazo_top') > 150)) fallas.push('brazo recto en el top no da >150°');
+    sano = medirSint('face', {}, 'brazo_top');
+    malo = medirSint('face', { codo: 70 }, 'brazo_top');
+    if (!(malo < sano)) fallas.push('doblar el codo no baja el ángulo del brazo');
+
+    if (!(medirSint('face', {}, 'radio_temprano') > 0)) fallas.push('radio_temprano no mide');
+
+    sano = medirSint('face', { talon: 0.30 }, 'talon_atras_ms');
+    malo = medirSint('face', { talon: -0.20 }, 'talon_atras_ms');
+    if (!(sano != null && malo != null && malo < sano)) fallas.push('el talón temprano no se distingue del tardío');
+
+    if (!(medirSint('face', {}, 'x_factor') > 0)) fallas.push('x_factor no da positivo (hombros deben girar más que pelvis)');
+
+    sano = medirSint('face', {}, 'rodillas_impacto');
+    malo = medirSint('face', { rodillas: 40 }, 'rodillas_impacto');
+    if (!(sano != null && malo != null && malo > sano)) fallas.push('estirar las rodillas no se detecta');
+
+    if (medirSint('face', {}, 'equilibrio_finish') == null) fallas.push('equilibrio_finish no mide');
 
     /* Las posiciones geométricas: el brazo tiene que quedar horizontal */
     var swG = swingSintetico('face', {});

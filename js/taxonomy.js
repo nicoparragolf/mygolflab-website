@@ -3,6 +3,13 @@
    Fuente única de verdad de las taxonomías del swing.
    Lo usan: coach-ai.html, library.html y dashboard.html
 
+   ── v2.2 · LAS 18 CON MEDICIÓN ────────────────────────────────
+   casting y negative footwork quedaron conectadas a sus sustitutos
+   del motor v1.6. Las dos miden algo cercano, no la cosa exacta:
+   casting por el radio del arco (no por el ángulo de la varilla) y
+   negative footwork por el talón (no por la fuerza contra el suelo).
+   Está declarado en el propio motor. PENDIENTE de validar con Nico.
+
    ── v2.1 · CATÁLOGO DE 18, CONECTADO AL MOTOR v1.5 ────────────
    · Fuera cara abierta y cara cerrada: necesitan ver el palo.
    · low point behind the ball se fusionó con hanging back.
@@ -114,7 +121,7 @@
       tecnico: 'Negative footwork',
       simple: 'Tus pies trabajan en contra del giro',
       pilar: 'GF', relacion: ['GF'],
-      medicion: null,
+      medicion: { id: 'talon_atras_ms', lado: 'bajo' },
       vista: 'face', estado: 'confirmada'
     },
 
@@ -144,7 +151,7 @@
       tecnico: 'Casting',
       simple: 'Sueltas el palo antes de tiempo en la bajada',
       pilar: 'KS', relacion: ['KS', 'WC'],
-      medicion: null,
+      medicion: { id: 'radio_temprano', lado: 'alto' },
       vista: 'dtl', estado: 'confirmada'
     },
     brazos_primero: {
@@ -343,7 +350,7 @@
   var medibles  = window.MGL_TAX.fallasMedibles().length;
   var porValidar = window.MGL_TAX.fallasPorValidar().length;
 
-  console.log('✅ MGL_TAX v2.1 cargada —',
+  console.log('✅ MGL_TAX v2.2 cargada —',
               window.MGL_TAX.componentes.length, 'componentes,',
               window.MGL_TAX.pilares.length, 'pilares,',
               window.MGL_TAX.fallas.length, 'fallas');
