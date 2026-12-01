@@ -57,8 +57,7 @@ PARA COACHES
 • Perfil de cada alumno con un timeline de clases, videos, notas, metas y planes de entrenamiento.
 • Graba con la cámara de la app y sube el video directo al perfil del alumno. Le llega un aviso al instante.
 • Analizador de swing: dibuja líneas, círculos y flechas, compara dos videos lado a lado y graba el análisis con tu voz.
-• Crea eventos en segundos mientras das la clase: clase, video análisis, sesión de launch monitor, ronda de torneo, calentamiento, preparación física y plan de entrenamiento.
-• Rondas de torneo con estadísticas en tres niveles, de principiante a profesional, con Strokes Gained.
+• Crea eventos en segundos mientras das la clase: clase, video análisis, sesión de launch monitor, calentamiento, preparación física y plan de entrenamiento.
 • Mensajes con cada alumno y grupos para mandar anuncios, tips y recordatorios.
 • Vitrina de coaches: arma tu perfil público y recibe alumnos online de cualquier país.
 
