@@ -1030,7 +1030,12 @@
   var _db = null;
   function db() {
     if (!_db && window.supabase && window.supabase.createClient) {
-      _db = window.supabase.createClient(SB_URL, SB_ANON);
+      /* v4.2 · si otro módulo ya creó un cliente, se reutiliza. Cada cliente
+         nuevo abre su propio GoTrueClient sobre la misma llave de sesión, y
+         Supabase avisa que eso puede dar comportamiento indefinido. */
+      _db = window.sb || window.supabaseClient ||
+            window.supabase.createClient(SB_URL, SB_ANON);
+      if (!window.sb) window.sb = _db;
     }
     return _db;
   }
@@ -1240,6 +1245,14 @@
 
     console.log('%c[MGL] ☁️ Análisis guardado en la nube · ' + analysisId,
                 'color:#10b981;font-weight:bold');
+
+    /* v4.2 · avisa que ya hay un análisis nuevo guardado. Lo escucha
+       mgl-focos.js para revisar el foco. Si nadie escucha, no pasa nada. */
+    try {
+      window.dispatchEvent(new CustomEvent('mgl:analisis-guardado',
+                                           { detail: { id: analysisId } }));
+    } catch (e) {}
+
     return analysisId;
   }
 
