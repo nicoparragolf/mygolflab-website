@@ -275,10 +275,10 @@ def main():
         print(f"4. ✅ Versión {VERSION} creada")
     vid = ver["id"]
     vstr = ver["attributes"]["versionString"]
-    # Publicación manual: Apple aprueba y tú decides el día del lanzamiento
+    # Publicación automática: apenas Apple la aprueba, sale al App Store
     call("PATCH", f"/appStoreVersions/{vid}", {"data": {"type": "appStoreVersions", "id": vid,
-         "attributes": {"copyright": COPYRIGHT, "releaseType": "MANUAL"}}})
-    print(f"4. Versión {vstr} ({estado(ver)}) · publicación manual")
+         "attributes": {"copyright": COPYRIGHT, "releaseType": "AFTER_APPROVAL"}}})
+    print(f"4. Versión {vstr} ({estado(ver)}) · publicación automática al aprobarse")
 
     vlocs = call("GET", f"/appStoreVersions/{vid}/appStoreVersionLocalizations")["data"]
     textos = {"description": DESCRIPCION, "keywords": PALABRAS, "supportUrl": SUPPORT_URL,
