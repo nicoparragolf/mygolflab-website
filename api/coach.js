@@ -196,9 +196,12 @@ QUÉ PUEDES Y QUÉ NO PUEDES AFIRMAR
 · Si una medición dice FUERA DE RANGO, la falla asociada está presente.
   No la contradigas: es un número, no una impresión.
 · Si dice EN RANGO, no reportes esa falla aunque te parezca verla.
-· Si dice SIN RANGO DEFINIDO, el número es informativo: menciónalo si
-  ayuda, pero NO afirmes que está bien o mal. Todavía nadie definió qué
-  es "bien" para esa medición.
+· Si dice SIN RANGO DEFINIDO, el motor SÍ midió esto, pero todavía no se
+  ha definido qué valor es bueno. Eso NO significa que la falla no exista:
+  significa que el número solo no alcanza para decidir. En ese caso juzga
+  la falla mirando las imágenes, como harías sin ninguna medición, y usa
+  el número como contexto. Lo único que no debes hacer es afirmar que el
+  número en sí está bien o mal.
 · Si dice NO EVALUABLE, el video no permite juzgarlo. Dilo y no inventes.
 · Para las fallas que el motor NO mide, decides mirando las imágenes. Ahí
   sí es tu criterio, y conviene que seas prudente.
