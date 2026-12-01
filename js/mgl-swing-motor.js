@@ -177,7 +177,7 @@
   if (typeof window === 'undefined') return;
   if (window.MGL_MOTOR) return;
 
-  var VERSION = '1.6';
+  var VERSION = '1.7';
   var ES_SAFARI = /^((?!chrome|android|crios|fxios|edgios).)*safari/i.test(navigator.userAgent || '');
   var TIMEOUT_DETECTOR = 30000;
   var MAX_TRAMO = 30;        // segundos máximos del tramo a analizar
@@ -1067,6 +1067,11 @@
         distancia: (nivel === 'no_evaluable' || !spec) ? null : distanciaNormalizada(valor, spec),
         /* v1.5 · interno: se guarda pero no se le muestra al jugador */
         interno: !!def.interno,
+        /* v1.7 · de qué lado del rango cayó el valor: 'alto', 'bajo' o null.
+           Se calculaba y se botaba. Hace falta para saber QUÉ falla comprueba
+           la medición: una misma medición puede delatar dos fallas opuestas
+           (muñeca copada hacia un lado, arqueada hacia el otro). */
+        lado: lado,
         lectura: lado ? (def[lado] || '') : '',
         referencia: spec ? textoRango(spec, def.unidad) : 'rango por definir',
         confianza: visible < 0.6 ? 'baja' : def.confianza,
