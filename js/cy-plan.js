@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    CoachYard · Plan del coach (prueba de 15 días, límites y bloqueo)
    Archivo: /js/cy-plan.js
-   Versión: 1.0 · 2026-11-25
+   Versión: 1.1 · 2026-11-29 (textos de iPhone sin mencionar la web)
 
    Qué hace:
    - Lee el estado del plan del coach (RPC mgl_coach_estado) y lo guarda 10 min.
@@ -16,7 +16,7 @@
      canjea solo cuando el coach inicia sesión.
 
    ⚠️ Apple: dentro de la app de iPhone/iPad la ventana NO muestra precios ni
-   botones para pagar; solo un texto neutro. Los precios viven en la web.
+   botones para pagar ni menciona la web; solo un texto neutro (regla 3.1.1).
 
    Uso en las páginas:
      CY_PLAN.puede('crear')     → true/false (si es false, ya mostró la ventana)
@@ -186,13 +186,13 @@
     if (tipo === 'limite') {
       titulo = 'Llegaste a ' + (tope || 'tu máximo de') + ' alumnos';
       texto = ios
-        ? 'Tu plan actual permite hasta ' + (tope || 'este número de') + ' alumnos activos. Puedes archivar un alumno que ya no veas para liberar un cupo, o administrar tu cuenta desde la web.'
+        ? 'Tu plan actual permite hasta ' + (tope || 'este número de') + ' alumnos activos. Puedes archivar un alumno que ya no veas para liberar un cupo (no pierdes su historial).'
         : 'Tu plan actual permite hasta ' + (tope || 'este número de') + ' alumnos activos. Pásate a un plan con más cupos o archiva un alumno que ya no veas (no pierdes su historial).';
     } else {
       var prueba = estado && estado.status === 'trialing';
       titulo = prueba ? 'Tu prueba gratis terminó' : 'Tu plan no está activo';
       texto = ios
-        ? 'Tus alumnos, videos y análisis siguen guardados y puedes verlos. Para seguir creando contenido, administra tu cuenta desde la web.'
+        ? 'Tus alumnos, videos y análisis siguen guardados y puedes verlos. Por ahora no puedes crear contenido nuevo.'
         : 'Tus alumnos, videos y análisis siguen guardados y puedes verlos. Para seguir creando clases, videos y análisis, elige tu plan.';
       ic = '⏳';
     }
