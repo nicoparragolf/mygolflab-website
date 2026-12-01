@@ -675,8 +675,10 @@
       '  la que ya venía del análisis anterior.\n' +
       '- Si una medición dice FUERA DE RANGO, esa falla está presente: es un\n' +
       '  número, no una impresión, y no lo contradigas. Si dice EN RANGO, no la\n' +
-      '  reportes. Si dice SIN RANGO DEFINIDO, el dato es informativo: no afirmes\n' +
-      '  que está bien ni mal. Si dice NO EVALUABLE, dilo y no inventes.\n' +
+      '  reportes. Si dice SIN RANGO DEFINIDO, el motor la midió pero todavía no\n' +
+      '  se definió qué valor es bueno: juzga esa falla mirando las imágenes, como\n' +
+      '  harías sin medición, y usa el número como contexto. No afirmes que el\n' +
+      '  número está bien o mal. Si dice NO EVALUABLE, dilo y no inventes.\n' +
       '- Prioriza causa raíz sobre síntoma. Si dos hallazgos son la misma falla,\n' +
       '  fusiónalos.\n\n' +
 
@@ -1166,8 +1168,15 @@
       return null;
     }
 
-    /* 3 · Los 8 componentes */
-    var estados = Object.keys(result.evaluacion || {}).map(function (comp) {
+    /* 3 · Los 8 componentes.
+       v4.1 · el modelo ya no devuelve la evaluación de los 8: desde v4 pide
+       fallas. normalizeEvaluacion la rellenaba con "no_evaluable" y eso se
+       estaba guardando como 8 filas basura en CADA análisis. Solo se guardan
+       los componentes que traigan un estado real. */
+    var estados = Object.keys(result.evaluacion || {}).filter(function (comp) {
+      var v = result.evaluacion[comp];
+      return v && v !== 'no_evaluable';
+    }).map(function (comp) {
       return {
         analysis_id: analysisId, user_id: u.id,
         componente: comp, estado: result.evaluacion[comp]
@@ -1182,6 +1191,7 @@
     var findings = (result.diagnosticos || []).map(function (d, i) {
       return {
         analysis_id: analysisId, user_id: u.id, orden: i,
+        falla: d.falla || null,   /* v4.1 · faltaba: la columna existía vacía */
         componente: d.componente, pilar: d.pilar, error_tag: d.error_tag,
         severidad: d.severidad, titulo: d.titulo,
         puntos: (d.puntos && d.puntos.length) ? d.puntos : null,
@@ -1191,6 +1201,18 @@
     });
     if (findings.length) {
       var f = await c.from('swing_findings').insert(findings).select('id');
+      /* v4.1 · si la base todavía no tiene la columna `falla` (falta correr
+         sql/fallas-y-focos.sql), se reintenta sin ella en vez de perder el
+         análisis completo. */
+      if (f.error && /falla|column|schema cache/i.test(f.error.message || '')) {
+        console.warn('[MGL] Falta la columna `falla` en swing_findings. ' +
+                     'Corre sql/fallas-y-focos.sql. Se guarda sin ella.');
+        f = await c.from('swing_findings')
+                   .insert(findings.map(function (x) {
+                     var y = {}; Object.keys(x).forEach(function (k) { if (k !== 'falla') y[k] = x[k]; });
+                     return y;
+                   })).select('id');
+      }
       if (f.error) {
         console.error('[MGL] Error al guardar diagnósticos:', f.error.message);
       } else {
