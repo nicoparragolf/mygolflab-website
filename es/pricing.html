@@ -332,9 +332,9 @@
             white-space: nowrap;
         }
 
-        /* Alto reservado para dos líneas de nombre: "MyGolfLab Competición"
-           parte en dos y, sin esto, los dos precios quedan a distinta altura. */
-        .plan-header { margin-bottom: 1.25rem; min-height: 8rem; }
+        /* "Plan Base" y "Plan Pro" caben en una línea, así que los precios
+           quedan alineados solos. El mínimo es por si un nombre futuro es largo. */
+        .plan-header { margin-bottom: 1.25rem; min-height: 5.4rem; }
         @media (max-width: 768px) { .plan-header { min-height: 0; } }
 
         .plan-name {
@@ -568,7 +568,7 @@
             <div class="pricing-card featured">
                 <span class="popular-badge">Recomendado</span>
                 <div class="plan-header">
-                    <h3 class="plan-name">MyGolfLab</h3>
+                    <h3 class="plan-name">Plan Base</h3>
                     <p class="plan-tagline">Quiero mejorar mi juego</p>
                 </div>
                 <div class="plan-price">
@@ -637,7 +637,7 @@
             <!-- MYGOLFLAB COMPETICIÓN -->
             <div class="pricing-card">
                 <div class="plan-header">
-                    <h3 class="plan-name">MyGolfLab Competición</h3>
+                    <h3 class="plan-name">Plan Pro</h3>
                     <p class="plan-tagline">Juego torneos y quiero prepararme</p>
                 </div>
                 <div class="plan-price">
@@ -652,7 +652,7 @@
                 <ul class="plan-features">
                     <li>
                         <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span><strong>Todo lo del plan MyGolfLab</strong></span>
+                        <span><strong>Todo lo del Plan Base</strong></span>
                     </li>
                     <li class="section-divider" style="padding:0;"></li>
                     <li>
@@ -676,7 +676,7 @@
                         <span><strong>Asiste en vivo y pregunta</strong></span>
                     </li>
                 </ul>
-                <a href="/es/login.html" class="plan-cta secondary">Suscribirse a Competición</a>
+                <a href="/es/login.html" class="plan-cta secondary">Probar 7 días gratis</a>
             </div>
 
         </div>
@@ -689,7 +689,7 @@
                 <button class="faq-question">¿Puedo cambiar de plan después?
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
-                <div class="faq-answer"><p>Sí, puedes pasar de MyGolfLab a Competición o al revés en cualquier momento. Los cambios se aplican al inicio de tu próximo ciclo de facturación.</p></div>
+                <div class="faq-answer"><p>Sí, puedes pasar del Plan Base al Plan Pro o al revés en cualquier momento. Los cambios se aplican al inicio de tu próximo ciclo de facturación.</p></div>
             </div>
 
             <div class="faq-item">
@@ -710,7 +710,7 @@
                 <button class="faq-question">¿Qué es la sesión mensual de swings?
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
-                <div class="faq-answer"><p>Una vez al mes, Nico y Gabriel revisan en detalle los swings de varios usuarios y responden preguntas. <strong>La grabación y los clips quedan en la Biblioteca para todos los planes.</strong> Postular tu propio swing y asistir en vivo es parte del plan Competición.</p></div>
+                <div class="faq-answer"><p>Una vez al mes, Nico y Gabriel revisan en detalle los swings de varios usuarios y responden preguntas. <strong>La grabación y los clips quedan en la Biblioteca para todos los planes.</strong> Postular tu propio swing y asistir en vivo es parte del Plan Pro.</p></div>
             </div>
 
             <div class="faq-item">
