@@ -30,3 +30,8 @@ tenerla: hace desconfiar de las que sí sirven.
 
 Las páginas de `pruebas/acceso/` simulan la base de datos con parámetros en la
 dirección, así se puede comprobar a quién deja entrar sin tocar datos reales.
+
+    node pruebas/navegacion.js          # "Planes" solo en las páginas públicas
+    node pruebas/planificador.js        # la puerta del planificador de Training Lab
+
+Las dos últimas también necesitan el sitio servido en el puerto 8099.

@@ -11,7 +11,7 @@
 <script src="/js/mgl-products.js" data-product="mgl"></script>
 <!-- auth-guard: la biblioteca ahora es pública y la planificación se gatea por tier dentro de la página.
      Si quieres que TODA la página siga exigiendo login, deja data-require; si debe ser pública, quítalo.
-     El gate Pro/Elite del módulo de planificación se maneja abajo en getUserTier(). -->
+     La puerta del módulo de planificación se maneja abajo en getUserTier(): basta con tener un plan vigente. -->
 <script src="/js/auth-guard.js" data-require="login"></script>
 
 <!-- PDF export -->
@@ -360,7 +360,6 @@ header { position:fixed; top:0; left:0; right:0; z-index:1000; height:var(--nav-
       <li><a href="/es/coach-ai.html">Coach IA</a></li>
       <li><a href="/es/library.html">Biblioteca</a></li>
       <li><a href="/es/training.html" class="active">Training Lab</a></li>
-      <li><a href="/es/pricing.html">Planes</a></li>
       <li><a href="/es/about.html">Quiénes Somos</a></li>
     </ul>
     <div class="nav-auth" id="header-auth">
@@ -423,16 +422,16 @@ header { position:fixed; top:0; left:0; right:0; z-index:1000; height:var(--nav-
   <div class="wrap">
     <div class="plan-head-row">
       <div>
-        <div class="tier-badge"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M1 4l2.5 2L6 2l2.5 4L11 4l-1 6H2z" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg>Pro &amp; Elite</div>
+        <div class="tier-badge"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M1 4l2.5 2L6 2l2.5 4L11 4l-1 6H2z" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg>Incluido en tu plan</div>
         <div class="section-eyebrow gold">Planificación</div>
         <h2 class="section-title">Tu plan para <span style="color:var(--gold)">competir</span></h2>
       </div>
-      <!-- SOLO PRUEBAS: switch para ver ambos estados. Elimina este bloque en producción; el tier real lo entrega getUserTier(). -->
-      <div class="access-toggle" id="devAccess">
+      <!-- Solo pruebas: se muestra con ?prueba=1 en la dirección. El acceso real lo entrega getUserTier(). -->
+      <div class="access-toggle" id="devAccess" hidden>
         <span class="access-toggle-label">Vista de prueba · tier</span>
         <div class="access-switch">
-          <button id="accBasic" onclick="setAccess('basic')">Básico</button>
-          <button id="accPro" class="on" onclick="setAccess('pro')">Pro / Elite</button>
+          <button id="accBasic" onclick="setAccess('basic')">Sin plan</button>
+          <button id="accPro" class="on" onclick="setAccess('pro')">Con plan</button>
         </div>
       </div>
     </div>
@@ -712,15 +711,28 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape')closeModal(); });
    ═══════════════════════════════════════════════════════════════════ */
 /* INTEGRACIÓN: devuelve el tier real del usuario ('basic' | 'pro' | 'elite').
    Ajusta el campo según cómo guardes la suscripción (user_metadata / app_metadata). */
+/* v2 · 2026-12-02 · Lee el plan de la tabla profiles, que es la fuente de
+   verdad. Antes lo leía de los metadatos del usuario, donde 22 de 26 cuentas
+   tienen guardado "Starter" — un plan que nunca existió — así que devolvía
+   'basic' para todos, incluidos los de Pro.
+
+   La planificación va en los DOS planes, así que basta con tener un plan
+   vigente. Devuelve 'pro' por compatibilidad con el resto del archivo:
+   significa "tiene plan", no "tiene el plan de arriba". */
 async function getUserTier(){
   try {
     const { createClient } = window.supabase;
     const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const { data:{ session } } = await client.auth.getSession();
-    const m = session ? (session.user.app_metadata||{}) : {};
-    const um = session ? (session.user.user_metadata||{}) : {};
-    const plan = (m.plan||m.tier||m.subscription||um.plan||um.tier||'basic').toString().toLowerCase();
-    return (plan.includes('pro')||plan.includes('elite')) ? 'pro' : 'basic';
+    if(!session) return 'basic';
+    const { data:perfil } = await client
+      .from('profiles').select('plan, pro_expires_at')
+      .eq('id', session.user.id).maybeSingle();
+    if(!perfil) return 'basic';
+    const plan = String(perfil.plan||'').trim().toLowerCase();
+    const conPlan = (plan === 'base' || plan === 'pro');
+    const vigente = !perfil.pro_expires_at || new Date(perfil.pro_expires_at) > new Date();
+    return (conPlan && vigente) ? 'pro' : 'basic';
   } catch(e){ return 'basic'; }
 }
 
@@ -748,10 +760,15 @@ const dayState={};
 const sel = { areas:new Set(AREAS), focos:new Set(['Juego bajo presión','Control de distancia']) };
 
 async function initPlanning(){
-  /* Tier real: descomenta para respetar la suscripción del usuario.
-     En pruebas dejamos el switch manual (access). */
-  // access = await getUserTier();
-  // if(access==='pro') document.getElementById('accPro').classList.add('on'); else document.getElementById('accBasic').classList.add('on');
+  /* v2 · esto estaba comentado y `access` arrancaba en 'pro', así que el
+     planificador quedaba abierto para cualquiera que abriera la página. */
+  access = await getUserTier();
+  const b = document.getElementById(access==='pro' ? 'accPro' : 'accBasic');
+  if(b) b.classList.add('on');
+  if(new URLSearchParams(location.search).get('prueba') === '1'){
+    const d = document.getElementById('devAccess');
+    if(d) d.hidden = false;
+  }
   renderPlan();
 }
 function setAccess(a){ access=a; document.getElementById('accBasic').classList.toggle('on',a==='basic'); document.getElementById('accPro').classList.toggle('on',a==='pro'); renderPlan(); }
@@ -767,11 +784,11 @@ function lockedHTML(){
   const preview='<div class="week-bar" style="margin-bottom:14px"><div><div class="week-focus-label">Foco de la semana</div><div class="week-focus-title">Presión y competencia</div></div><div class="week-progress"><div class="ring-wrap"><svg width="92" height="92" viewBox="0 0 92 92"><circle class="ring-track" cx="46" cy="46" r="40"/><circle class="ring-fill" cx="46" cy="46" r="40" stroke-dasharray="251.2" stroke-dashoffset="110"/></svg><div class="ring-center"><div class="ring-pct">56%</div><div class="ring-sub">Semana</div></div></div></div></div><div class="days"><div class="day"><div class="day-head"><div class="day-marker">S1</div><div class="day-title-block"><div class="day-name">Sesión 1 · Putting bajo presión</div><div class="day-sub">3 ejercicios · 45 min</div></div><div></div><div><span class="day-status progress">En progreso</span></div></div></div></div>';
   return '<div class="plan-locked-wrap"><div class="plan-locked-blur">'+preview+'</div><div class="plan-lock-overlay">'
     +'<div class="lock-ic"><svg width="26" height="26" viewBox="0 0 26 26" fill="none"><rect x="5" y="11" width="16" height="12" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 11V8a4.5 4.5 0 019 0v3" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="17" r="1.6" fill="currentColor"/></svg></div>'
-    +'<h3 class="lock-title">Planificación <span>Pro &amp; Elite</span></h3>'
-    +'<p class="lock-desc">Los planes de entrenamiento de rendimiento están disponibles en Pro y Elite. Elige tus áreas y foco, cuántas sesiones quieres por semana y su duración — la plataforma arma tu plan y lo puedes descargar en PDF.</p>'
+    +'<h3 class="lock-title">Planificación <span>de tu plan</span></h3>'
+    +'<p class="lock-desc">Los planes de entrenamiento de rendimiento vienen con el Plan Base y con el Plan Pro. Elige tus áreas y foco, cuántas sesiones quieres por semana y su duración — la plataforma arma tu plan y lo puedes descargar en PDF.</p>'
     +'<div class="lock-feats"><span class="lock-feat"><svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2 7l3 3 6-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Día, semana o mes</span><span class="lock-feat"><svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2 7l3 3 6-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Ejercicios bajo presión</span><span class="lock-feat"><svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2 7l3 3 6-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Descarga en PDF</span></div>'
-    +'<a href="/es/pricing.html" class="lock-cta"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 5l3.2 2.5L8 2.5l2.8 5L14 5l-1.3 8H3.3z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>Mejorar a Pro / Elite</a>'
-    +'<div class="lock-note">¿Ya tienes Pro o Elite? <a href="/es/login.html">Inicia sesión</a></div></div></div>';
+    +'<a href="/es/pricing.html" class="lock-cta"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 5l3.2 2.5L8 2.5l2.8 5L14 5l-1.3 8H3.3z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>Ver los planes</a>'
+    +'<div class="lock-note">¿Ya tienes un plan? <a href="/es/login.html">Inicia sesión</a></div></div></div>';
 }
 
 function configHTML(){
