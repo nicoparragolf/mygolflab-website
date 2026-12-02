@@ -302,7 +302,11 @@ function cambiarFoto(){
 // En la app de iPhone no se muestran precios ni botones de pago (regla de Apple).
 // ============================================================
 var CY_NOMBRE_PLAN = { prueba:'Prueba gratis', starter:'Starter', pro:'Pro', pro_plus:'Pro+', academia:'Academia', cortesia:'Cortesía' };
+var CY_ULTIMO_ESTADO=null;
+// En la app 1.3+ las compras de Apple se confirman un instante después de cargar: se vuelve a pintar
+document.addEventListener('cy-iap-listo', function(){ if(CY_ULTIMO_ESTADO) pintarMiPlan(CY_ULTIMO_ESTADO); });
 function pintarMiPlan(e){
+  CY_ULTIMO_ESTADO=e;
   var box=$('cyMiPlan'); if(!box) return;
   if(!e || !e.tiene_plan){ box.innerHTML=''; return; }
   var ios = CY_PLAN.enIOSApp();
@@ -338,7 +342,7 @@ function pintarMiPlan(e){
   if(ios){
     // App de iPhone: compras con Apple (pantalla de planes) o administrar la suscripción del App Store
     if(e.provider==='apple') h+='<a class="pbtn cyp-cta" href="https://apps.apple.com/account/subscriptions" target="_blank" rel="noopener">Administrar en el App Store</a>';
-    else if(e.plan!=='cortesia' && e.provider!=='flow' && window.CY_IAP && CY_IAP.disponible()) h+='<a class="pbtn primary cyp-cta" href="/es/coachhub/planes-app.html">Ver planes</a>';
+    else if(e.provider!=='flow' && window.CY_IAP && CY_IAP.disponible()) h+='<a class="pbtn primary cyp-cta" href="/es/coachhub/planes-app.html">Ver planes</a>';
   } else if(e.plan!=='cortesia'){
     if(e.provider==='apple') h+='<div class="cyp-cod">Para cambiar o cancelar tu plan, entra a Ajustes → tu nombre → Suscripciones en tu iPhone.</div>';
     else h+='<a class="pbtn primary cyp-cta" href="/es/coachhub/pricing.html">'+(e.provider==='flow'?'Cambiar de plan':'Ver planes')+'</a>';

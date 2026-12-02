@@ -35,7 +35,8 @@ try:
 except Exception:
     VERSION = "1.0"
 # "Novedades" (obligatorio desde la segunda versión). Actualizar en cada versión nueva.
-NOVEDADES = """• CoachYard ahora también para iPad, con pantallas adaptadas a la pantalla grande.
+NOVEDADES = """• Planes para coaches dentro de la app: elige Starter, Pro o Pro+ y paga con tu cuenta de Apple, con 2 semanas gratis.
+• Restaura tus compras y canjea códigos de oferta desde Mi cuenta.
 • Mejoras de estabilidad y rendimiento."""
 NOMBRES = ["CoachYard", "CoachYard Golf", "CoachYard: Golf Coaching"]
 SUBTITULO = "Tu academia de golf en la app"
@@ -70,6 +71,12 @@ PARA JUGADORES
 
 Tus datos son tuyos: puedes eliminar tu cuenta cuando quieras desde Mi cuenta.
 
+PLANES PARA COACHES
+Los jugadores usan CoachYard gratis. Los coaches eligen un plan según cuántos alumnos activos tienen: Starter (hasta 8), Pro (hasta 25) o Pro+ (hasta 40). Son suscripciones mensuales con renovación automática y 2 semanas gratis al empezar. El pago se carga a tu cuenta de Apple al confirmar la compra (o al terminar la prueba gratis) y la suscripción se renueva sola cada mes, salvo que la canceles al menos 24 horas antes del final del período. Puedes administrarla o cancelarla en Ajustes → tu nombre → Suscripciones.
+
+Términos de uso: https://mygolflab.golf/es/terms.html
+Privacidad: https://mygolflab.golf/es/privacidad.html
+
 CoachYard es parte del ecosistema MyGolfLab, creado en Santiago de Chile por coaches profesionales."""
 
 PALABRAS = "golf,coach,entrenador,clases,swing,alumnos,análisis,video,academia,profesor,torneo,handicap,drills"
@@ -82,10 +89,14 @@ NOTAS_REVISION = (
     "Analizar swing / Crear evento; Mensajes.\n\n"
     "User-generated content (guideline 1.2): in Mensajes, open a chat and tap '⋯' (top right) to Report or Block. "
     "Coach profiles and content collections have a 'Reportar' link at the bottom. Reports are reviewed within 24 h.\n\n"
-    "Payments (guideline 3.1): the iOS app does not sell digital content or subscriptions. Coach plans, video "
-    "collections and asynchronous video analyses are only sold on our website and the app shows no buy buttons or links "
-    "for them. Only live one-to-one video lessons with a real coach (real-time person-to-person service, 3.1.3(d)) "
-    "can be paid in the app, through Webpay/Mercado Pago.\n\n"
+    "Payments (guidelines 3.1.1 and 3.1.3(b)): coach plans (Starter, Pro, Pro+) are auto-renewable subscriptions "
+    "sold in the app with In-App Purchase, with a 2-week free trial. To see them: avatar (top right) > Mi cuenta > "
+    "Mi plan > 'Ver planes'. That screen shows price, period, auto-renewal terms, Restore Purchases and links to the "
+    "Terms of Use and Privacy Policy. Coaches who subscribed on our website can keep using their plan in the app "
+    "(multiplatform service, 3.1.3(b)); the app shows no links or buttons to pay outside the App Store. Players use "
+    "the app for free. Video collections and asynchronous video analyses are not sold in the iOS app. Only live "
+    "one-to-one video lessons with a real coach (real-time person-to-person service, 3.1.3(d)) are paid outside "
+    "In-App Purchase.\n\n"
     "Account deletion: avatar > Mi cuenta > Eliminar cuenta. Sign in with Apple is available.\n"
     "The interface is in Spanish (English and Portuguese available in the language selector)."
 )

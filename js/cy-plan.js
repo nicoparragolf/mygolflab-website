@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    CoachYard · Plan del coach (prueba de 15 días, límites y bloqueo)
    Archivo: /js/cy-plan.js
-   Versión: 1.1 · 2026-11-29 (textos de iPhone sin mencionar la web)
+   Versión: 1.2 · 2026-12-02 (en la app 1.3+ ofrece los planes de Apple)
 
    Qué hace:
    - Lee el estado del plan del coach (RPC mgl_coach_estado) y lo guarda 10 min.
@@ -15,8 +15,10 @@
    - Guarda códigos de descuento que vengan en el link (?codigo=JUAN20) y los
      canjea solo cuando el coach inicia sesión.
 
-   ⚠️ Apple: dentro de la app de iPhone/iPad la ventana NO muestra precios ni
-   botones para pagar ni menciona la web; solo un texto neutro (regla 3.1.1).
+   ⚠️ Apple: dentro de la app de iPhone/iPad nunca se manda a pagar a la web
+   (regla 3.1.1). Desde la versión 1.3 (compras de Apple, js/cy-iap.js) la
+   ventana y el aviso llevan a /es/coachhub/planes-app.html. En versiones
+   anteriores de la app solo se muestra un texto neutro.
 
    Uso en las páginas:
      CY_PLAN.puede('crear')     → true/false (si es false, ya mostró la ventana)
@@ -51,6 +53,18 @@
     } catch (e) {}
     return false;
   }
+
+  // ── Compras de Apple (js/cy-iap.js): se carga solo dentro de la app de iPhone ──
+  var PLANES_APP = '/es/coachhub/planes-app.html';
+  function conCompras() { return !!(window.CY_IAP && CY_IAP.disponible()); }
+  if (enIOSApp() && !window.CY_IAP && !document.querySelector('script[src*="cy-iap.js"]')) {
+    try {
+      var sc = document.createElement('script');
+      sc.src = '/js/cy-iap.js';
+      (document.head || document.documentElement).appendChild(sc);
+    } catch (e) {}
+  }
+  document.addEventListener('cy-iap-listo', function () { try { pintarBanner(); } catch (e) {} });
 
   // ── Código de descuento que viene en el link ──
   try {
@@ -178,7 +192,7 @@
     if (abierta) return;
     abierta = true;
     ponerCss();
-    var ios = enIOSApp() && !(window.CY_IAP && CY_IAP.disponible());   // con compras de Apple se usan los textos normales
+    var ios = enIOSApp() && !conCompras();   // con compras de Apple se usan los textos normales
     var enApp = enIOSApp();
     var titulo, texto, ic = '⛳';
     var tope = estado && estado.max_alumnos;
@@ -204,7 +218,7 @@
       + '<h3></h3><p></p>';
     // En la app de iPhone solo se ofrece comprar si están activas las compras de Apple
     if (!enApp) html += '<a class="cy-btn pri" target="_top" href="' + PRECIOS + '">Ver planes</a>';
-    else if (!ios) html += '<a class="cy-btn pri" href="/es/coachhub/planes-app.html">Ver planes</a>';
+    else if (!ios) html += '<a class="cy-btn pri" target="_top" href="' + PLANES_APP + '">Ver planes</a>';
     html += '<button class="cy-btn sec" type="button">Cerrar</button></div>';
     ov.innerHTML = html;
     ov.querySelector('h3').textContent = titulo;
@@ -220,16 +234,18 @@
     var el = document.getElementById('cyPlanBanner');
     if (!el || !estado || !estado.tiene_plan) return;
     ponerCss();
-    var ios = enIOSApp();
+    var enApp = enIOSApp();
+    var ios = enApp && !conCompras();
+    var destino = enApp ? PLANES_APP : PRECIOS;
     var html = '';
     if (estado.status === 'trialing' && estado.activo) {
       var d = estado.dias_prueba;
       html = '<span>Prueba gratis: te ' + (d === 1 ? 'queda <b>1 día</b>' : 'quedan <b>' + d + ' días</b>')
         + ' · ' + estado.alumnos + '/' + (estado.max_alumnos || '∞') + ' alumnos</span>';
-      if (!ios) html += '<a target="_top" href="' + PRECIOS + '">Ver planes</a>';
+      if (!ios) html += '<a target="_top" href="' + destino + '">Ver planes</a>';
     } else if (!estado.activo) {
       html = '<span><b>Tu plan no está activo.</b> Puedes ver todo, pero no crear contenido nuevo.</span>';
-      if (!ios) html += '<a target="_top" href="' + PRECIOS + '">Elegir plan</a>';
+      if (!ios) html += '<a target="_top" href="' + destino + '">Elegir plan</a>';
     }
     if (!html) { el.innerHTML = ''; return; }
     el.innerHTML = '<div class="cy-ban">' + html + '</div>';
