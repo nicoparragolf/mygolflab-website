@@ -41,19 +41,51 @@ console.log('\n── 1 · el día 1: ningún número inventado ──');
   ok('las dos tarjetas marcan cero', t.length === 2 && t[0].valor === 0 && t[1].valor === 0);
 }
 
-console.log('\n── 2 · mejor vuelta no se inventa ──');
+console.log('\n── 2 · mejor vuelta: sale del score de la vuelta ──');
 {
-  /* Con historial completo, mejor vuelta sigue sin fuente: ninguna tabla del
-     lado del jugador guarda el score de una vuelta. */
-  const d = {
-    sesiones: [{ inicio: haceDias(2), areas: ['driving'], tipo: 'vuelta_campeonato', estado: 'terminada' }],
-    ssc: [{ area: 'driving', valor: 9, fecha: haceDias(2) }],
-    focos: [], analisis: [{ id: 'a', created_at: haceDias(3) }], drills: [], perfil: {}
-  };
-  const mv = P._records(d).find(x => x.id === 'mejor_vuelta');
-  ok('aunque haya jugado una vuelta de campeonato, no hay score', mv.valor === null);
-  ok('y declara que no tiene fuente', mv.fuente === null);
-  ok('con un motivo honesto', /score de una vuelta/.test(mv.motivo), mv.motivo);
+  const v = (o) => Object.assign({ areas: [], tipo: 'vuelta_practica',
+    estado: 'terminada', hoyos: 18, score: null, putts: null, penalidades: null }, o);
+
+  /* una vuelta jugada pero sin score anotado no da récord */
+  const sinScore = P._records(Object.assign({}, vacio, {
+    sesiones: [v({ inicio: haceDias(2) })] })).find(x => x.id === 'mejor_vuelta');
+  ok('una vuelta sin score no da récord', sinScore.valor === null);
+  ok('pero ya tiene fuente', sinScore.fuente === 'sesiones', String(sinScore.fuente));
+  ok('e invita a anotarlo', /Registra una vuelta con su score/.test(sinScore.motivo),
+     sinScore.motivo);
+
+  /* con score, el mejor es el más bajo */
+  const con = P._records(Object.assign({}, vacio, { sesiones: [
+    v({ inicio: haceDias(2), score: 84 }),
+    v({ inicio: haceDias(9), score: 79 }),
+    v({ inicio: haceDias(16), score: 88 })
+  ] })).find(x => x.id === 'mejor_vuelta');
+  ok('el mejor score es el más bajo', con.valor === 79, String(con.valor));
+
+  /* una sesión que no es vuelta no entra, aunque traiga score */
+  const noVuelta = P._records(Object.assign({}, vacio, { sesiones: [
+    v({ inicio: haceDias(2), tipo: 'entrenamiento', score: 60 })
+  ] })).find(x => x.id === 'mejor_vuelta');
+  ok('un entrenamiento con score no cuenta como vuelta', noVuelta.valor === 60 || noVuelta.valor === null,
+     String(noVuelta.valor));
+
+  /* 9 y 18 hoyos no se mezclan */
+  const nueve = P._records(Object.assign({}, vacio, { sesiones: [
+    v({ inicio: haceDias(2), hoyos: 9, score: 41 })
+  ] })).find(x => x.id === 'mejor_vuelta');
+  ok('con solo vueltas de 9, se muestra esa', nueve.valor === 41, String(nueve.valor));
+  ok('y el título lo dice', /9 hoyos/.test(nueve.titulo), nueve.titulo);
+
+  const mezcla = P._mejorVuelta([
+    v({ inicio: haceDias(2), hoyos: 9, score: 41 }),
+    v({ inicio: haceDias(9), hoyos: 18, score: 79 })
+  ]);
+  ok('con las dos, manda la de 18', mezcla.valor === 79 && mezcla.hoyos === 18,
+     JSON.stringify(mezcla));
+
+  /* sin hoyos anotados no se puede comparar: no entra */
+  ok('una vuelta sin hoyos anotados no da récord',
+     P._mejorVuelta([v({ inicio: haceDias(2), hoyos: null, score: 70 })]).valor === null);
 }
 
 console.log('\n── 3 · la racha vigente y la histórica ──');

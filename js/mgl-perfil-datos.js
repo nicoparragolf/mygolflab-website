@@ -12,11 +12,16 @@
    un número de relleno. El perfil muestra esos como "sin registro todavía",
    que es la verdad y además invita a generarlo.
 
-   DOS COSAS QUE HOY NO TIENEN DE DÓNDE SALIR, Y HAY QUE DECIRLO
-   · "Mejor vuelta": ninguna tabla del lado del jugador guarda el score de una
-     vuelta. round_stats existe, pero es de CoachYard (lleva coach_id y
-     player_id) y está vacía. Para que este récord exista, la hoja de cierre
-     de una vuelta tendría que preguntar el score. Queda propuesto.
+   ── v1.1 · LA VUELTA YA GUARDA SU SCORE ──────────────────────────────────
+   "Mejor vuelta" tenía un hueco: ninguna tabla del lado del jugador guardaba
+   el score. Ahora `sesiones` tiene hoyos, score, putts y penalidades, y la
+   hoja de cierre de una vuelta los pregunta. El récord sale de ahí.
+
+   Se compara solo entre vueltas del MISMO número de hoyos: un 41 de nueve
+   hoyos no es mejor que un 79 de dieciocho. Por defecto se muestran las de
+   18; si solo hay de 9, se muestran esas y el rótulo lo dice.
+
+   LO QUE SIGUE SIN FUENTE, Y HAY QUE DECIRLO
    · "Más drills en un mes": training_sessions existe y tiene la columna
      sesion_id, pero ninguna página escribe en ella. El récord está escrito y
      empieza a contar el día que se capture el resultado de un drill.
@@ -107,6 +112,26 @@
     return mx;
   }
 
+  /* El mejor score, comparando solo vueltas del mismo largo. Se prefieren las
+     de 18 hoyos; si no hay ninguna, se usan las de 9 y se devuelve el largo
+     para que el rótulo lo diga. Una vuelta sin hoyos anotados no entra: sin
+     ese dato el número no se puede comparar con nada. */
+  function mejorVuelta(sesiones) {
+    function mejorDe(n) {
+      var m = null;
+      (sesiones || []).forEach(function (s) {
+        if (s.score == null || s.hoyos !== n) return;
+        if (m == null || s.score < m) m = s.score;
+      });
+      return m;
+    }
+    var de18 = mejorDe(18);
+    if (de18 != null) return { valor: de18, hoyos: 18 };
+    var de9 = mejorDe(9);
+    if (de9 != null) return { valor: de9, hoyos: 9 };
+    return { valor: null, hoyos: null };
+  }
+
   function diasEntre(a, b) {
     return Math.round(Math.abs(aLocal(b) - aLocal(a)) / 86400000);
   }
@@ -117,11 +142,13 @@
   function records(d) {
     var r = [];
 
-    /* 1 · Mejor vuelta — sin fuente del lado del jugador */
+    /* 1 · Mejor vuelta */
+    var mv = mejorVuelta(d.sesiones);
     r.push({
-      id: 'mejor_vuelta', titulo: 'Mejor vuelta', valor: null, unidad: '',
-      fuente: null,
-      motivo: 'Todavía no registramos el score de una vuelta'
+      id: 'mejor_vuelta',
+      titulo: mv.valor != null && mv.hoyos === 9 ? 'Mejor vuelta · 9 hoyos' : 'Mejor vuelta',
+      valor: mv.valor, unidad: '', fuente: 'sesiones',
+      motivo: 'Registra una vuelta con su score'
     });
 
     /* 2 · Racha más larga */
@@ -203,9 +230,12 @@
 
     var swings = d.analisis.filter(function (a) { return dentro(a.created_at); }).length;
 
+    var vueltas = (d.sesiones || []).filter(function (s) { return dentro(s.inicio); });
+    var mv = mejorVuelta(vueltas);
+
     return [
-      { id: 'mejor_vuelta', valor: null, arriba: 'mejor', abajo: 'vuelta',
-        motivo: 'sin registro' },
+      { id: 'mejor_vuelta', valor: mv.valor, arriba: 'mejor',
+        abajo: mv.hoyos === 9 ? 'vuelta · 9' : 'vuelta' },
       { id: 'ssc_alta', valor: ssc, arriba: 'ssc más', abajo: 'alta' },
       { id: 'swings', valor: swings || null, arriba: 'swings', abajo: 'analizados' },
       { id: 'falla_rapida', valor: rapida, arriba: 'semanas en', abajo: 'cerrar una falla' }
@@ -284,7 +314,8 @@
       } catch (e) { return []; }
     }
 
-    d.sesiones = await pedir('sesiones', 'inicio, areas, tipo, estado',
+    d.sesiones = await pedir('sesiones',
+      'inicio, areas, tipo, estado, hoyos, score, putts, penalidades',
       function (q) { return q.eq('estado', 'terminada'); });
     d.ssc      = await pedir('ssc_registros', 'area, valor, fecha');
     d.focos    = await pedir('swing_focos', 'falla, estado, fecha_inicio, fecha_cierre');
@@ -335,6 +366,7 @@
     _rachaActual: rachaActual,
     _rachaMasLarga: rachaMasLarga,
     _mejorMes: mejorMes,
+    _mejorVuelta: mejorVuelta,
     _miembroDesde: miembroDesde,
     _lunesDe: lunesDe
   };

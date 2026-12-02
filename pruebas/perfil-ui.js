@@ -163,7 +163,8 @@ const ok = (n, c, d) => {
     ok('seis récords', filas.length === 6, String(filas.length));
     const mv = filas.find(f => /Mejor vuelta/.test(f.t));
     ok('"Mejor vuelta" no muestra número', mv && mv.v === null, JSON.stringify(mv));
-    ok('y en su lugar dice por qué', mv && /score de una vuelta/.test(mv.m), mv && mv.m);
+    ok('y en su lugar invita a anotarlo',
+       mv && /Registra una vuelta con su score/.test(mv.m), mv && mv.m);
     const sw = filas.find(f => /Swings analizados/.test(f.t));
     ok('"Swings analizados" sí muestra 12', sw && /^12/.test(sw.v), sw && sw.v);
     const ssc = filas.find(f => /SSC más alta/.test(f.t));
@@ -208,8 +209,10 @@ const ok = (n, c, d) => {
   {
     const p = await pagina('');
     const c = await txt(p, '.mgv-bc');
-    ok('la cuenta es sobre 34',
-       /de 34/.test(await p.content()), c);
+    /* 49 visibles: 34 escalonados + 15 únicos. Los 10 secretos sin ganar no
+       cuentan, porque el total delataría que existen y cuántos faltan. */
+    ok('la cuenta es sobre 49, sin delatar los secretos',
+       /de 49/.test(await p.content()), c);
     ok('la vitrina muestra tres casillas',
        (await p.$$eval('.mgv-lg .mgv-l', ns => ns.length)) === 3);
     ok('hay al menos uno ganado', (await p.$$eval('.mgv-l.on', ns => ns.length)) >= 1);
@@ -219,7 +222,10 @@ const ok = (n, c, d) => {
     /* se guardaron en user_badges */
     const g = await p.evaluate(() => window.__t.badges.map(b => b.badge_id));
     ok('los ganados quedaron guardados', g.length >= 1, g.join(','));
-    ok('con el nivel dentro del id', g.every(x => /_\d+$/.test(x)), g.join(','));
+    ok('los escalonados llevan el nivel dentro del id',
+       g.filter(x => /_\d+$/.test(x)).length >= 2, g.join(','));
+    ok('y los de una sola vez no llevan nivel',
+       g.some(x => x === 'primer_mes'), g.join(','));
     await p.close();
   }
 
@@ -230,16 +236,43 @@ const ok = (n, c, d) => {
     await p.waitForTimeout(400);
     ok('la vitrina se esconde',
        await p.evaluate(() => document.getElementById('vitrina').classList.contains('mgv-hide')));
-    ok('aparecen las seis familias',
-       (await p.$$eval('.mgv-fam', ns => ns.length)) === 6,
+    /* 11 bloques: 6 escalonados + Constancia + Rendimiento + Juego + Secretos
+       + Técnica, que se declara pendiente en vez de esconderse. */
+    ok('aparecen las once familias',
+       (await p.$$eval('.mgv-fam', ns => ns.length)) === 11,
        String(await p.$$eval('.mgv-fam', ns => ns.length)));
-    ok('con las 34 casillas',
-       (await p.$$eval('.mgv-es', ns => ns.length)) === 34,
+    /* 44 casillas cuadradas: 34 escalones + 10 interrogaciones de secreto */
+    ok('34 escalones más 10 secretos ocultos',
+       (await p.$$eval('.mgv-es', ns => ns.length)) === 44,
        String(await p.$$eval('.mgv-es', ns => ns.length)));
+    ok('los secretos se muestran como "?"',
+       (await p.$$eval('.mgv-es.secreto .n', ns => ns.map(n => n.textContent.trim())))
+         .every(t => t === '?'));
+    ok('y ninguno revela su condición',
+       !/Madrugador|Nocturno|Obsesivo|Semáforo/.test(await txt(p, '#mgvSec')));
+
+    /* las tres familias de una sola vez, con su condición a la vista */
+    const uni = await p.$$eval('.mgv-u', ns => ns.map(n => n.textContent.replace(/\s+/g,' ').trim()));
+    ok('los 15 únicos no secretos están listados', uni.length === 15, String(uni.length));
+    ok('Primer mes muestra su condición',
+       uni.some(t => /Primer mes.*4 semanas activas seguidas/.test(t)),
+       uni.find(t => /Primer mes/.test(t)));
+    ok('Un año entero va marcado como aspiracional',
+       uni.some(t => /Un año entero.*aspiracional/.test(t)),
+       uni.find(t => /Un año/.test(t)));
+    /* cuatro: Récord propio, Tres al hilo, Sobre el promedio y Analista de
+       cancha. Los otros tres sin fuente son secretos, y esos no se muestran. */
+    ok('los que no tienen fuente dicen "por venir"',
+       (await p.$$eval('.mgv-u .pend', ns => ns.length)) === 4,
+       String(await p.$$eval('.mgv-u .pend', ns => ns.length)));
+
     const sinf = await p.$$eval('.mgv-sinf', ns => ns.map(n => n.textContent.trim()));
-    ok('las dos familias sin fuente lo dicen', sinf.length === 2, String(sinf.length));
-    ok('y explican qué falta registrar',
-       sinf.every(t => /Todavía no registramos/.test(t)), sinf.join(' | '));
+    ok('cuatro avisos: combine, bibliotecario, secretos y técnica',
+       sinf.length === 4, String(sinf.length));
+    ok('el de técnica dice por qué falta',
+       sinf.some(t => /escala de 0 a 100/.test(t)), sinf.join(' | '));
+    ok('y el de secretos no dice cuáles son',
+       sinf.some(t => /no se muestran hasta que los consigues/.test(t)));
     await p.close();
   }
 

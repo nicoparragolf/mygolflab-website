@@ -202,7 +202,25 @@
     + '.mgv-es.off .n{color:var(--text-muted);opacity:.45}'
     + '.mgv-es .r{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:9.5px;'
     + 'letter-spacing:.09em;text-transform:uppercase;color:var(--text-muted);margin-top:3px}'
-    + '.mgv-sinf{font-size:11.5px;color:var(--text-muted);opacity:.8;margin-top:7px;line-height:1.4}';
+    + '.mgv-sinf{font-size:11.5px;color:var(--text-muted);opacity:.8;margin-top:7px;line-height:1.4}'
+    + '.mgv-es.secreto .n{font-family:"Barlow Condensed",sans-serif;font-weight:700}'
+    + '.mgv-uni{display:flex;flex-direction:column;gap:7px}'
+    + '.mgv-u{display:flex;align-items:center;gap:11px;background:var(--bg-card);'
+    + 'border:1px solid var(--border);border-radius:12px;padding:11px 13px}'
+    + '.mgv-u.on{border-color:var(--teal-mid);background:var(--teal-dim)}'
+    + '.mgv-u .d{color:var(--gold);font-size:11px;flex:none}'
+    + '.mgv-u.off .d{color:var(--text-muted);opacity:.5}'
+    + '.mgv-u .tx{min-width:0}'
+    + '.mgv-u .nm{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:14px;'
+    + 'letter-spacing:.03em}'
+    + '.mgv-u.off .nm{color:var(--text-muted)}'
+    + '.mgv-u .cd{font-size:12px;color:var(--text-muted);line-height:1.35;margin-top:2px}'
+    + '.mgv-u .asp{font-family:"Barlow",sans-serif;font-weight:500;font-size:9.5px;'
+    + 'letter-spacing:.08em;text-transform:uppercase;color:var(--gold);opacity:.85}'
+    + '.mgv-u .tic{margin-left:auto;color:var(--teal);font-size:14px;flex:none}'
+    + '.mgv-u .pend{margin-left:auto;font-family:"Barlow Condensed",sans-serif;'
+    + 'font-weight:600;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;'
+    + 'color:var(--text-muted);opacity:.7;flex:none}';
 
   function inyectarCSS() {
     if ($('mgvCSS')) return;
@@ -245,9 +263,12 @@
 
   function casillaLogro(b) {
     var ic = b.ganado ? '&#9670;' : (b.sin_fuente ? '&#9675;' : '&#9711;');
+    /* Un escalonado se identifica por su número; uno de una sola vez no tiene
+       número, así que en su lugar va el rombo de la familia. */
+    var centro = b.umbral != null ? b.umbral : '&#9671;';
     return '<div class="mgv-l ' + (b.ganado ? 'on' : 'off') + '">'
       + '<div class="ic">' + ic + '</div>'
-      + '<div class="n">' + b.umbral + '</div>'
+      + '<div class="n">' + centro + '</div>'
       + '<div class="nm">' + esc(b.nombre) + '</div>'
       + '<div class="cd">' + esc(b.ganado ? (b.rotulo || '') : b.condicion) + '</div>'
       + (b.en_curso && b.avance > 0
@@ -489,9 +510,15 @@
       + menu();
   }
 
-  /* Todos los logros, por familia. Los bloqueados van con su condición, y una
-     familia sin fuente de datos lo dice en una línea: es más honesto que
-     dejar al usuario esperando un logro que todavía no puede ganar. */
+  /* Todos los logros, por familia.
+
+     Los bloqueados van con su condición, y una familia sin fuente de datos lo
+     dice en una línea: es más honesto que dejar al usuario esperando un logro
+     que todavía no puede ganar.
+
+     Los SECRETOS son la excepción a mostrar la condición: no se ven hasta que
+     se ganan. En su lugar va una casilla con "?" por cada uno que falta. Si se
+     mostrara la condición, dejarían de ser secretos. */
   function secLogros() {
     var h = volver() + '<div class="mgv-st">Logros</div>';
 
@@ -499,13 +526,16 @@
       return h + '<div class="mgv-sd">Todavía no pudimos calcular tus logros.</div>';
     }
 
-    h += '<div class="mgv-sd">' + S.logros.resumen.ganados + ' de '
-       + S.logros.resumen.total + '. Los que faltan se muestran con su condición: '
-       + 'lo que sirve saber es qué viene, no solo qué ya tienes.</div>';
+    var r = S.logros.resumen;
+    h += '<div class="mgv-sd">' + r.ganados + ' de ' + r.total + '. '
+       + 'Los que faltan se muestran con su condición: lo que sirve saber es '
+       + 'qué viene, no solo qué ya tienes.</div>';
 
-    var fams = window.MGL_LOGROS ? window.MGL_LOGROS.catalogo : [];
+    var L = window.MGL_LOGROS;
+    if (!L) return h;
 
-    fams.forEach(function (fam) {
+    /* ── escalonados, familia por familia, con sus escalones ── */
+    L.catalogo.forEach(function (fam) {
       var casillas = S.logros.lista.filter(function (b) { return b.familia_id === fam.id; });
       var ganados = casillas.filter(function (b) { return b.ganado; }).length;
 
@@ -519,14 +549,82 @@
                + '<div class="n">' + b.umbral + '</div>'
                + '<div class="r">' + esc(b.rotulo || '') + '</div></div>';
            }).join('') + '</div>'
-        +  (fam.fuente
-             ? ''
-             : '<div class="mgv-sinf">Todavía no registramos ' + esc(fam.que)
-               + ', así que esta familia no se puede ganar aún.</div>')
+        +  (fam.fuente ? '' : '<div class="mgv-sinf">' + esc(mayus(fam.falta)) + '.</div>')
         +  '</div>';
     });
 
+    /* ── las tres familias de una sola vez ── */
+    ['constancia', 'rendimiento', 'juego'].forEach(function (fid) {
+      var meta = L.familias.filter(function (f) { return f.id === fid; })[0] || { nombre: fid, que: '' };
+      var casillas = S.logros.lista.filter(function (b) { return b.familia === fid; });
+      if (!casillas.length) return;
+      var ganados = casillas.filter(function (b) { return b.ganado; }).length;
+
+      h += '<div class="mgv-fam">'
+        +  '<div class="mgv-famh"><div class="mgv-famt">' + esc(meta.nombre) + '</div>'
+        +    '<div class="mgv-famq">' + esc(meta.que) + '</div>'
+        +    '<div class="mgv-bc" style="margin-left:auto">' + ganados + '/' + casillas.length + '</div>'
+        +  '</div>'
+        +  '<div class="mgv-uni">' + casillas.map(function (b) {
+             return '<div class="mgv-u ' + (b.ganado ? 'on' : 'off') + '">'
+               + '<div class="d">' + (b.ganado ? '&#9670;' : '&#9671;') + '</div>'
+               + '<div class="tx"><div class="nm">' + esc(b.nombre)
+               +   (b.aspiracional ? ' <span class="asp">aspiracional</span>' : '') + '</div>'
+               +   '<div class="cd">' + esc(b.condicion) + '</div></div>'
+               + (b.sin_fuente
+                   ? '<div class="pend" title="' + esc(b.falta || '') + '">por venir</div>'
+                   : (b.ganado ? '<div class="tic">&#10003;</div>' : ''))
+               + '</div>';
+           }).join('') + '</div></div>';
+    });
+
+    /* ── secretos ── */
+    var secretos = S.logros.lista.filter(function (b) { return b.secreto; });
+    var vistos = secretos.filter(function (b) { return b.ganado; });
+    var ocultos = secretos.length - vistos.length;
+
+    h += '<div class="mgv-fam">'
+      +  '<div class="mgv-famh"><div class="mgv-famt">Secretos</div>'
+      +    '<div class="mgv-famq">aparecen al conseguirlos</div>'
+      +    '<div class="mgv-bc" style="margin-left:auto">' + vistos.length + '/' + secretos.length + '</div>'
+      +  '</div>';
+
+    if (vistos.length) {
+      h += '<div class="mgv-uni">' + vistos.map(function (b) {
+        return '<div class="mgv-u on"><div class="d">&#9670;</div>'
+          + '<div class="tx"><div class="nm">' + esc(b.nombre) + '</div>'
+          +   '<div class="cd">' + esc(b.condicion) + '</div></div>'
+          + '<div class="tic">&#10003;</div></div>';
+      }).join('') + '</div>';
+    }
+
+    if (ocultos > 0) {
+      h += '<div class="mgv-esc" style="margin-top:7px">';
+      for (var i = 0; i < ocultos; i++) {
+        h += '<div class="mgv-es off secreto"><div class="n">?</div>'
+          +  '<div class="r">oculto</div></div>';
+      }
+      h += '</div>'
+        +  '<div class="mgv-sinf">Hay ' + ocultos + (ocultos === 1 ? ' secreto' : ' secretos')
+        +  ' que no se muestran hasta que los consigues. Aparecen entrenando.</div>';
+    }
+
+    h += '</div>';
+
+    /* ── la familia que falta, dicha sin rodeos ── */
+    h += '<div class="mgv-fam"><div class="mgv-famh">'
+      +  '<div class="mgv-famt">Técnica</div>'
+      +  '<div class="mgv-famq">por definir</div></div>'
+      +  '<div class="mgv-sinf">Los cinco logros de técnica estaban escritos sobre '
+      +  'una escala de 0 a 100 que eliminamos. Hay que rehacerlos sobre las fallas '
+      +  'y sus rangos, y por eso todavía no están acá.</div></div>';
+
     return h;
+  }
+
+  function mayus(t) {
+    t = String(t || '');
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
   }
 
   var SECCIONES = {

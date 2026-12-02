@@ -4,9 +4,10 @@ const { chromium } = require('playwright');
 
 /* Una base falsa completa, en el navegador. `abierta` decide si ya hay una
    sesión en curso. */
-function stub(abierta, conFoco) {
+function stub(abierta, conFoco, tipo) {
+  const t = tipo || 'entrenamiento';
   return `(function(){
-    var sesiones = ${abierta ? "[{ id:'s1', user_id:'u1', estado:'en_curso', tipo:'entrenamiento', lugar:'Bunker', inicio:new Date(Date.now()-40*60000).toISOString(), areas:['corto'] }]" : "[]"};
+    var sesiones = ${abierta ? "[{ id:'s1', user_id:'u1', estado:'en_curso', tipo:'" + t + "', lugar:'Club', inicio:new Date(Date.now()-40*60000).toISOString(), areas:['corto'] }]" : "[]"};
     var ssc = [];
     var analisis = ${conFoco ? `[{ id:'a1', created_at:new Date(Date.now()-3*86400000).toISOString(), user_id:'u1',
          metricas:[{ id:'early_extension', nivel:'fuera', valor:9, lado:'alto', distancia:0.4 }],
@@ -69,10 +70,10 @@ const ok = (n, c, d) => { if (c) { ok_++; console.log('  ✅ ' + n); } else { ma
 (async () => {
   const b = await chromium.launch();
 
-  async function pagina(url, abierta, conFoco) {
+  async function pagina(url, abierta, conFoco, tipo) {
     const p = await b.newPage({ viewport: { width: 390, height: 900 } });
     await p.route('**/*', r => r.request().url().startsWith('http://localhost:8099') ? r.continue() : r.abort());
-    await p.addInitScript(stub(abierta, conFoco));
+    await p.addInitScript(stub(abierta, conFoco, tipo));
     await p.goto('http://localhost:8099' + url, { waitUntil: 'domcontentloaded' }).catch(()=>{});
     await p.waitForTimeout(2200);
     return p;
@@ -92,7 +93,7 @@ const ok = (n, c, d) => { if (c) { ok_++; console.log('  ✅ ' + n); } else { ma
     const p = await pagina('/es/training.html', true);
     const t = await p.textContent('#mglBarraSesion').catch(()=>'');
     ok('avisa que hay una abierta', /sesión abierta/.test(t || ''), (t||'').trim().slice(0,70));
-    ok('dice el lugar', /Bunker/.test(t || ''));
+    ok('dice el lugar', /Club/.test(t || ''), (t||'').trim().slice(0,70));
     ok('dice hace cuánto empezó', /hace \d+ min/.test(t || ''), (t||'').trim().slice(0,90));
     ok('ofrece cerrarla', !!(await p.$('#bsCerrar')));
     await p.close();
@@ -110,6 +111,7 @@ const ok = (n, c, d) => { if (c) { ok_++; console.log('  ✅ ' + n); } else { ma
     ok('el 7 va marcado', !!(await p.$('.mgs-num.umbral')));
     ok('no muestra la respuesta anterior', !(await p.$('.mgs-num.on')));
     ok('sugiere la duración por el tiempo transcurrido', !!(await p.$('.mgs-chip.on')));
+    ok('un entrenamiento no pregunta score ni putts', !(await p.$('.mgs-vuelta')));
 
     /* cerrar de verdad */
     await p.click('.mgs-ssc[data-area="corto"] .mgs-num[data-n="8"]');
@@ -168,6 +170,74 @@ const ok = (n, c, d) => { if (c) { ok_++; console.log('  ✅ ' + n); } else { ma
     ok('y el secundario es seguir entrenando',
        /Seguir entrenando/.test(await q.textContent('.btn2').catch(()=>'')));
     await q.close();
+  }
+
+  console.log('\n── 6 · al cerrar una vuelta se anotan score y putts ──');
+  {
+    const p = await pagina('/es/training.html', true, false, 'vuelta_campeonato');
+    await p.click('#bsCerrar');
+    await p.waitForTimeout(400);
+
+    ok('la hoja se llama "Cerrar la vuelta"',
+       /Cerrar la vuelta/.test(await p.textContent('.mgs h3').catch(()=>'')),
+       await p.textContent('.mgs h3').catch(()=>''));
+    ok('pregunta los tres números', (await p.$$eval('.mgs-num-campo input', ns => ns.length)) === 3,
+       String(await p.$$eval('.mgs-num-campo input', ns => ns.length).catch(()=>-1)));
+    ok('y los hoyos', !!(await p.$('#mgsHoyos')));
+    ok('18 hoyos viene elegido',
+       (await p.textContent('#mgsHoyos .mgs-chip.on').catch(()=>'')) === '18 hoyos',
+       await p.textContent('#mgsHoyos .mgs-chip.on').catch(()=>''));
+    /* en una vuelta se preguntan las cuatro áreas */
+    ok('y las cuatro áreas de SSC',
+       (await p.$$eval('.mgs-ssc', ns => ns.length)) === 4,
+       String(await p.$$eval('.mgs-ssc', ns => ns.length)));
+
+    /* un score imposible se rechaza antes de guardar */
+    await p.fill('#mgsScore', '7');
+    await p.click('#mgsIr');
+    await p.waitForTimeout(300);
+    ok('un score de 7 se rechaza',
+       /no parece una vuelta/.test(await p.textContent('.mgs-mal').catch(()=>'')),
+       await p.textContent('.mgs-mal').catch(()=>''));
+    ok('y no guardó nada', (await p.evaluate(() => window.__t.sesiones[0].estado)) === 'en_curso');
+
+    /* ahora bien */
+    await p.fill('#mgsScore', '74');
+    await p.fill('#mgsPutts', '28');
+    await p.fill('#mgsPen', '0');
+    for (const a of ['driving','approach','corto','putt']) {
+      await p.click('.mgs-ssc[data-area="' + a + '"] .mgs-num[data-n="8"]');
+    }
+    await p.click('#mgsIr');
+    await p.waitForTimeout(700);
+
+    const t = await p.evaluate(() => window.__t);
+    const v = t.sesiones[0];
+    ok('la vuelta quedó cerrada', v.estado === 'terminada', v.estado);
+    ok('con su score', v.score === 74, String(v.score));
+    ok('sus putts', v.putts === 28, String(v.putts));
+    ok('sus penalidades en cero, no en nulo', v.penalidades === 0, JSON.stringify(v.penalidades));
+    ok('y sus hoyos', v.hoyos === 18, String(v.hoyos));
+    ok('guardó las cuatro SSC', t.ssc.length === 4, String(t.ssc.length));
+    await p.close();
+  }
+
+  console.log('\n── 7 · lo que se deja en blanco queda en nulo ──');
+  {
+    const p = await pagina('/es/training.html', true, false, 'vuelta_practica');
+    await p.click('#bsCerrar');
+    await p.waitForTimeout(400);
+    await p.fill('#mgsScore', '82');
+    for (const a of ['driving','approach','corto','putt']) {
+      await p.click('.mgs-ssc[data-area="' + a + '"] .mgs-num[data-n="6"]');
+    }
+    await p.click('#mgsIr');
+    await p.waitForTimeout(700);
+    const v = await p.evaluate(() => window.__t.sesiones[0]);
+    ok('guardó el score que sí puso', v.score === 82, String(v.score));
+    ok('y los putts quedaron sin dato, no en cero',
+       v.putts === null || v.putts === undefined, JSON.stringify(v.putts));
+    await p.close();
   }
 
   console.log('\n════════════════════════════════════════');
