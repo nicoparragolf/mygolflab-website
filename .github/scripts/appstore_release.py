@@ -412,8 +412,16 @@ def main():
         for sid, pid, st in subs_ids:
             ya = call("GET", f"/subscriptions/{sid}/appStoreReviewScreenshot", ok=(200, 404), fatal=False)
             if isinstance(ya, dict) and ya.get("data"):
-                print(f"6b. ✅ {pid}: ya tiene captura de revisión ({st})")
-                continue
+                ad = (ya["data"]["attributes"].get("assetDeliveryState") or {})
+                distinta = data and ya["data"]["attributes"].get("sourceFileChecksum") not in (None, hashlib.md5(data).hexdigest())
+                if distinta or ad.get("state") in ("FAILED",) or ad.get("errors"):
+                    # Apple la rechazó (p. ej. dimensiones incorrectas): se borra y se sube de nuevo
+                    call("DELETE", f"/subscriptionAppStoreReviewScreenshots/{ya['data']['id']}",
+                         ok=(200, 204), fatal=False)
+                    print(f"6b. 🗑️  {pid}: se reemplaza la captura anterior ({'archivo nuevo' if distinta else ad.get('errors') or ad.get('state')})")
+                else:
+                    print(f"6b. ✅ {pid}: ya tiene captura de revisión ({st})")
+                    continue
             if not data:
                 faltantes.append(f"captura de revisión de la suscripción {pid} ({CAPTURA_SUSCRIPCION})")
                 continue
