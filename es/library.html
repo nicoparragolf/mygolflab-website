@@ -1609,10 +1609,12 @@ handleDeepLink();
 
     updateHeaderAuth(session, client);
 
-    client.from('profiles').select('plan, pro_expires_at').eq('id', session.user.id).single().then(function(r) {
-      var profile = r.data;
-      var isPro = profile && (profile.plan === 'pro' || profile.plan === 'elite') && (!profile.pro_expires_at || new Date(profile.pro_expires_at) > new Date());
-    });
+    /* 2026-12-02 · acá se leía el perfil para calcular un `isPro` que nadie
+       usaba: la variable moría al terminar esta función. Además pedía 'pro' o
+       'elite', así que con los dos planes nuevos habría dado falso para el
+       Plan Base. Se saca la consulta completa: la Biblioteca no distingue por
+       plan, y una consulta que no se usa es una consulta que confunde al que
+       la lea después. */
   });
 
   function updateHeaderAuth(session, client) {

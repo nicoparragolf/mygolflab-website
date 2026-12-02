@@ -29,6 +29,15 @@ function stub(plan, vence) {
   ].join('\n');
 }
 
+/* Espera a que initPlanning() haya terminado de decidir: en la página queda
+   o el candado, o el botón de generar plan. Nunca los dos, nunca ninguno. */
+async function esperarLaPuerta(p) {
+  await p.waitForFunction(
+    () => !!document.querySelector('.plan-lock-overlay, #pfBtn'),
+    null, { timeout: 10000 }).catch(() => {});
+  await p.waitForTimeout(200);
+}
+
 async function cortarExterno(p) {
   await p.route('**/*', r => {
     const u = r.request().url();
@@ -55,8 +64,11 @@ const casos = [
     await cortarExterno(p);
     await p.addInitScript(stub(plan, vence));
     await p.goto('http://localhost:8099/es/training.html', { waitUntil: 'domcontentloaded' }).catch(()=>{});
-    await p.waitForFunction(() => typeof access !== 'undefined', null, { timeout: 8000 }).catch(()=>{});
-    await p.waitForTimeout(600);
+    /* `access` se declara al parsear, así que esperar a que exista no espera
+       nada. Lo que hay que esperar es que la puerta ya esté DIBUJADA: o el
+       candado, o el formulario del planificador. Con un timeout fijo la
+       prueba depende de cuánto tarde la consulta del plan. */
+    await esperarLaPuerta(p);
     const enTraining = new URL(p.url()).pathname.endsWith('/training.html');
     const hayCandado = await p.$('.plan-lock-overlay');
     const real = !enTraining ? 'fuera' : (hayCandado ? 'candado' : 'abierto');
@@ -72,8 +84,11 @@ const casos = [
     await cortarExterno(p);
     await p.addInitScript(stub('pro', null));
     await p.goto('http://localhost:8099/es/training.html' + url, { waitUntil: 'domcontentloaded' }).catch(()=>{});
-    await p.waitForFunction(() => typeof access !== 'undefined', null, { timeout: 8000 }).catch(()=>{});
-    await p.waitForTimeout(400);
+    /* `access` se declara al parsear, así que esperar a que exista no espera
+       nada. Lo que hay que esperar es que la puerta ya esté DIBUJADA: o el
+       candado, o el formulario del planificador. Con un timeout fijo la
+       prueba depende de cuánto tarde la consulta del plan. */
+    await esperarLaPuerta(p);
     const visible = await p.evaluate(() => {
       const d = document.getElementById('devAccess');
       return !!d && !d.hidden && d.offsetParent !== null;

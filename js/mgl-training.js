@@ -1,5 +1,39 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   MyGolfLab · mgl-training.js  v2.0  ·  2026-08-12
+   MyGolfLab · mgl-training.js  v2.1  ·  2026-12-02
+
+   ── v2.1: ESTE ARCHIVO POR FIN CORRE ──────────────────────────────────────
+
+   Durante meses no lo cargó ninguna página. Estaba escrito, probado y
+   completo, y no se ejecutaba nunca. Consecuencias que estaban en vivo:
+
+   · Las cifras de la cabecera del Training Lab seguían siendo las inventadas
+     que v2.0 vino a arreglar — "7 días de racha", "142 drills", "4.2/5" —
+     porque el arreglo nunca se ejecutó. Todos los jugadores veían las mismas.
+   · Ninguna sesión de drill se guardó jamás. training_sessions tiene 1 fila.
+
+   Cuatro cambios, además de cargarlo:
+
+   1. EL DRILL CUELGA DE LA SESIÓN
+      Hoy la sesión es una fila propia (js/mgl-sesiones.js) y los drills
+      apuntan a ella. El insert escribe sesion_id. Si no hay sesión abierta,
+      se abre una: el jugador está entrenando, es un hecho, y la barra de
+      arriba la deja a la vista para cerrarla.
+
+   2. LA RACHA SE CUENTA EN SEMANAS, NO EN DÍAS
+      Este archivo contaba días seguidos. El dashboard, el perfil y los
+      logros cuentan SEMANAS activas, que es lo que decidimos: una acción por
+      semana la mantiene. Tener dos definiciones de "racha" en el mismo
+      producto significa que una de las dos miente. Ahora sale de la tabla
+      `sesiones`, igual que las otras tres pantallas.
+
+   3. LA FALLA EN VEZ DEL COMPONENTE
+      cargarFoco() leía swing_findings.componente, de la taxonomía vieja de
+      8 componentes. Ahora lee el foco vigente de swing_focos y guarda su
+      falla. `componente` deja de escribirse.
+
+   4. "DRILLS COMPLETADOS" SÍ CUENTA DRILLS
+      Esa cifra sigue saliendo de training_sessions, porque es la única que
+      de verdad cuenta drills y no sesiones.
 
    ── v2.0: CUATRO ARREGLOS DE TRAINING LAB ─────────────────────────────────
 
@@ -60,8 +94,8 @@
   var estado = {
     instalado: false, cliente: null, tablaOK: null, favOK: null,
     drillActual: null, varianteActual: null, nombreVariante: null,
-    componenteFoco: null, guardadas: 0, ultimoError: null,
-    sesiones: [], favoritos: {}, plan: null, planLeido: false
+    fallaFoco: null, pilarFoco: null, sesionesReales: [], guardadas: 0, ultimoError: null,
+    sesiones: [], favoritos: {}
   };
 
   /* ── Catálogo de drills de training.html ──
@@ -112,42 +146,25 @@
 
 
   /* ═════════════════════════════════════════════════════════════════════════
-     ARREGLO 2 · EL PLAN SE LEE DE LA BASE DE DATOS, NO DE UN SWITCH
+     ARREGLO 2 · RETIRADO EN v2.1 · LA PUERTA TIENE UN SOLO DUEÑO
+     ═════════════════════════════════════════════════════════════════════════
+
+     Acá vivían leerPlan(), normPlan() y aplicarPlanReal(): leían el plan de
+     profiles, llamaban a setAccess() y escondían el selector de pruebas.
+
+     Eso hoy lo hace es/training.html en getUserTier() + initPlanning(), con
+     dos diferencias que importan:
+
+     · training.html reconoce el PLAN BASE. Este archivo normalizaba a
+       'basico' | 'pro' | 'elite', así que un usuario de Plan Base caía en
+       'basico' y le aparecía el candado de un módulo que su plan sí incluye.
+     · El selector de pruebas se muestra con ?prueba=1 en la dirección. Este
+       archivo lo escondía siempre, con style.display = 'none'.
+
+     Mientras el archivo no se cargaba, el choque no existía. Al encenderlo,
+     las dos piezas decidían lo mismo y ganaba la última en correr. Dos dueños
+     para una decisión son una de las dos mintiendo, así que queda uno.
      ═════════════════════════════════════════════════════════════════════════ */
-
-  function normPlan(p) {
-    var x = String(p || '').trim().toLowerCase()
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    return ['basico', 'pro', 'elite'].indexOf(x) > -1 ? x : 'basico';
-  }
-
-  async function leerPlan() {
-    var c = db(), u = await usuario();
-    if (!c || !u) { estado.plan = 'basico'; estado.planLeido = true; return 'basico'; }
-    try {
-      var r = await c.from('profiles').select('plan').eq('id', u.id).maybeSingle();
-      estado.plan = normPlan(r.data && r.data.plan);
-    } catch (e) {
-      estado.plan = 'basico';
-    }
-    estado.planLeido = true;
-    return estado.plan;
-  }
-
-  /* Oculta el selector de pruebas y aplica el plan real.
-     Nota: `access` en training.html se declara con let, así que no está en
-     window; el cambio se hace llamando a setAccess(), que sí es global. */
-  function aplicarPlanReal() {
-    var toggle = document.getElementById('devAccess');
-    if (toggle) toggle.style.display = 'none';
-
-    var acceso = (estado.plan === 'pro' || estado.plan === 'elite') ? 'pro' : 'basic';
-    if (typeof window.setAccess === 'function') {
-      try { window.setAccess(acceso); }
-      catch (e) { console.warn('[MGL] No se pudo aplicar el plan:', e); }
-    }
-    return acceso;
-  }
 
 
   /* ═════════════════════════════════════════════════════════════════════════
@@ -206,38 +223,90 @@
     } catch (e) { estado.tablaOK = false; return []; }
   }
 
-  /* Días distintos con entrenamiento, como texto AAAA-MM-DD */
+  /* v2.1 · Las sesiones de verdad, de la tabla `sesiones`. La racha y la
+     constancia salen de acá y no de las filas de drills: un jugador que hizo
+     cinco drills una tarde entrenó una vez, no cinco. */
+  async function cargarSesionesReales() {
+    var c = db(), u = await usuario();
+    if (!c || !u) return [];
+    try {
+      var r = await c.from('sesiones').select('inicio, estado')
+        .eq('user_id', u.id).eq('estado', 'terminada')
+        .order('inicio', { ascending: false }).limit(500);
+      if (r.error) return [];
+      estado.sesionesReales = r.data || [];
+      return estado.sesionesReales;
+    } catch (e) { return []; }
+  }
+
+  /* Mismo criterio de semana que mgl-dash-datos, mgl-logros y mgl-perfil-datos:
+     el lunes local de la semana a la que pertenece la fecha. Una fecha sin
+     hora se arma como medianoche local, porque leída como UTC en Chile cae el
+     día anterior y la semana sale corrida en uno. */
+  function aLocal(f) {
+    if (typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f)) {
+      var p = f.split('-');
+      return new Date(+p[0], +p[1] - 1, +p[2]);
+    }
+    return new Date(f);
+  }
+
+  function lunesDe(fecha) {
+    var d = aLocal(fecha);
+    var dia = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - dia);
+    d.setHours(0, 0, 0, 0);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) +
+           '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  function semanasActivas() {
+    var k = {};
+    (estado.sesionesReales || []).forEach(function (s) {
+      if (s.inicio) k[lunesDe(s.inicio)] = true;
+    });
+    return Object.keys(k).sort();
+  }
+
+  /* Días distintos con drills, como texto AAAA-MM-DD. Se sigue usando para
+     la cifra de drills, no para la racha. */
   function diasEntrenados() {
     var set = {};
     estado.sesiones.forEach(function (s) { set[String(s.created_at).slice(0, 10)] = true; });
     return Object.keys(set).sort();
   }
 
-  /* Racha: días seguidos entrenando hasta hoy o hasta ayer.
-     Si el último entrenamiento fue hace más de un día, la racha se cortó y
-     vale 0. Mostrar "7 días" a alguien que no entrena hace un mes es
-     exactamente lo que hacía la versión anterior. */
+  /* v2.1 · Racha en SEMANAS seguidas, no en días.
+     Antes contaba días consecutivos, que es una definición distinta a la del
+     dashboard, el perfil y los logros, donde la racha es semanal — una acción
+     por semana la mantiene. Dos definiciones de "racha" en el mismo producto
+     significan que una de las dos miente al jugador.
+     Se tolera la semana en curso sin entrenar todavía: es miércoles y no
+     haber ido aún no corta nada. */
   function rachaActual() {
-    var d = diasEntrenados();
-    if (!d.length) return 0;
-    var hoy = new Date().toISOString().slice(0, 10);
-    var ultimo = d[d.length - 1];
-    var desde = diasEntre(ultimo, hoy);
-    if (desde > 1) return 0;
+    var l = semanasActivas();
+    if (!l.length) return 0;
 
-    var racha = 1;
-    for (var i = d.length - 1; i > 0; i--) {
-      if (diasEntre(d[i - 1], d[i]) === 1) racha++;
-      else break;
+    var k = {};
+    l.forEach(function (x) { k[x] = true; });
+
+    var cursor = new Date();
+    cursor.setHours(0, 0, 0, 0);
+    if (!k[lunesDe(cursor)]) {
+      cursor.setDate(cursor.getDate() - 7);
+      if (!k[lunesDe(cursor)]) return 0;
     }
-    return racha;
+    var n = 0;
+    while (k[lunesDe(cursor)]) { n++; cursor.setDate(cursor.getDate() - 7); }
+    return n;
   }
 
   /* Constancia sobre 5: cuántas de las últimas 4 semanas tuvieron al menos
      un día de entrenamiento, llevado a una escala de 0 a 5. Es una medida
      de aparecer, no de volumen. */
   function constancia() {
-    var d = diasEntrenados();
+    /* v2.1 · sobre semanas con sesión, no sobre días con drill */
+    var d = semanasActivas();
     if (!d.length) return 0;
     var hoy = new Date(), semanas = 0;
     for (var s = 0; s < 4; s++) {
@@ -268,6 +337,8 @@
     if (!estado.tablaOK) {
       /* Sin tabla no se inventa nada: se dice que falta un paso */
       poner(0, '—', '', 'Racha activa', false);
+      /* las cifras inventadas del HTML se borran igual: mejor un guion que
+         un número que no es de este jugador */
       poner(2, '—', '', 'Drills completados', false);
       poner(3, '—', '', 'Índice de constancia', false);
       return;
@@ -277,7 +348,7 @@
     var total = estado.sesiones.length;
     var cte = constancia();
 
-    poner(0, r, r === 1 ? 'día' : 'días', 'Racha activa', r > 0);
+    poner(0, r, r === 1 ? 'semana' : 'semanas', 'Racha activa', r > 0);
     /* La posición 1 es "Drills disponibles", que ya la llena training.html */
     poner(2, total, '', total === 1 ? 'Drill completado' : 'Drills completados', false);
     poner(3, cte, '/5', 'Índice de constancia', false);
@@ -392,17 +463,50 @@
      Lo tomamos de su diagnóstico más reciente. Se guarda con la sesión para
      poder reconstruir el contexto más adelante, pero el dashboard NO lo usa
      para mezclar entrenamiento con técnica: Training Lab es rendimiento. */
+  /* v2.1 · el foco vigente sale de swing_focos, que es donde vive desde que
+     existe mgl-focos.js. Antes leía el último componente de swing_findings,
+     que ni era el foco ni es la taxonomía que usamos. */
   async function cargarFoco() {
     var c = db(), u = await usuario();
     if (!c || !u) return;
     try {
-      var r = await c.from('swing_findings')
-        .select('componente, created_at')
-        .eq('user_id', u.id)
-        .order('created_at', { ascending: false })
+      var r = await c.from('swing_focos')
+        .select('falla, pilar, fecha_inicio')
+        .eq('user_id', u.id).eq('estado', 'en_curso')
+        .order('fecha_inicio', { ascending: false })
         .limit(1);
-      if (!r.error && r.data && r.data.length) estado.componenteFoco = r.data[0].componente;
+      if (!r.error && r.data && r.data.length) {
+        estado.fallaFoco = r.data[0].falla;
+        estado.pilarFoco = r.data[0].pilar;
+      }
     } catch (e) { /* no es crítico */ }
+  }
+
+  /* v2.1 · De qué sesión es este drill.
+     Si hay una abierta, es esa. Si no hay ninguna, se abre: el jugador acaba
+     de terminar un drill, así que está entrenando — dar eso por hecho le
+     ahorra un paso, y la barra de arriba del Training Lab muestra la sesión
+     abierta con su botón de cerrar, así que no queda escondida.
+     Si el módulo de sesiones no está cargado, el drill se guarda igual sin
+     sesión: perder el registro del drill sería peor. */
+  async function sesionParaElDrill() {
+    var M = window.MGL_SESIONES;
+    if (!M) return null;
+    try {
+      var abierta = M.actual();
+      if (abierta && abierta.id) return abierta.id;
+      /* La categoría del drill ("Putting", "Short Game") no es un área de la
+         SSC ("putt", "corto"): la traducción la tiene el módulo de sesiones,
+         así que se la pedimos en vez de inventar un segundo mapa que después
+         se desincroniza. */
+      var cat = estado.drillActual && estado.drillActual.category;
+      var area = cat && M._areaDeCategoria ? M._areaDeCategoria(cat) : null;
+      var nueva = await M.abrir({
+        tipo: 'entrenamiento',
+        areas: area ? [area] : null
+      });
+      return nueva && nueva.id ? nueva.id : null;
+    } catch (e) { return null; }
   }
 
   /* ── Adivinar el puntaje máximo desde el texto del sistema de puntuación ──
@@ -507,8 +611,22 @@
     btn.textContent = 'Guardando…';
     msg.textContent = '';
 
+    var sesionId = await sesionParaElDrill();
+
+    /* Si la sesión ya estaba abierta, el área de este drill se suma: una
+       sesión donde se hizo putt y juego corto tiene que preguntar las dos
+       al cerrarse, no solo la primera. */
+    try {
+      var MS = window.MGL_SESIONES;
+      if (sesionId && MS && MS._areaDeCategoria && MS.sumarArea) {
+        var ar = MS._areaDeCategoria(d.category);
+        if (ar) await MS.sumarArea(ar);
+      }
+    } catch (e) { /* no es crítico: el drill se guarda igual */ }
+
     var fila = {
       user_id: u.id,
+      sesion_id: sesionId,
       drill_id: String(d.id),
       drill_nombre: d.name || null,
       categoria: d.category || null,
@@ -516,7 +634,8 @@
       puntaje: pts === '' ? null : Number(pts),
       puntaje_max: max === '' ? null : Number(max),
       duracion_min: min === '' ? null : Number(min),
-      componente: estado.componenteFoco || null
+      /* v2.1 · la falla del foco vigente. `componente` ya no se escribe. */
+      falla: estado.fallaFoco || null
     };
 
     try {
@@ -537,8 +656,8 @@
 
       var pct = (fila.puntaje != null && fila.puntaje_max)
         ? Math.round((fila.puntaje / fila.puntaje_max) * 100) : null;
-      msg.innerHTML = 'Sesión guardada' + (pct !== null ? ' · <b>' + pct + '%</b>' : '') +
-        '. Ya aparece en tu dashboard.';
+      msg.innerHTML = 'Drill registrado' + (pct !== null ? ' · <b>' + pct + '%</b>' : '') +
+        (sesionId ? '. Queda en tu sesión de hoy.' : '. Ya aparece en tu dashboard.');
       msg.style.color = '#10b981';
 
       console.log('%c[MGL] 🏌️ Sesión registrada · ' + (d.name || d.id) +
@@ -624,18 +743,12 @@
     console.log('%c════════════════════════════════════════════', 'color:var(--c2dd4bf,#2dd4bf)');
 
     (async function () {
-      /* 1 · Plan real y cierre del switch de pruebas */
-      await leerPlan();
-      var acceso = aplicarPlanReal();
-      console.log('%c  ✅ Plan leído de profiles: ' + estado.plan +
-                  ' → planificación ' + (acceso === 'pro' ? 'abierta' : 'bloqueada'),
-                  'color:#10b981');
-      if (document.getElementById('devAccess')) {
-        console.log('%c  ✅ Selector de pruebas oculto', 'color:#10b981');
-      }
+      /* 1 · El plan y la puerta del planificador los maneja training.html.
+         Ver el bloque "ARREGLO 2 · RETIRADO" más arriba. */
 
       /* 2 · Cifras reales de la cabecera */
       await cargarSesiones();
+      await cargarSesionesReales();   /* v2.1 · la racha sale de acá */
       pintarCabecera();
       if (estado.tablaOK) {
         console.log('%c  ✅ Cabecera con datos reales · racha ' + rachaActual() +
@@ -704,10 +817,8 @@
     t('2 · Selector de pruebas cerrado',
       !toggle || toggle.style.display === 'none',
       toggle ? 'oculto' : 'no está en el HTML');
-    t('2 · Plan leído de la base de datos', estado.planLeido,
-      'plan: ' + (estado.plan || '—') +
-      ' → planificación ' + ((estado.plan === 'pro' || estado.plan === 'elite')
-        ? 'abierta' : 'bloqueada'));
+    t('2 · La puerta del planificador la maneja training.html', true,
+      'este archivo ya no decide el acceso · ver ARREGLO 2 · RETIRADO');
 
     /* ── Arreglo 3 ── */
     t('3 · Colores de nivel en escala teal',
@@ -718,7 +829,7 @@
       estado.favOK ? Object.keys(estado.favoritos).length + ' favoritos'
                    : 'falta correr 02-drill-favoritos.sql');
 
-    t('Componente en foco', true, estado.componenteFoco || 'sin diagnóstico previo');
+    t('Falla en foco', true, estado.fallaFoco || 'sin foco vigente');
     t('Sin errores', !estado.ultimoError, estado.ultimoError || 'ninguno');
 
     console.log('%c MGL TRAINING v' + VERSION + ' — AUTOTEST ',

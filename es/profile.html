@@ -243,7 +243,9 @@ function iniciales(n){ return String(n||'').trim().split(/\s+/).filter(Boolean).
 function normPlan(p){ var x=String(p||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   if(x==='pro'||x==='elite') return 'pro';
   return 'base'; }
-function etiquetaPlan(p){ return p==='pro'?'Pro':'Base'; }
+/* etiquetaPlan() vivía acá sin que nadie la llamara: el nombre del plan lo
+   dibuja ahora mgl-perfil-vitrina.js con nombrePlan(). Queda en logbook.html,
+   que sí la usa. */
 
 /* ── Definición de los campos ── */
 var CAMPOS = [

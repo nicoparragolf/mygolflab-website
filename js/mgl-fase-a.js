@@ -834,7 +834,11 @@
 
         ctx += '\n\n════ ANÁLISIS ANTERIOR ════\n' +
                'Fecha: ' + new Date(prev.date).toLocaleDateString('es-CL') +
-               ' · Score: ' + prev.score + '\n';
+               /* v4.1 · el score ya no existe: se eliminó la escala de 1 a 100.
+                  Esta línea seguía escribiendo "Score: null" en el prompt que
+                  recibe el Coach, o sea le mandaba ruido y le insinuaba que
+                  debía haber un puntaje. */
+               '\n';
 
         if (prev.evaluacion) {
           ctx += 'Estado de los 8 componentes entonces:\n' +

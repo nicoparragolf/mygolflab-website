@@ -663,14 +663,19 @@
         // ── RUTEO SEGÚN ROL ──
         // Este es el login de MyGolfLab: por defecto todos entran al dashboard
         // de MyGolfLab (desde ahí el selector de producto lleva a CoachYard).
-        // Solo un coach SIN plan MyGolfLab vigente (Pro/Elite) va directo a
-        // CoachYard, porque no tiene nada que hacer en MyGolfLab.
+        // Solo un coach SIN plan MyGolfLab vigente va directo a CoachYard,
+        // porque no tiene nada que hacer en MyGolfLab.
         // (2026-11-23: antes cualquier rol "coach" iba a CoachYard, aunque
         //  tuviera plan MyGolfLab, y no podía entrar a su propia plataforma.)
+        // (2026-12-02: esta función pedía 'pro' o 'elite'. Con los dos planes
+        //  nuevos, un coach con PLAN BASE quedaba como "sin plan" y se iba a
+        //  CoachYard sin poder entrar a MyGolfLab. 'elite' se sigue aceptando
+        //  por las cuentas viejas que todavía lo tienen guardado.)
         function tienePlanMGL(p) {
             const plan = String((p && p.plan) || '').trim().toLowerCase();
             const vigente = !(p && p.pro_expires_at) || new Date(p.pro_expires_at) > new Date();
-            return (plan === 'pro' || plan === 'elite') && vigente;
+            const conPlan = (plan === 'base' || plan === 'pro' || plan === 'elite');
+            return conPlan && vigente;
         }
         async function routeByRole(userId) {
             if (routing) return;

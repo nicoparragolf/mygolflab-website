@@ -313,7 +313,13 @@ header { position:fixed; top:0; left:0; right:0; z-index:1000; height:var(--nav-
 .modal-badge.expert { background:rgba(232,121,249,0.2); color:#e879f9; border:1px solid rgba(232,121,249,0.3); }
 .modal-close { position:absolute; top:14px; right:14px; z-index:10; width:32px; height:32px; background:rgba(0,0,0,0.5); border:1px solid var(--border-mid); border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:15px; transition:all 0.2s; }
 .modal-close:hover { background:rgba(0,0,0,0.8); color:var(--text); }
-.modal-body { padding:18px 28px 28px; overflow-y:auto; }
+/* flex:1 y min-height:0 son los que hacen que este cuerpo sea el que
+   scrollea. Sin ellos, en un contenedor flex en columna con max-height,
+   el hijo no encoge por debajo de su contenido: el modal lo recorta con
+   su overflow:hidden y el fondo del cuerpo queda fuera, visible a medias
+   y sin poder tocarse. Se notó al encender mgl-training.js, que agrega el
+   panel de "Terminé este drill" al final justamente de este cuerpo. */
+.modal-body { padding:18px 28px 28px; overflow-y:auto; flex:1; min-height:0; }
 .modal-cat { font-family:'Barlow Condensed',sans-serif; font-size:11px; font-weight:700; letter-spacing:3px; text-transform:uppercase; color:var(--teal); margin-bottom:5px; } .modal-cat.gold { color:var(--gold); }
 .modal-title { font-family:'Bebas Neue',sans-serif; font-size:32px; letter-spacing:1px; line-height:1; margin-bottom:5px; }
 .modal-tip { font-family:'Barlow Condensed',sans-serif; font-size:13px; letter-spacing:0.5px; color:var(--text-muted); margin-bottom:18px; }
@@ -735,7 +741,8 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape')closeModal(); });
 /* ═══════════════════════════════════════════════════════════════════
    PLANIFICACIÓN — gate por tier + generador con drills reales
    ═══════════════════════════════════════════════════════════════════ */
-/* INTEGRACIÓN: devuelve el tier real del usuario ('basic' | 'pro' | 'elite').
+/* INTEGRACIÓN: devuelve si el usuario tiene plan ('basic' = sin plan,
+   'pro' = con plan, sea Base o Pro).
    Ajusta el campo según cómo guardes la suscripción (user_metadata / app_metadata). */
 /* v2 · 2026-12-02 · Lee el plan de la tabla profiles, que es la fuente de
    verdad. Antes lo leía de los metadatos del usuario, donde 22 de 26 cuentas
@@ -877,6 +884,13 @@ function buildWeek(nSessions, areas, focos, nivel, targetMin, weekIdx){
 
 function generatePlan(){
   const btn=document.getElementById('pfBtn'); if(!btn)return;
+  /* Sin catálogo no hay con qué armar un plan. Antes esto no podía pasar
+     porque había 36 drills falsos de respaldo; ahora puede, así que se dice
+     en vez de entregar un plan vacío. */
+  if(!allDrills.length){
+    toast('Faltan los drills','No pudimos cargar el catálogo. Recarga la página.');
+    return;
+  }
   const areas=[...sel.areas], focos=[...sel.focos];
   const nivel=document.getElementById('pfNivel').value;
   const nSessions=parseInt(document.getElementById('pfSesiones').value)||4;
@@ -1073,25 +1087,65 @@ window.addEventListener('resize',()=>{ Object.keys(carouselState).forEach(id=>{c
 
 /* Fallback SOLO para previsualizar sin conexión (si el fetch real no devuelve nada).
    En producción nunca se usa: los drills reales de Supabase tienen prioridad. */
-const PREVIEW_FALLBACK = (()=>{
-  const mk=(name,cat,tip)=>({id:name.toLowerCase().replace(/[^a-z0-9]/g,'-'),name,category:cat,tipologia:tip,objetivo:'Objetivo de ejemplo (preview).',tipo_puntuacion:'Sistema de puntuación de ejemplo.',variaciones:VARIANT_KEYS.reduce((a,lv,i)=>{a[lv]={nivel:lv,duracion:(12+i*4)+' min',num_pelotas:(8+i*3),elementos:['ejemplo'],descripcion:'Descripción de ejemplo para previsualización.',puntuacion:{sistema:'Puntuación de ejemplo.'}};return a;},{})});
-  const out=[]; CATEGORY_ORDER.forEach(c=>{ for(let i=1;i<=6;i++) out.push(mk(c+' Drill '+i,c,c==='Approach'?(i%2?'presión':'control'):'rendimiento')); }); return out;
-})();
+/* 2026-12-02 · ACÁ HABÍA UN CATÁLOGO FALSO DE 36 DRILLS.
+   Si la consulta a Supabase fallaba, la página mostraba 36 drills inventados
+   llamados "Putting Drill 1", "Approach Drill 2"… con el texto "Descripción de
+   ejemplo para previsualización". El comentario del propio código decía
+   "← quitar en producción" y nunca se quitó.
 
-(async ()=>{
+   Para un jugador que paga, eso es peor que un error: no tiene forma de saber
+   que lo que ve no es el catálogo real, y si registra un drill de esos queda
+   guardado con un id que no existe en la base.
+
+   Ahora, si el catálogo no carga, se dice y se ofrece reintentar. */
+function fallaDelCatalogo(err){
+  var ls = document.getElementById('loadingState');
+  if(!ls) return;
+  ls.style.display='';
+  ls.innerHTML =
+    '<div style="text-align:center;padding:48px 20px;max-width:440px;margin:0 auto">' +
+      '<div style="font-family:\'Barlow Condensed\',sans-serif;font-weight:700;' +
+        'font-size:20px;letter-spacing:.02em;margin-bottom:8px">' +
+        'No pudimos cargar los drills</div>' +
+      '<p style="font-size:14px;color:var(--text-muted);line-height:1.6;margin-bottom:18px">' +
+        'Es un problema de conexión con el servidor, no de tu cuenta. ' +
+        'Tus sesiones y tu progreso están intactos.</p>' +
+      '<button id="reintentarCatalogo" style="background:var(--teal);color:#0a0a0a;' +
+        'border:none;border-radius:10px;padding:12px 22px;cursor:pointer;' +
+        'font-family:\'Barlow Condensed\',sans-serif;font-weight:700;font-size:14px;' +
+        'letter-spacing:.08em;text-transform:uppercase">Reintentar</button>' +
+    '</div>';
+  var b = document.getElementById('reintentarCatalogo');
+  if(b) b.onclick = function(){
+    ls.innerHTML = '<div style="text-align:center;padding:48px 20px;color:var(--text-muted)">' +
+                   'Cargando…</div>';
+    arrancarCatalogo();
+  };
+  console.error('[MGL] El catálogo de drills no cargó:', err);
+}
+
+async function arrancarCatalogo(){
   try {
     allDrills = await fetchDrills();
-    if(!allDrills.length) throw new Error('empty');
+    if(!allDrills.length) throw new Error('el catálogo vino vacío');
   } catch(err){
-    console.warn('fetchDrills falló o vacío — usando fallback de preview:', err);
-    allDrills = PREVIEW_FALLBACK;   // ← quitar en producción si prefieres mostrar error
+    allDrills = [];
+    fallaDelCatalogo(err);
+    return;                      /* sin catálogo no se dibuja una biblioteca falsa */
   }
   document.getElementById('loadingState').style.display='none';
   document.getElementById('library').style.display='';
   renderLibrary();
-  initPlanning();
-  pintarBarraSesion();
-})();
+}
+
+/* Estas dos NO dependen del catálogo de drills, y por eso van aparte.
+   Si los drills no cargan, el jugador tiene que poder abrir y cerrar su
+   sesión igual, y el candado del planificador tiene que seguir decidiendo.
+   Colgarlas del catálogo las dejaba sin correr justo cuando algo ya había
+   fallado, que es el peor momento para dejar una puerta sin decidir. */
+initPlanning();
+pintarBarraSesion();
+arrancarCatalogo();
 
 /* ═══ LA SESIÓN, DESDE EL TRAINING LAB ═══ */
 async function pintarBarraSesion(){
@@ -1133,5 +1187,11 @@ async function pintarBarraSesion(){
   if(q.get('registrar') === 'ssc'){ UI.registro(); history.replaceState(null,'',location.pathname); }
 }
 </script>
+
+<!-- mgl-training.js v2.1 · va al final del <body> a propósito: necesita que
+     openModal() y el catálogo de drills ya existan. Hasta hoy no lo cargaba
+     ninguna página, así que las cifras de la cabecera de arriba seguían
+     siendo las escritas a mano y ningún drill se guardó nunca. -->
+<script src="/js/mgl-training.js"></script>
 </body>
 </html>
