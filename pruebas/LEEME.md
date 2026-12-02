@@ -11,3 +11,12 @@ con Node instalado:
 Cada una imprime una línea por comprobación y termina con el total.
 `motor-comparacion.js` compara la copia de trabajo contra la versión que está
 en git (HEAD), así que hay que correrla **antes** de hacer commit.
+
+    node pruebas/dash-datos.js          # la capa de datos del dashboard
+
+## Una regla para escribirlas
+
+**Nada de fechas fijas.** Las fechas de los ejemplos se arman siempre con
+`haceDias(n)`, relativas a hoy. Una prueba con fechas escritas a mano pasa hoy
+y falla mañana sin que nadie haya tocado el código, y eso es peor que no
+tenerla: hace desconfiar de las que sí sirven.

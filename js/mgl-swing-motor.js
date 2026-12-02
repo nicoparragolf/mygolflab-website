@@ -2236,7 +2236,10 @@
     if (typeof window.extractFrames === 'function') {
       window.__extractFramesOriginal = window.extractFrames;
       window.extractFrames = extractFramesMotor;
-    } else {
+    } else if (typeof window.analyzeSwing === 'function') {
+      /* v1.7 · solo es un problema en la página que analiza. El dashboard
+         carga este archivo nada más que por sus tablas de rangos, y ahí no
+         hay nada que reemplazar: avisar sería ruido. */
       console.warn('[MGL motor] extractFrames() no existe: ¿el archivo se cargó antes del script principal?');
     }
     var r = test();
