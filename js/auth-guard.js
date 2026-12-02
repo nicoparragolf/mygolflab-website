@@ -1,7 +1,20 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    MyGolfLab · Guardia de sesión
    Archivo: /js/auth-guard.js
-   Versión: 1.1 · 2026-07-30
+   Versión: 1.2 · 2026-12-02
+
+   QUÉ CAMBIÓ EN LA 1.2
+   1. Dos planes: Plan Base (`base`) y Plan Pro (`pro`). Se dejan de aceptar
+      `basico` y `elite`, que ya no existen.
+   2. Tres niveles en vez de dos, con data-require:
+        login  · basta con tener sesión iniciada
+        plan   · cualquiera de los dos planes, con la fecha vigente
+        pro    · solo el Plan Pro, con la fecha vigente
+   3. Ya no manda a /es/upgrade.html, que NO EXISTE: quien no tiene plan
+      vigente terminaba en una página de error. Ahora va al bloque del plan
+      dentro del perfil, que es donde se resuelve.
+   ═══════════════════════════════════════════════════════════════════════════
+   Versión anterior: 1.1 · 2026-07-30
 
    QUÉ CAMBIÓ RESPECTO A LA VERSIÓN ANTERIOR
    1. El plan Elite ahora pasa el control. Antes se comparaba contra 'pro'
@@ -21,11 +34,25 @@
   const script = document.currentScript;
   const required = script?.getAttribute('data-require') || 'auth';
   const LOGIN_URL = '/es/login.html';
-  const UPGRADE_URL = '/es/upgrade.html';
+  /* El bloque del plan vive dentro del perfil. Antes esto apuntaba a
+     /es/upgrade.html, una página que nunca se creó. El ancla va DESPUÉS de la
+     consulta: al revés, "?redirect=" quedaba dentro del fragmento. */
+  const PLAN_URL = '/es/profile.html';
+  const PLAN_ANCLA = '#plan';
   const CURRENT = window.location.pathname;
 
-  /* Planes que dan acceso a las secciones marcadas con data-require="pro" */
-  const PLANES_CON_ACCESO = ['pro', 'elite'];
+  function irAlPlan() {
+    window.location.href = PLAN_URL + '?redirect=' + encodeURIComponent(CURRENT) + PLAN_ANCLA;
+  }
+
+  /* Los dos planes que existen */
+  const PLANES = ['base', 'pro'];
+
+  /* Qué planes satisfacen cada nivel de data-require */
+  const NIVELES = {
+    plan: PLANES,      // cualquiera de los dos
+    pro:  ['pro']      // solo el de arriba
+  };
 
   function normalizarPlan(valor) {
     return String(valor || '')
@@ -62,7 +89,11 @@
         return;
       }
 
-      if (required === 'auth') {
+      /* v1.2 · "login" significa lo mismo que "auth": basta con tener sesión.
+         Antes solo se reconocía "auth", así que training.html, que usa
+         data-require="login", caía en el control de plan y exigía pro o elite
+         sin que nadie lo hubiera decidido. */
+      if (required === 'auth' || required === 'login') {
         overlay.remove();
         return;
       }
@@ -77,24 +108,27 @@
 
       if (error) {
         console.error('Auth guard · no se pudo leer el perfil:', error.message);
-        window.location.href = `${UPGRADE_URL}?redirect=${encodeURIComponent(CURRENT)}`;
+        irAlPlan();
         return;
       }
 
       if (!profile) {
         console.warn('Auth guard · el usuario ' + session.user.id +
                      ' no tiene fila en la tabla profiles. Se trata como plan básico.');
-        window.location.href = `${UPGRADE_URL}?redirect=${encodeURIComponent(CURRENT)}`;
+        irAlPlan();
         return;
       }
 
       const plan = normalizarPlan(profile.plan);
-      const planConAcceso = PLANES_CON_ACCESO.includes(plan);
+      /* Un nivel desconocido en data-require se trata como el más exigente,
+         para que una errata de escritura no abra una página por accidente. */
+      const aceptados = NIVELES[required] || NIVELES.pro;
+      const planConAcceso = aceptados.includes(plan);
       const vigente = !profile.pro_expires_at ||
                       new Date(profile.pro_expires_at) > new Date();
 
       if (!planConAcceso || !vigente) {
-        window.location.href = `${UPGRADE_URL}?redirect=${encodeURIComponent(CURRENT)}`;
+        irAlPlan();
         return;
       }
 

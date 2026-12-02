@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script>
+/* Supabase simulado. Los parámetros de la URL deciden qué devuelve. */
+(function () {
+  var q = new URLSearchParams(location.search);
+  var haySesion = q.get('sesion') !== 'no';
+  var plan = q.get('plan');            // null = sin fila en profiles
+  var vence = q.get('vence');          // 'pasado' | 'futuro' | null
+  window.supabase = {
+    createClient: function () {
+      return {
+        auth: { getSession: function () {
+          return Promise.resolve({ data: { session: haySesion ? { user: { id: 'u1' } } : null } });
+        }},
+        from: function () {
+          return { select: function () { return { eq: function () { return { maybeSingle: function () {
+            if (plan === null) return Promise.resolve({ data: null, error: null });
+            var exp = null;
+            if (vence === 'pasado') exp = new Date(Date.now() - 86400000).toISOString();
+            if (vence === 'futuro') exp = new Date(Date.now() + 86400000).toISOString();
+            return Promise.resolve({ data: { plan: plan, pro_expires_at: exp }, error: null });
+          } }; } }; } };
+        }
+      };
+    }
+  };
+})();
+</script>
+<script src="/js/auth-guard.js" data-require="plan"></script>
+</head><body><div id="ok">ENTRÓ</div></body></html>
