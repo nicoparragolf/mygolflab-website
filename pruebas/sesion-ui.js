@@ -1,0 +1,177 @@
+/* Comprueba las hojas de sesión en el dashboard y en el Training Lab, con la
+   base simulada. Necesita el sitio servido en el puerto 8099. */
+const { chromium } = require('playwright');
+
+/* Una base falsa completa, en el navegador. `abierta` decide si ya hay una
+   sesión en curso. */
+function stub(abierta, conFoco) {
+  return `(function(){
+    var sesiones = ${abierta ? "[{ id:'s1', user_id:'u1', estado:'en_curso', tipo:'entrenamiento', lugar:'Bunker', inicio:new Date(Date.now()-40*60000).toISOString(), areas:['corto'] }]" : "[]"};
+    var ssc = [];
+    var analisis = ${conFoco ? `[{ id:'a1', created_at:new Date(Date.now()-3*86400000).toISOString(), user_id:'u1',
+         metricas:[{ id:'early_extension', nivel:'fuera', valor:9, lado:'alto', distancia:0.4 }],
+         swing_findings:[{ falla:'early_extension', severidad:'alta', titulo:'Early extension', orden:0 }] }]` : '[]'};
+    var focos = ${conFoco ? `[{ id:'f1', user_id:'u1', falla:'early_extension', pilar:'BT', estado:'en_curso',
+         medicion_id:'early_extension', valor_inicial:9, valor_actual:9, analisis_contados:0,
+         elegido_por:'sistema', fecha_inicio:new Date(Date.now()-5*86400000).toISOString() }]` : '[]'};
+    window.__t = { sesiones: sesiones, ssc: ssc };
+    function tabla(n){
+      if(n==='sesiones') return sesiones;
+      if(n==='ssc_registros') return ssc;
+      if(n==='swing_analyses') return analisis;
+      if(n==='swing_focos') return focos;
+      return [];
+    }
+    window.supabase = { createClient: function(){
+      return {
+        auth: { getSession: function(){
+          return Promise.resolve({ data:{ session:{ user:{ id:'u1' } } } });
+        } },
+        from: function(n){
+          var filtros = [], op='select', payload=null;
+          var api = {
+            select: function(){ return api; },
+            eq: function(k,v){ filtros.push(function(r){ return r[k]===v; }); return api; },
+            neq: function(k,v){ filtros.push(function(r){ return r[k]!==v; }); return api; },
+            order: function(){ return api; },
+            maybeSingle: function(){ return Promise.resolve({ data:{ plan:'pro', perfil_completo:true }, error:null }); },
+            insert: function(p){ op='insert'; payload=p; return api; },
+            update: function(p){ op='update'; payload=p; return api; },
+            limit: function(){ return correr(); },
+            then: function(r,j){ return correr().then(r,j); }
+          };
+          function filas(){ return tabla(n).filter(function(r){ return filtros.every(function(f){ return f(r); }); }); }
+          function correr(){
+            if(op==='insert'){
+              var lista = Array.isArray(payload) ? payload : [payload];
+              var hechas = lista.map(function(p,i){
+                var f = Object.assign({ id: n[0]+(tabla(n).length+i+1) }, p);
+                tabla(n).push(f); return f;
+              });
+              return Promise.resolve({ data: hechas, error: null });
+            }
+            if(op==='update'){
+              var f = filas(); f.forEach(function(r){ Object.assign(r, payload); });
+              return Promise.resolve({ data: f, error: null });
+            }
+            return Promise.resolve({ data: filas(), error: null });
+          }
+          return api;
+        }
+      };
+    } };
+  })();`;
+}
+
+let ok_ = 0, mal = 0;
+const ok = (n, c, d) => { if (c) { ok_++; console.log('  ✅ ' + n); } else { mal++; console.log('  ❌ ' + n + (d ? '  → ' + d : '')); } };
+
+(async () => {
+  const b = await chromium.launch();
+
+  async function pagina(url, abierta, conFoco) {
+    const p = await b.newPage({ viewport: { width: 390, height: 900 } });
+    await p.route('**/*', r => r.request().url().startsWith('http://localhost:8099') ? r.continue() : r.abort());
+    await p.addInitScript(stub(abierta, conFoco));
+    await p.goto('http://localhost:8099' + url, { waitUntil: 'domcontentloaded' }).catch(()=>{});
+    await p.waitForTimeout(2200);
+    return p;
+  }
+
+  console.log('\n── 1 · el Training Lab sin sesión abierta ──');
+  {
+    const p = await pagina('/es/training.html', false);
+    const t = await p.textContent('#mglBarraSesion').catch(()=>'');
+    ok('invita a empezar', /Vas a entrenar/.test(t || ''), (t||'').trim().slice(0,70));
+    ok('ofrece "Ya entrené"', !!(await p.$('#bsYa')));
+    await p.close();
+  }
+
+  console.log('\n── 2 · el Training Lab con sesión abierta ──');
+  {
+    const p = await pagina('/es/training.html', true);
+    const t = await p.textContent('#mglBarraSesion').catch(()=>'');
+    ok('avisa que hay una abierta', /sesión abierta/.test(t || ''), (t||'').trim().slice(0,70));
+    ok('dice el lugar', /Bunker/.test(t || ''));
+    ok('dice hace cuánto empezó', /hace \d+ min/.test(t || ''), (t||'').trim().slice(0,90));
+    ok('ofrece cerrarla', !!(await p.$('#bsCerrar')));
+    await p.close();
+  }
+
+  console.log('\n── 3 · la hoja de cerrar pregunta solo por lo que tocó ──');
+  {
+    const p = await pagina('/es/training.html', true);
+    await p.click('#bsCerrar');
+    await p.waitForTimeout(400);
+    const areas = await p.$$eval('.mgs-ssc', ns => ns.map(n => n.getAttribute('data-area')));
+    ok('una sola área, la que trabajó', areas.join(',') === 'corto', areas.join(','));
+    const botones = await p.$$eval('.mgs-ssc[data-area="corto"] .mgs-num', ns => ns.length);
+    ok('con diez botones, del 1 al 10', botones === 10, String(botones));
+    ok('el 7 va marcado', !!(await p.$('.mgs-num.umbral')));
+    ok('no muestra la respuesta anterior', !(await p.$('.mgs-num.on')));
+    ok('sugiere la duración por el tiempo transcurrido', !!(await p.$('.mgs-chip.on')));
+
+    /* cerrar de verdad */
+    await p.click('.mgs-ssc[data-area="corto"] .mgs-num[data-n="8"]');
+    await p.click('#mgsIr');
+    await p.waitForTimeout(600);
+    const t = await p.evaluate(() => window.__t);
+    ok('la sesión quedó terminada', t.sesiones[0].estado === 'terminada', t.sesiones[0].estado);
+    ok('con su duración', t.sesiones[0].duracion_min > 0, String(t.sesiones[0].duracion_min));
+    ok('guardó un registro de SSC', t.ssc.length === 1, String(t.ssc.length));
+    ok('con el valor que se marcó', t.ssc[0] && t.ssc[0].valor === 8, JSON.stringify(t.ssc[0]));
+    ok('colgado de la sesión', t.ssc[0] && t.ssc[0].sesion_id === 's1');
+    ok('la barra vuelve a invitar a empezar',
+       /Vas a entrenar/.test(await p.textContent('#mglBarraSesion').catch(()=>'')));
+    await p.close();
+  }
+
+  console.log('\n── 4 · anotar una que ya pasó, en pocos toques ──');
+  {
+    const p = await pagina('/es/training.html', false);
+    await p.click('#bsYa');
+    await p.waitForTimeout(400);
+    ok('"Hoy" viene elegido', await p.evaluate(() =>
+      (document.querySelector('#mgsCuando .mgs-chip.on')||{}).textContent === 'Hoy'));
+    ok('"Entrenamiento" viene elegido', await p.evaluate(() =>
+      (document.querySelector('#mgsTipo .mgs-chip.on')||{}).textContent === 'Entrenamiento'));
+    ok('una duración viene elegida', !!(await p.$('#mgsDur .mgs-chip.on')));
+    /* con un solo toque más queda guardada */
+    await p.click('#mgsIr');
+    await p.waitForTimeout(600);
+    const t = await p.evaluate(() => window.__t);
+    ok('se guardó con un toque', t.sesiones.length === 1, String(t.sesiones.length));
+    ok('nace terminada', t.sesiones[0].estado === 'terminada');
+    ok('con origen "registrada"', t.sesiones[0].origen === 'registrada');
+    ok('no pide SSC si no marcó áreas', !(await p.$('.mgs-ssc')));
+    await p.close();
+  }
+
+  console.log('\n── 5 · el dashboard ──');
+  {
+    /* Sin análisis todavía: el dashboard muestra el estado de día 1 */
+    const d1 = await pagina('/es/dashboard.html', false, false);
+    ok('el día 1 invita a grabar el primer swing',
+       /primer swing/i.test(await d1.textContent('.hoy').catch(()=>'')));
+    ok('y ya se puede anotar que entrenó', !!(await d1.$('#btnYaEntrene')));
+    await d1.close();
+
+    /* Con foco: el bloque normal */
+    const p = await pagina('/es/dashboard.html', false, true);
+    ok('ofrece entrenar ahora', !!(await p.$('#btnEntrenar')), 
+       (await p.textContent('.hoy').catch(()=>'')).trim().slice(0,60));
+    ok('y anotar una que ya pasó', !!(await p.$('#btnYaEntrene')));
+    await p.close();
+
+    const q = await pagina('/es/dashboard.html', true, true);
+    ok('con sesión abierta, lo primero es cerrarla', !!(await q.$('#btnCerrarSesion')));
+    ok('y el secundario es seguir entrenando',
+       /Seguir entrenando/.test(await q.textContent('.btn2').catch(()=>'')));
+    await q.close();
+  }
+
+  console.log('\n════════════════════════════════════════');
+  console.log(ok_ + ' pasaron · ' + mal + ' fallaron');
+  await b.close();
+  process.exit(mal ? 1 : 0);
+})();
