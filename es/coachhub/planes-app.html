@@ -70,10 +70,11 @@ async function init(){
   if(!s.data.session){ location.href='/es/coachhub/entrar.html'; return; }
   var user = s.data.session.user;
 
+  if(window.CY_IAP) await CY_IAP.preparar();
   if(!window.CY_IAP || !CY_IAP.disponible()){
-    // Web o versión de la app sin compras: no se ofrece pagar acá
+    // Web o versión de la app sin compras: no se ofrece pagar acá (ni se menciona la web, regla 3.1.1)
     if(window.CY_PLAN && CY_PLAN.enIOSApp()){
-      $('zona').innerHTML='<div class="aviso">Por ahora los planes se administran desde tu cuenta en la web.</div>';
+      $('zona').innerHTML='<div class="aviso">Los planes no están disponibles en esta versión de la app. Actualiza CoachYard desde el App Store para verlos.</div>';
     } else {
       location.replace('/es/coachhub/pricing.html');
     }
