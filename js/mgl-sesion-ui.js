@@ -87,7 +87,18 @@
       '  font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:12.5px;',
       '  letter-spacing:.08em;text-transform:uppercase;cursor:pointer}',
       '.mgs-mal{margin-top:12px;font-size:12px;color:#C85A4A;line-height:1.45}',
-      '.mgs-nota{margin-top:14px;font-size:11.5px;color:#5e5e5e;line-height:1.45}'
+      '.mgs-nota{margin-top:14px;font-size:11.5px;color:#5e5e5e;line-height:1.45}',
+
+      /* los tres campos de la vuelta */
+      '.mgs-vuelta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:9px}',
+      '.mgs-num-campo{display:block}',
+      '.mgs-num-campo span{display:block;font-family:"Barlow Condensed",sans-serif;',
+      '  font-weight:600;font-size:10px;letter-spacing:.08em;text-transform:uppercase;',
+      '  color:#8a8a8a;margin-bottom:4px}',
+      '.mgs-num-campo input{width:100%;background:#1a1a1a;border:1px solid #2e2e2e;',
+      '  border-radius:10px;padding:11px 8px;color:#f4f4f4;',
+      '  font-family:"Bebas Neue",sans-serif;font-size:21px;text-align:center}',
+      '.mgs-num-campo input:focus{outline:none;border-color:#2dd4bf}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -209,6 +220,42 @@
 
 
   /* ═══ 2 · CERRAR LA SESIÓN ═══ */
+  /* ── La tarjeta de la vuelta ─────────────────────────────────────────────
+     Al cerrar una vuelta hay que anotar el score y los putts. Sin esos dos
+     números no existen el récord de mejor vuelta, el logro "<30" ni el
+     escalonado "En cancha", y son los datos que el jugador ya tiene en la
+     mano al terminar: nunca van a estar más frescos que en ese momento.
+
+     Los hoyos van primero porque sin ellos el score no se compara con nada:
+     un 41 de nueve hoyos no es mejor que un 79 de dieciocho.
+
+     Ninguno es obligatorio. Si el jugador no se acuerda de los putts, la
+     vuelta se guarda igual con lo que haya: perder el registro de la vuelta
+     por un dato que falta sería peor que guardarla incompleta. */
+  function bloqueVuelta() {
+    return '<div class="et">La vuelta</div>' +
+      '<div class="mgs-chips" id="mgsHoyos"></div>' +
+      '<div class="mgs-vuelta">' +
+        campoNumero('mgsScore', 'Score', '79', 40, 200) +
+        campoNumero('mgsPutts', 'Putts', '31', 0, 90) +
+        campoNumero('mgsPen', 'Penalidades', '0', 0, 50) +
+      '</div>';
+  }
+
+  function campoNumero(id, et, ph, min, max) {
+    return '<label class="mgs-num-campo"><span>' + esc(et) + '</span>' +
+      '<input type="number" inputmode="numeric" id="' + id + '" ' +
+      'placeholder="' + esc(ph) + '" min="' + min + '" max="' + max + '"></label>';
+  }
+
+  function leerNumero(raiz, id, min, max) {
+    var el = raiz.querySelector('#' + id);
+    if (!el || el.value === '') return null;
+    var n = Number(el.value);
+    if (!isFinite(n) || n < min || n > max) return undefined;   // fuera de rango
+    return Math.round(n);
+  }
+
   function abrirCierre() {
     var M = S(); if (!M) return;
     var s = M.actual();
@@ -216,12 +263,14 @@
 
     var areas = M._areasAPreguntar(s);
     var obligatoria = M._sscObligatoria(s);
+    var esVuelta = obligatoria;          // vuelta de práctica o de campeonato
     var filas = areas.map(function (a) { return filaSSC(a, M._nombreDeArea(a)); }).join('');
 
     abrirHoja(
-      '<h3>Cerrar la sesión</h3>' +
+      '<h3>' + (esVuelta ? 'Cerrar la vuelta' : 'Cerrar la sesión') + '</h3>' +
       '<div class="sub">¿Cuánto control sentiste en lo que trabajaste? ' +
         'Sobre 7 es que el golpe te sale cuando lo necesitas.</div>' +
+      (esVuelta ? bloqueVuelta() : '') +
       filas +
       '<div class="et">¿Cuánto duró?</div><div class="mgs-chips" id="mgsDur"></div>' +
       '<button class="mgs-ok" id="mgsIr">Guardar y cerrar</button>' +
@@ -232,6 +281,10 @@
         : '<div class="mgs-nota">Puedes dejar la sensación de control en blanco; la sesión se guarda igual.</div>'),
       function (raiz) {
         var leerSSC = cablearSSC(raiz);
+        var leerHoyos = esVuelta
+          ? chips(raiz.querySelector('#mgsHoyos'),
+              [{ id: '18', nombre: '18 hoyos' }, { id: '9', nombre: '9 hoyos' }], '18')
+          : function () { return null; };
         var sugerida = M._duracionReal(s.inicio, new Date().toISOString());
         var leerDur = chips(raiz.querySelector('#mgsDur'),
           M.DURACIONES.map(function (d) { return { id: String(d), nombre: d + ' min' }; }),
@@ -239,6 +292,26 @@
 
         raiz.querySelector('#mgsNo').onclick = cerrarHoja;
         raiz.querySelector('#mgsIr').onclick = async function () {
+          /* Los avisos salen en el orden en que están los campos en la hoja:
+             primero los números de la vuelta, que van arriba, y después la
+             SSC. Reclamar por algo que está más abajo de lo que el jugador
+             acaba de escribir lo manda a buscar el error al lugar
+             equivocado. */
+          var extra = {};
+          if (esVuelta) {
+            var sc = leerNumero(raiz, 'mgsScore', 40, 200);
+            var pu = leerNumero(raiz, 'mgsPutts', 0, 90);
+            var pe = leerNumero(raiz, 'mgsPen', 0, 50);
+            if (sc === undefined) { mostrarMal(raiz, 'Ese score no parece una vuelta. Entre 40 y 200.'); return; }
+            if (pu === undefined) { mostrarMal(raiz, 'Esos putts no cuadran. Entre 0 y 90.'); return; }
+            if (pe === undefined) { mostrarMal(raiz, 'Esas penalidades no cuadran. Entre 0 y 50.'); return; }
+            var ho = leerHoyos();
+            extra.hoyos = ho ? Number(ho) : null;
+            extra.score = sc;
+            extra.putts = pu;
+            extra.penalidades = pe;
+          }
+
           var ssc = leerSSC();
           if (obligatoria && Object.keys(ssc).length < areas.length) {
             mostrarMal(raiz, 'En una vuelta hay que responder las cuatro áreas.');
@@ -246,7 +319,8 @@
           }
           var b = this; b.disabled = true; b.textContent = 'Guardando…';
           var d = leerDur();
-          var c = await M.cerrar({ duracion_min: d ? Number(d) : null, ssc: ssc });
+          var c = await M.cerrar({ duracion_min: d ? Number(d) : null, ssc: ssc,
+                                   vuelta: extra });
           if (!c) { mostrarMal(raiz, M.error() || 'No se pudo cerrar.');
                     b.disabled = false; b.textContent = 'Guardar y cerrar'; return; }
           cerrarHoja();

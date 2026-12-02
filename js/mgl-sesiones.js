@@ -276,6 +276,20 @@
     };
     if (opts.areas) cambios.areas = unirAreas(s.areas, opts.areas);
 
+    /* Los datos de la vuelta: hoyos, score, putts y penalidades. Solo se
+       guardan en una vuelta, y solo los que vengan con valor: un campo que el
+       jugador dejó en blanco tiene que quedar en null y no en cero, porque
+       "cero penalidades" y "no me acuerdo" no son lo mismo — y de esa
+       diferencia depende el logro "Vuelta limpia". */
+    if (opts.vuelta && esVuelta(s)) {
+      ['hoyos', 'score', 'putts', 'penalidades'].forEach(function (k) {
+        var v = opts.vuelta[k];
+        if (v === null || v === undefined || v === '') return;
+        var n = Number(v);
+        if (isFinite(n)) cambios[k] = Math.round(n);
+      });
+    }
+
     var r = await c.from('sesiones').update(cambios).eq('id', s.id).select('*').limit(1);
     if (r.error) { ULTIMO_ERROR = r.error.message; return null; }
     var cerrada = (r.data && r.data[0]) || null;
@@ -283,6 +297,11 @@
 
     await guardarSSC(c, u, cerrada, opts.ssc);
     return cerrada;
+  }
+
+  function esVuelta(s) {
+    var t = s && s.tipo;
+    return t === 'vuelta_practica' || t === 'vuelta_campeonato';
   }
 
   async function guardarSSC(c, u, sesion, valores) {
@@ -392,6 +411,7 @@
     _unirAreas: unirAreas,
     _areasAPreguntar: areasAPreguntar,
     _sscObligatoria: sscObligatoria,
+    _esVuelta: esVuelta,
     _duracionReal: duracionReal,
     _validarSSC: validarSSC
   };
