@@ -1,0 +1,629 @@
+/* ───────────────────────────────────────────────────────────────────────────
+   MGL · PERFIL · VITRINA Y SECCIONES
+   Versión: 1.0 · 2026-12-02
+
+   QUÉ ES
+   La pantalla de entrada al perfil, según el mockup aprobado: cabecera,
+   rachas, logros, lo mejor tuyo, récords, en qué entrenas, y el menú.
+   Y el ruteo por hash de las secciones que cuelgan de ahí.
+
+   POR QUÉ UN MÓDULO Y NO REESCRIBIR LA PÁGINA
+   es/profile.html ya tiene el formulario de datos del jugador funcionando, con
+   su guardado probado. Reescribir la página entera para agregar una vitrina
+   arriba sería arriesgar lo que ya anda. Así que la vitrina entra como módulo
+   con su CSS, y el formulario de siempre pasa a vivir detrás de #datos.
+
+   EL RUTEO, Y POR QUÉ IMPORTA MÁS DE LO QUE PARECE
+   auth-guard manda a /es/profile.html?redirect=…#plan a cualquiera sin plan
+   activo. Antes mandaba a /es/upgrade.html, que no existe: era un 404. El
+   ancla #plan tiene que resolver a una sección de verdad, y la de plan es la
+   única que además lee el ?redirect= para devolver al usuario a donde iba.
+
+   LO QUE NO SE MUESTRA SI NO HAY DATO
+   Un récord sin fuente se dibuja en gris con su motivo, nunca con un número
+   de relleno. Un logro bloqueado se dibuja con su condición, porque lo que
+   motiva es el que falta. Las dos reglas vienen de decisiones ya tomadas.
+   ─────────────────────────────────────────────────────────────────────────── */
+(function () {
+  'use strict';
+
+  var VERSION = '1.0';
+
+  /* Las secciones que viven en el DOM de la página, no acá. */
+  var EXTERNAS = { datos: 'app', apariencia: 'zonaTema', cuenta: 'zonaCuenta' };
+
+  var S = { datos: null, logros: null, ventana: 'siempre', seccion: '' };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function iniciales(n) {
+    return String(n || '').trim().split(/\s+/).filter(Boolean).slice(0, 2)
+      .map(function (w) { return w[0].toUpperCase(); }).join('') || 'MG';
+  }
+  function nombrePlan(p) {
+    var x = String(p || '').trim().toLowerCase();
+    if (x === 'pro') return 'Plan Pro';
+    if (x === 'base' || x === 'basico' || x === 'free') return 'Plan Base';
+    return 'Plan Base';
+  }
+
+  /* ── CSS propio ──────────────────────────────────────────────────────────
+     Usa las variables del sitio (--teal, --gold, --bg-card…) para que el modo
+     claro de mgl-tema.js lo siga sin tocar nada acá. */
+  var CSS = ''
+    + '#vitrina{max-width:620px;margin:0 auto;padding:0 16px 64px}'
+    + '.mgv-hide{display:none!important}'
+
+    /* cabecera */
+    + '.mgv-cab{display:flex;align-items:center;gap:14px;padding:22px 0 18px}'
+    + '.mgv-av{width:58px;height:58px;border-radius:50%;flex:none;background:var(--teal-dim);'
+    + 'border:1px solid var(--border-mid);display:grid;place-items:center;overflow:hidden}'
+    + '.mgv-av img{width:100%;height:100%;object-fit:cover}'
+    + '.mgv-av span{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:21px;color:var(--teal)}'
+    + '.mgv-id{min-width:0;flex:1}'
+    + '.mgv-nom{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:22px;line-height:1.15}'
+    + '.mgv-desde{font-size:12.5px;color:var(--text-muted);margin-top:2px}'
+    + '.mgv-plan{display:inline-block;margin-top:7px;font-family:"Barlow Condensed",sans-serif;'
+    + 'font-weight:600;font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;'
+    + 'color:var(--gold);border:1px solid var(--border-mid);border-radius:20px;padding:3px 10px}'
+    + '.mgv-eng{flex:none;width:38px;height:38px;border-radius:50%;background:transparent;'
+    + 'border:1px solid var(--border);color:var(--text-muted);font-size:17px;cursor:pointer}'
+    + '.mgv-eng:hover{color:var(--teal);border-color:var(--teal-mid)}'
+
+    /* dos tarjetas de racha */
+    + '.mgv-duo{display:grid;grid-template-columns:1fr 1fr;gap:9px}'
+    + '.mgv-t{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;'
+    + 'padding:14px;display:flex;align-items:center;gap:10px;cursor:pointer;text-decoration:none;color:inherit}'
+    + '.mgv-t:hover{border-color:var(--border-mid)}'
+    + '.mgv-t .n{font-family:"Bebas Neue",sans-serif;font-size:34px;line-height:.85;color:var(--text)}'
+    + '.mgv-t .n.cero{color:var(--text-muted);opacity:.5}'
+    + '.mgv-t .w{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:11px;'
+    + 'letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted);line-height:1.3}'
+    + '.mgv-t .ch{margin-left:auto;color:var(--text-muted);opacity:.55;font-size:17px}'
+    + '.mgv-fuego{color:var(--gold)}'
+
+    /* bloques */
+    + '.mgv-b{margin-top:26px}'
+    + '.mgv-bh{display:flex;align-items:baseline;gap:10px;margin-bottom:11px}'
+    + '.mgv-bt{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:17px;'
+    + 'letter-spacing:.04em;text-transform:uppercase}'
+    + '.mgv-bc{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:12.5px;color:var(--gold)}'
+    + '.mgv-bl{margin-left:auto;font-family:"Barlow Condensed",sans-serif;font-weight:600;'
+    + 'font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--teal);'
+    + 'background:none;border:none;cursor:pointer;padding:0}'
+
+    /* logros: tres casillas */
+    + '.mgv-lg{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}'
+    + '.mgv-l{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;'
+    + 'padding:13px 10px;text-align:center}'
+    + '.mgv-l.on{border-color:var(--teal-mid);background:var(--teal-dim)}'
+    + '.mgv-l .ic{font-size:17px;line-height:1;color:var(--gold)}'
+    + '.mgv-l.off .ic{color:var(--text-muted);opacity:.5}'
+    + '.mgv-l .n{font-family:"Bebas Neue",sans-serif;font-size:26px;line-height:.9;margin-top:5px}'
+    + '.mgv-l.off .n{color:var(--text-muted);opacity:.45}'
+    + '.mgv-l .nm{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:12px;'
+    + 'letter-spacing:.04em;text-transform:uppercase;margin-top:3px}'
+    + '.mgv-l .cd{font-size:10.5px;color:var(--text-muted);line-height:1.3;margin-top:4px}'
+    + '.mgv-l .bar{height:3px;border-radius:2px;background:var(--border);margin-top:8px;overflow:hidden}'
+    + '.mgv-l .bar i{display:block;height:100%;background:var(--teal);border-radius:2px}'
+
+    /* lo mejor tuyo */
+    + '.mgv-tabs{display:flex;gap:5px;margin-left:auto}'
+    + '.mgv-tabs button{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:11px;'
+    + 'letter-spacing:.07em;text-transform:uppercase;color:var(--text-muted);background:transparent;'
+    + 'border:1px solid var(--border);border-radius:16px;padding:4px 10px;cursor:pointer}'
+    + '.mgv-tabs button.on{color:var(--teal);border-color:var(--teal-mid);background:var(--teal-dim)}'
+    + '.mgv-mej{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}'
+    + '@media(min-width:520px){.mgv-mej{grid-template-columns:repeat(4,1fr)}}'
+    + '.mgv-m{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:14px 12px}'
+    + '.mgv-m .n{font-family:"Bebas Neue",sans-serif;font-size:32px;line-height:.85}'
+    + '.mgv-m.vacia .n{color:var(--text-muted);opacity:.45}'
+    + '.mgv-m .w{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:10.5px;'
+    + 'letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted);line-height:1.3;margin-top:6px}'
+
+    /* récords */
+    + '.mgv-rec{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;overflow:hidden}'
+    + '.mgv-r{display:flex;align-items:center;gap:11px;padding:13px 14px;border-top:1px solid var(--border)}'
+    + '.mgv-r:first-child{border-top:none}'
+    + '.mgv-r .d{color:var(--gold);font-size:11px;flex:none}'
+    + '.mgv-r.vacio .d{color:var(--text-muted);opacity:.4}'
+    + '.mgv-r .t{font-size:13.5px;min-width:0}'
+    + '.mgv-r.vacio .t{color:var(--text-muted)}'
+    + '.mgv-r .v{margin-left:auto;font-family:"Bebas Neue",sans-serif;font-size:22px;'
+    + 'line-height:1;flex:none;display:flex;align-items:baseline;gap:5px}'
+    + '.mgv-r .v u{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:10.5px;'
+    + 'letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted);text-decoration:none}'
+    + '.mgv-r .mot{margin-left:auto;font-size:11.5px;color:var(--text-muted);opacity:.75;'
+    + 'text-align:right;max-width:52%;line-height:1.3;flex:none}'
+
+    /* en qué entrenas */
+    + '.mgv-ent{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:14px}'
+    + '.mgv-e{margin-top:11px}'
+    + '.mgv-e:first-child{margin-top:0}'
+    + '.mgv-eh{display:flex;align-items:baseline;gap:8px;font-size:13px}'
+    + '.mgv-eh b{margin-left:auto;font-family:"Bebas Neue",sans-serif;font-size:18px;font-weight:400}'
+    + '.mgv-eb{height:5px;border-radius:3px;background:var(--border);margin-top:5px;overflow:hidden}'
+    + '.mgv-eb i{display:block;height:100%;background:var(--teal);border-radius:3px}'
+
+    /* menú */
+    + '.mgv-men{margin-top:26px;background:var(--bg-card);border:1px solid var(--border);'
+    + 'border-radius:14px;overflow:hidden}'
+    + '.mgv-mi{display:flex;align-items:center;gap:11px;padding:15px 14px;border-top:1px solid var(--border);'
+    + 'cursor:pointer;background:none;border-left:none;border-right:none;border-bottom:none;'
+    + 'width:100%;text-align:left;color:inherit;font:inherit;text-decoration:none}'
+    + '.mgv-mi:first-child{border-top:none}'
+    + '.mgv-mi:hover{background:var(--bg-elevated)}'
+    + '.mgv-mi .d{color:var(--text-muted);font-size:11px;flex:none}'
+    + '.mgv-mi .t{font-size:14px}'
+    + '.mgv-mi .ch{margin-left:auto;color:var(--text-muted);opacity:.55;font-size:17px}'
+
+    /* secciones internas */
+    + '.mgv-sec{max-width:620px;margin:0 auto;padding:0 16px 64px}'
+    + '.mgv-volver{display:inline-flex;align-items:center;gap:7px;margin:18px 0 6px;'
+    + 'font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:12px;letter-spacing:.08em;'
+    + 'text-transform:uppercase;color:var(--text-muted);background:none;border:none;cursor:pointer;padding:0}'
+    + '.mgv-volver:hover{color:var(--teal)}'
+    + '.mgv-st{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:24px;'
+    + 'letter-spacing:.02em;margin:6px 0 4px}'
+    + '.mgv-sd{font-size:13.5px;color:var(--text-muted);line-height:1.55;margin-bottom:18px}'
+    + '.mgv-caja{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;'
+    + 'padding:16px;margin-bottom:12px}'
+    + '.mgv-caja h4{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:14px;'
+    + 'letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}'
+    + '.mgv-caja p{font-size:13.5px;color:var(--text-muted);line-height:1.6}'
+    + '.mgv-caja p + p{margin-top:9px}'
+    + '.mgv-caja ol,.mgv-caja ul{margin:8px 0 0 18px;font-size:13.5px;color:var(--text-muted);line-height:1.7}'
+    + '.mgv-cta{display:inline-block;margin-top:13px;background:var(--teal);color:#0a0a0a;'
+    + 'border:none;border-radius:10px;padding:12px 20px;font-family:"Barlow Condensed",sans-serif;'
+    + 'font-weight:700;font-size:14px;letter-spacing:.08em;text-transform:uppercase;'
+    + 'cursor:pointer;text-decoration:none}'
+    + '.mgv-cta2{display:inline-block;margin-top:13px;margin-left:8px;background:transparent;'
+    + 'color:var(--text);border:1px solid var(--border-mid);border-radius:10px;padding:12px 20px;'
+    + 'font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:14px;letter-spacing:.08em;'
+    + 'text-transform:uppercase;cursor:pointer;text-decoration:none}'
+    + '.mgv-aviso{background:var(--teal-dim);border:1px solid var(--teal-mid);border-radius:12px;'
+    + 'padding:13px 15px;font-size:13px;line-height:1.55;margin-bottom:16px}'
+
+    /* todos los logros */
+    + '.mgv-fam{margin-top:20px}'
+    + '.mgv-famh{display:flex;align-items:baseline;gap:9px;margin-bottom:9px}'
+    + '.mgv-famt{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:15px;'
+    + 'letter-spacing:.05em;text-transform:uppercase}'
+    + '.mgv-famq{font-size:12px;color:var(--text-muted)}'
+    + '.mgv-esc{display:flex;gap:7px;flex-wrap:wrap}'
+    + '.mgv-es{flex:1;min-width:88px;background:var(--bg-card);border:1px solid var(--border);'
+    + 'border-radius:12px;padding:10px 8px;text-align:center}'
+    + '.mgv-es.on{border-color:var(--teal-mid);background:var(--teal-dim)}'
+    + '.mgv-es .n{font-family:"Bebas Neue",sans-serif;font-size:21px;line-height:.9}'
+    + '.mgv-es.off .n{color:var(--text-muted);opacity:.45}'
+    + '.mgv-es .r{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:9.5px;'
+    + 'letter-spacing:.09em;text-transform:uppercase;color:var(--text-muted);margin-top:3px}'
+    + '.mgv-sinf{font-size:11.5px;color:var(--text-muted);opacity:.8;margin-top:7px;line-height:1.4}';
+
+  function inyectarCSS() {
+    if ($('mgvCSS')) return;
+    var st = document.createElement('style');
+    st.id = 'mgvCSS';
+    st.textContent = CSS;
+    document.head.appendChild(st);
+  }
+
+  /* ── Dibujo de la vitrina ───────────────────────────────────────────────── */
+
+  function cabecera(d) {
+    var p = d.perfil || {};
+    var nom = p.full_name || (d.email ? d.email.split('@')[0] : 'Jugador');
+    var av = p.avatar_url
+      ? '<img src="' + esc(p.avatar_url) + '" alt="">'
+      : '<span>' + esc(iniciales(nom)) + '</span>';
+
+    return '<div class="mgv-cab">'
+      + '<div class="mgv-av">' + av + '</div>'
+      + '<div class="mgv-id">'
+      +   '<div class="mgv-nom">' + esc(nom) + '</div>'
+      +   (d.miembro_desde
+            ? '<div class="mgv-desde">Miembro desde ' + esc(d.miembro_desde) + '</div>' : '')
+      +   '<span class="mgv-plan">' + esc(nombrePlan(p.plan)) + '</span>'
+      + '</div>'
+      + '<button class="mgv-eng" id="mgvEng" aria-label="Configuración">&#9881;</button>'
+      + '</div>';
+  }
+
+  function duo(d) {
+    return '<div class="mgv-duo">' + d.tarjetas.map(function (t) {
+      return '<a class="mgv-t" href="' + t.ruta + '">'
+        + '<div class="n' + (t.valor ? '' : ' cero') + '">' + t.valor + '</div>'
+        + '<div class="w">' + esc(t.arriba) + '<br>' + esc(t.abajo)
+        + (t.llama ? ' <span class="mgv-fuego">&#9650;</span>' : '') + '</div>'
+        + '<div class="ch">&rsaquo;</div></a>';
+    }).join('') + '</div>';
+  }
+
+  function casillaLogro(b) {
+    var ic = b.ganado ? '&#9670;' : (b.sin_fuente ? '&#9675;' : '&#9711;');
+    return '<div class="mgv-l ' + (b.ganado ? 'on' : 'off') + '">'
+      + '<div class="ic">' + ic + '</div>'
+      + '<div class="n">' + b.umbral + '</div>'
+      + '<div class="nm">' + esc(b.nombre) + '</div>'
+      + '<div class="cd">' + esc(b.ganado ? (b.rotulo || '') : b.condicion) + '</div>'
+      + (b.en_curso && b.avance > 0
+          ? '<div class="bar"><i style="width:' + Math.round(b.avance * 100) + '%"></i></div>' : '')
+      + '</div>';
+  }
+
+  function bloqueLogros(l) {
+    if (!l) {
+      return '<div class="mgv-b"><div class="mgv-bh"><div class="mgv-bt">Logros</div></div>'
+        + '<div class="mgv-caja"><p>Los logros aparecen cuando empieces a registrar '
+        + 'entrenamientos y análisis.</p></div></div>';
+    }
+    return '<div class="mgv-b">'
+      + '<div class="mgv-bh"><div class="mgv-bt">Logros</div>'
+      +   '<div class="mgv-bc">' + l.resumen.ganados + ' de ' + l.resumen.total + '</div>'
+      +   '<button class="mgv-bl" id="mgvVerLogros">Ver todos &rarr;</button></div>'
+      + '<div class="mgv-lg">' + l.vitrina.map(casillaLogro).join('') + '</div>'
+      + '</div>';
+  }
+
+  function bloqueMejor(d) {
+    var clave = S.ventana === 'mes' ? 'mes' : (S.ventana === 'tres' ? 'tres' : 'siempre');
+    var lista = d.lo_mejor[clave];
+
+    return '<div class="mgv-b">'
+      + '<div class="mgv-bh"><div class="mgv-bt">Lo mejor tuyo</div>'
+      +   '<div class="mgv-tabs" id="mgvTabs">'
+      +     '<button data-v="mes"' + (clave === 'mes' ? ' class="on"' : '') + '>1M</button>'
+      +     '<button data-v="tres"' + (clave === 'tres' ? ' class="on"' : '') + '>3M</button>'
+      +     '<button data-v="siempre"' + (clave === 'siempre' ? ' class="on"' : '') + '>Siempre</button>'
+      +   '</div></div>'
+      + '<div class="mgv-mej">' + lista.map(function (m) {
+          return '<div class="mgv-m' + (m.valor == null ? ' vacia' : '') + '">'
+            + '<div class="n">' + (m.valor == null ? '&mdash;' : m.valor) + '</div>'
+            + '<div class="w">' + esc(m.arriba) + '<br>' + esc(m.abajo) + '</div></div>';
+        }).join('') + '</div></div>';
+  }
+
+  function bloqueRecords(d) {
+    return '<div class="mgv-b">'
+      + '<div class="mgv-bh"><div class="mgv-bt">Tus récords</div></div>'
+      + '<div class="mgv-rec">' + d.records.map(function (r) {
+          var hay = r.valor != null;
+          return '<div class="mgv-r' + (hay ? '' : ' vacio') + '">'
+            + '<div class="d">&#9670;</div>'
+            + '<div class="t">' + esc(r.titulo) + '</div>'
+            + (hay
+                ? '<div class="v">' + r.valor
+                    + (r.unidad ? '<u>' + esc(r.unidad) + '</u>' : '') + '</div>'
+                : '<div class="mot">' + esc(r.motivo) + '</div>')
+            + '</div>';
+        }).join('') + '</div></div>';
+  }
+
+  function bloqueEntrenas(d) {
+    var e = d.entrenas;
+    if (e.vacio) {
+      return '<div class="mgv-b">'
+        + '<div class="mgv-bh"><div class="mgv-bt">En qué entrenas</div></div>'
+        + '<div class="mgv-caja"><p>Cuando cierres una sesión y marques qué áreas '
+        + 'trabajaste, acá queda el reparto.</p>'
+        + '<a class="mgv-cta" href="/es/training.html">Ir a entrenar</a></div></div>';
+    }
+    return '<div class="mgv-b">'
+      + '<div class="mgv-bh"><div class="mgv-bt">En qué entrenas</div>'
+      +   '<div class="mgv-bc">' + esc(e.rotulo) + '</div></div>'
+      + '<div class="mgv-ent">' + e.filas.map(function (f) {
+          return '<div class="mgv-e"><div class="mgv-eh">' + esc(f.nombre)
+            + '<b>' + f.valor + '</b></div>'
+            + '<div class="mgv-eb"><i style="width:' + Math.round(f.parte * 100) + '%"></i></div>'
+            + '</div>';
+        }).join('') + '</div></div>';
+  }
+
+  /* `url` manda a otra página; sin `url`, es una sección de este mismo perfil.
+     El historial es la línea de tiempo (es/logbook.html): va primero porque es
+     contenido, no configuración. */
+  var MENU = [
+    { id: 'historial',  t: 'Mi historial', url: '/es/logbook.html' },
+    { id: 'plan',       t: 'Mi plan y facturación' },
+    { id: 'datos',      t: 'Mis datos de jugador' },
+    { id: 'apariencia', t: 'Apariencia' },
+    { id: 'grabar',     t: 'Cómo grabar tus swings' },
+    { id: 'ayuda',      t: 'Ayuda y contacto' },
+    { id: 'cuenta',     t: 'Mi cuenta' }
+  ];
+
+  function menu() {
+    return '<div class="mgv-men">' + MENU.map(function (m) {
+      return '<a class="mgv-mi" href="' + (m.url || '#' + m.id) + '">'
+        + '<div class="d">&#9671;</div><div class="t">' + esc(m.t) + '</div>'
+        + '<div class="ch">&rsaquo;</div></a>';
+    }).join('') + '</div>';
+  }
+
+  function pintarVitrina() {
+    var c = $('vitrina');
+    if (!c) return;
+    var d = S.datos;
+
+    if (!d) {
+      c.innerHTML = '<div class="mgv-sec"><div class="mgv-caja">'
+        + '<p>No pudimos leer tu perfil. Recarga la página; si sigue igual, '
+        + 'entra de nuevo a tu cuenta.</p></div></div>';
+      return;
+    }
+
+    c.innerHTML = cabecera(d) + duo(d) + bloqueLogros(S.logros)
+                + bloqueMejor(d) + bloqueRecords(d) + bloqueEntrenas(d) + menu();
+
+    var eng = $('mgvEng');
+    if (eng) eng.addEventListener('click', function () { location.hash = '#ajustes'; });
+
+    var ver = $('mgvVerLogros');
+    if (ver) ver.addEventListener('click', function () { location.hash = '#logros'; });
+
+    var tabs = $('mgvTabs');
+    if (tabs) {
+      tabs.addEventListener('click', function (ev) {
+        var b = ev.target.closest('button[data-v]');
+        if (!b) return;
+        S.ventana = b.getAttribute('data-v');
+        pintarVitrina();
+      });
+    }
+  }
+
+  /* ── Las secciones ──────────────────────────────────────────────────────── */
+
+  function volver() {
+    return '<button class="mgv-volver" onclick="location.hash=\'\'">&lsaquo; Perfil</button>';
+  }
+
+  /* El plan. Es la sección a la que manda auth-guard, así que además de contar
+     qué plan tiene, lee el ?redirect= para devolver al usuario a donde iba. */
+  function secPlan() {
+    var p = (S.datos && S.datos.perfil) || {};
+    var plan = String(p.plan || '').toLowerCase();
+    var tienePlan = plan === 'base' || plan === 'pro';
+
+    var destino = '';
+    try {
+      destino = new URLSearchParams(location.search).get('redirect') || '';
+    } catch (e) {}
+
+    var h = volver()
+      + '<div class="mgv-st">Mi plan y facturación</div>'
+      + '<div class="mgv-sd">Qué incluye tu plan hoy y cómo cambiarlo.</div>';
+
+    if (destino) {
+      h += '<div class="mgv-aviso">Para entrar a esa parte necesitas un plan activo. '
+         + 'Al activarlo te devolvemos ahí mismo.</div>';
+    }
+
+    h += '<div class="mgv-caja"><h4>Tu plan</h4>'
+      +  '<p><b>' + esc(nombrePlan(plan)) + '</b>'
+      +  (tienePlan ? ' &middot; activo' : ' &middot; sin activar') + '</p>';
+
+    if (p.prueba_desde && !p.prueba_usada) {
+      h += '<p>Tu prueba de 7 días empezó el '
+         + esc(String(p.prueba_desde).slice(0, 10)) + '.</p>';
+    }
+    h += '</div>';
+
+    h += '<div class="mgv-caja"><h4>Los dos planes</h4>'
+      +  '<p><b>Plan Base</b> &middot; USD 32 al mes, o USD 290 al año. El producto '
+      +  'completo: Coach IA, Biblioteca, Training Lab, tus focos y tu progreso.</p>'
+      +  '<p><b>Plan Pro</b> &middot; USD 45 al mes, o USD 420 al año. Todo lo del Base, '
+      +  'más el plan periodizado, la semana de torneo, los benchmarks por nivel y '
+      +  'participar en la sesión mensual.</p>'
+      +  '<a class="mgv-cta" href="/es/pricing.html' + (destino ? '?redirect=' + encodeURIComponent(destino) : '') + '">Ver los planes</a>'
+      +  '</div>';
+
+    h += '<div class="mgv-caja"><h4>Facturación</h4>'
+      +  '<p>El cobro y la renovación todavía no están conectados en el sitio. '
+      +  'Mientras tanto, escríbenos y lo resolvemos a mano.</p>'
+      +  '<a class="mgv-cta2" href="#ayuda">Escribirnos</a></div>';
+
+    return h;
+  }
+
+  function secGrabar() {
+    return volver()
+      + '<div class="mgv-st">Cómo grabar tus swings</div>'
+      + '<div class="mgv-sd">La calidad del análisis depende casi entera del video. '
+      + 'Cinco minutos acá te ahorran análisis que no sirven.</div>'
+
+      + '<div class="mgv-caja"><h4>Los dos ángulos</h4>'
+      + '<p><b>De frente.</b> La cámara mira tu pecho, a la altura de tus manos, '
+      + 'perpendicular a la línea de tiro. Sirve para caderas, hombros e inclinaciones.</p>'
+      + '<p><b>De lado (down the line).</b> La cámara va detrás de la pelota, '
+      + 'en la línea hacia el objetivo, también a la altura de las manos. '
+      + 'Sirve para el plano y el camino del palo.</p></div>'
+
+      + '<div class="mgv-caja"><h4>Qué tiene que pasar en el video</h4>'
+      + '<ol><li>Que se vea tu cuerpo completo, de la cabeza a los pies, en todo el swing.</li>'
+      + '<li>Que el teléfono esté quieto. Apóyalo en algo; nada de pulso.</li>'
+      + '<li>Unos 10 segundos: un poco antes del setup y un poco después del finish.</li>'
+      + '<li>Un solo swing por video.</li>'
+      + '<li>Con luz. A contraluz el detector pierde las articulaciones.</li></ol></div>'
+
+      + '<div class="mgv-caja"><h4>Si tu teléfono lo permite, graba a 120 fps</h4>'
+      + '<p>El análisis mide posiciones entre cuadros. Con más cuadros por segundo, '
+      + 'las posiciones caen más cerca de donde pasaron de verdad. '
+      + 'En iPhone es el modo cámara lenta; en Android suele estar como 120 o 240 fps.</p></div>'
+
+      + '<div class="mgv-caja"><h4>Qué no puede medir todavía</h4>'
+      + '<p>El análisis lee articulaciones del cuerpo, no el palo. Las posiciones que '
+      + 'dependen de dónde está la cara del palo no se miden en esta versión, y '
+      + 'preferimos decírtelo antes que darte un número que no podemos respaldar.</p></div>'
+
+      + '<a class="mgv-cta" href="/es/coach-ai.html">Grabar un swing</a>';
+  }
+
+  function secAyuda() {
+    return volver()
+      + '<div class="mgv-st">Ayuda y contacto</div>'
+      + '<div class="mgv-sd">Escríbenos y te contestamos. No hay centro de ayuda '
+      + 'automático: del otro lado hay una persona.</div>'
+      + '<div class="mgv-caja"><h4>Escríbenos</h4>'
+      + '<p><a href="mailto:hola@mygolflab.golf" style="color:var(--teal)">hola@mygolflab.golf</a></p>'
+      + '<p>Si es un problema con un análisis, cuéntanos la fecha del video y qué '
+      + 'esperabas ver: con eso lo podemos revisar.</p></div>'
+      + '<div class="mgv-caja"><h4>Lo que más nos preguntan</h4>'
+      + '<p><b>Mi análisis no salió.</b> Casi siempre es el video: cuerpo cortado, '
+      + 'teléfono en movimiento o poca luz. Mira <a href="#grabar" style="color:var(--teal)">cómo grabar</a>.</p>'
+      + '<p><b>Los números del dashboard están en pausa.</b> Es a propósito: '
+      + 'se muestran desde el primer dato, pero recién se afirman con unos cuantos. '
+      + 'El aviso en cada bloque dice cuántos faltan.</p>'
+      + '<p><b>Quiero cambiar de plan.</b> Está en '
+      + '<a href="#plan" style="color:var(--teal)">Mi plan</a>.</p></div>';
+  }
+
+  function secAjustes() {
+    return volver()
+      + '<div class="mgv-st">Configuración</div>'
+      + '<div class="mgv-sd">Todo lo de tu cuenta, en un solo lugar.</div>'
+      + menu();
+  }
+
+  /* Todos los logros, por familia. Los bloqueados van con su condición, y una
+     familia sin fuente de datos lo dice en una línea: es más honesto que
+     dejar al usuario esperando un logro que todavía no puede ganar. */
+  function secLogros() {
+    var h = volver() + '<div class="mgv-st">Logros</div>';
+
+    if (!S.logros) {
+      return h + '<div class="mgv-sd">Todavía no pudimos calcular tus logros.</div>';
+    }
+
+    h += '<div class="mgv-sd">' + S.logros.resumen.ganados + ' de '
+       + S.logros.resumen.total + '. Los que faltan se muestran con su condición: '
+       + 'lo que sirve saber es qué viene, no solo qué ya tienes.</div>';
+
+    var fams = window.MGL_LOGROS ? window.MGL_LOGROS.catalogo : [];
+
+    fams.forEach(function (fam) {
+      var casillas = S.logros.lista.filter(function (b) { return b.familia_id === fam.id; });
+      var ganados = casillas.filter(function (b) { return b.ganado; }).length;
+
+      h += '<div class="mgv-fam">'
+        +  '<div class="mgv-famh"><div class="mgv-famt">' + esc(fam.nombre) + '</div>'
+        +    '<div class="mgv-famq">' + esc(fam.que) + '</div>'
+        +    '<div class="mgv-bc" style="margin-left:auto">' + ganados + '/' + casillas.length + '</div>'
+        +  '</div>'
+        +  '<div class="mgv-esc">' + casillas.map(function (b) {
+             return '<div class="mgv-es ' + (b.ganado ? 'on' : 'off') + '">'
+               + '<div class="n">' + b.umbral + '</div>'
+               + '<div class="r">' + esc(b.rotulo || '') + '</div></div>';
+           }).join('') + '</div>'
+        +  (fam.fuente
+             ? ''
+             : '<div class="mgv-sinf">Todavía no registramos ' + esc(fam.que)
+               + ', así que esta familia no se puede ganar aún.</div>')
+        +  '</div>';
+    });
+
+    return h;
+  }
+
+  var SECCIONES = {
+    plan:   secPlan,
+    grabar: secGrabar,
+    ayuda:  secAyuda,
+    logros: secLogros,
+    ajustes: secAjustes
+  };
+
+  /* ── El ruteo ───────────────────────────────────────────────────────────── */
+
+  function mostrar(cual) {
+    S.seccion = cual;
+
+    var vit = $('vitrina');
+    var sec = $('mgvSec');
+    if (!sec) {
+      sec = document.createElement('div');
+      sec.id = 'mgvSec';
+      sec.className = 'mgv-sec mgv-hide';
+      if (vit && vit.parentNode) vit.parentNode.insertBefore(sec, vit.nextSibling);
+      else document.body.appendChild(sec);
+    }
+
+    /* las tres que viven en el DOM de la página */
+    Object.keys(EXTERNAS).forEach(function (k) {
+      var el = $(EXTERNAS[k]);
+      if (el) el.classList.toggle('mgv-hide', cual !== k);
+    });
+
+    /* El encabezado de la página habla del formulario de datos ("estos datos
+       los usa el Coach IA"), así que solo corresponde ahí. En la vitrina
+       sobraría: el nombre y el avatar ya están en su propia cabecera. */
+    var hero = $('pageHero');
+    if (hero) hero.classList.toggle('mgv-hide', cual !== 'datos');
+
+    var esInterna = !!SECCIONES[cual];
+    if (vit) vit.classList.toggle('mgv-hide', !!cual);
+    sec.classList.toggle('mgv-hide', !esInterna);
+
+    if (esInterna) {
+      sec.innerHTML = SECCIONES[cual]();
+    } else {
+      sec.innerHTML = '';
+    }
+
+    /* Si la sección pedida no existe, se cae a la vitrina en vez de dejar la
+       pantalla en blanco. */
+    if (cual && !esInterna && !EXTERNAS[cual]) {
+      if (vit) vit.classList.remove('mgv-hide');
+      S.seccion = '';
+    }
+
+    window.scrollTo(0, 0);
+  }
+
+  function rutear() {
+    var h = (location.hash || '').replace(/^#/, '');
+    /* "upgrade" y "planes" llegan de enlaces viejos: los dos son el plan */
+    if (h === 'upgrade' || h === 'planes') h = 'plan';
+    mostrar(h);
+  }
+
+  /* ── Arranque ───────────────────────────────────────────────────────────── */
+
+  async function iniciar() {
+    inyectarCSS();
+
+    if (window.MGL_PERFIL) {
+      try { S.datos = await window.MGL_PERFIL.cargar(); } catch (e) { S.datos = null; }
+    }
+    if (window.MGL_LOGROS) {
+      try { S.logros = await window.MGL_LOGROS.sincronizar(); } catch (e) { S.logros = null; }
+    }
+
+    pintarVitrina();
+    rutear();
+
+    /* los logros recién ganados se celebran una vez: se marcan vistos acá */
+    if (S.logros && S.logros.celebrar && S.logros.celebrar.length) {
+      try {
+        await window.MGL_LOGROS.marcarVistos(
+          S.logros.celebrar.map(function (b) { return b.id; }));
+      } catch (e) {}
+    }
+
+    window.addEventListener('hashchange', rutear);
+  }
+
+  window.MGL_PERFIL_UI = {
+    version: VERSION,
+    iniciar: iniciar,
+    _estado: S,
+    _rutear: rutear,
+    _secciones: Object.keys(SECCIONES),
+    _menu: MENU,
+    _nombrePlan: nombrePlan
+  };
+})();

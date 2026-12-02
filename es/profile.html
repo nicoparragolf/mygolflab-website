@@ -8,6 +8,9 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/mgl-products.js" data-product="mgl"></script>
 <script src="/js/mgl-borrar-cuenta.js"></script>
+<script src="/js/mgl-logros.js"></script>
+<script src="/js/mgl-perfil-datos.js"></script>
+<script src="/js/mgl-perfil-vitrina.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@300;400;500;600;700&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
@@ -183,7 +186,9 @@
   </button>
 </header>
 
-<div class="page-hero">
+<div id="vitrina"></div>
+
+<div class="page-hero" id="pageHero">
   <div class="page-eyebrow">Mi cuenta</div>
   <h1 class="page-title">Mi <span>perfil</span></h1>
   <p class="page-sub">Estos datos los usa el Coach IA en cada análisis. Cuanto más precisos, más ajustado a ti va a ser el diagnóstico.</p>
@@ -232,9 +237,13 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function iniciales(n){ return String(n||'').trim().split(/\s+/).filter(Boolean).slice(0,2)
   .map(function(w){ return w[0].toUpperCase(); }).join('') || 'MG'; }
+/* Dos planes: Base y Pro. Los valores viejos del sitio ('basico', 'elite',
+   'free', 'starter') se traducen acá para que ninguna cuenta antigua quede
+   sin plan reconocido. 'elite' cae en Pro, que es lo que decidimos. */
 function normPlan(p){ var x=String(p||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  return ['basico','pro','elite'].indexOf(x)>-1 ? x : 'basico'; }
-function etiquetaPlan(p){ return p==='basico'?'Básico':p==='pro'?'Pro':'Elite'; }
+  if(x==='pro'||x==='elite') return 'pro';
+  return 'base'; }
+function etiquetaPlan(p){ return p==='pro'?'Pro':'Base'; }
 
 /* ── Definición de los campos ── */
 var CAMPOS = [
@@ -272,6 +281,8 @@ var CAMPOS = [
 /* ── Carga ── */
 async function cargar(){
   S.sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+  /* los módulos del perfil leen de acá en vez de abrir su propio cliente */
+  window.MGL_SB = S.sb;
   var ses = await S.sb.auth.getSession();
   S.sesion = ses.data.session;
   if(!S.sesion) return false;
@@ -524,6 +535,9 @@ window.MGL = { estado:S, render:function(){ render(); }, test:MGL_PROFILE_TEST }
     pintarBarra();
     render();
     if(window.MGLBorrarCuenta) MGLBorrarCuenta.montar($('zonaCuenta'), { sb:S.sb, volverA:CONFIG.RUTAS.inicio });
+    /* La vitrina y el ruteo por secciones. Va después de render() para que el
+       formulario ya exista cuando el ruteo decida mostrarlo o esconderlo. */
+    if(window.MGL_PERFIL_UI) await window.MGL_PERFIL_UI.iniciar();
   }catch(e){
     $('app').innerHTML = '<div class="aviso"><div class="t">No se pudo cargar tu perfil</div>' +
       esc(e.message || 'Error desconocido') + '</div>';

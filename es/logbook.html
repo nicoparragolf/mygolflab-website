@@ -99,6 +99,24 @@
   .page-title { font-family:'Bebas Neue',sans-serif; font-size:clamp(44px,6vw,72px);
     line-height:.95; letter-spacing:1px; margin-bottom:14px; }
   .page-title span { color:var(--teal); }
+  /* v2.0 · tarjetas de sesión y de foco en la línea de tiempo */
+  .entrada.sesion, .entrada.foco { background:var(--bg-card); border:1px solid var(--border);
+    border-radius:16px; padding:18px 20px; margin-bottom:14px; }
+  .entrada.foco { border-left:2px solid var(--teal-mid); }
+  .entrada.foco.cerrado { border-left-color:var(--gold); }
+  .e-cab { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  .e-tipo { font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:12px;
+    letter-spacing:.11em; text-transform:uppercase; color:var(--teal); }
+  .entrada.foco.cerrado .e-tipo { color:var(--gold); }
+  .e-fecha { margin-left:auto; font-size:12.5px; color:var(--text-muted); }
+  .e-cuerpo { margin-top:11px; display:flex; flex-wrap:wrap; gap:8px 22px; }
+  .e-titulo { font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:19px;
+    line-height:1.2; width:100%; }
+  .e-dato { font-size:13.5px; }
+  .e-dato span { display:block; font-family:'Barlow Condensed',sans-serif; font-weight:600;
+    font-size:10px; letter-spacing:.09em; text-transform:uppercase; color:var(--text-muted);
+    margin-bottom:2px; }
+  .e-nota { width:100%; font-size:13px; color:var(--text-muted); line-height:1.55; }
   .page-sub { font-size:16px; font-weight:300; color:var(--text-muted); line-height:1.7; max-width:560px; }
 
   main { max-width:900px; margin:0 auto; padding:0 32px 60px; }
@@ -254,9 +272,9 @@
 </header>
 
 <div class="page-hero">
-  <div class="page-eyebrow">Coach IA</div>
-  <h1 class="page-title">Mi <span>Logbook</span></h1>
-  <p class="page-sub">Todo lo que has hecho con el coach: cada swing analizado con sus frames, los diagnósticos, los drills que te recomendó y las conversaciones.</p>
+  <div class="page-eyebrow">Mi perfil</div>
+  <h1 class="page-title">Mi <span>historial</span></h1>
+  <p class="page-sub">Todo en orden de fecha: cada swing analizado con sus frames y su diagnóstico, cada sesión que entrenaste, cada foco que se abrió y se cerró, y tus conversaciones con el coach.</p>
 </div>
 
 <main id="app"></main>
@@ -345,8 +363,10 @@ var DRILLS = {
 'drill-distancia-13':'Aproximaciones desde 100m','drill-distancia-14':'Wedges en green con bandera'
 };
 
-var S = { sb:null, demo:false, sesion:null, plan:'basico', nombre:'', avatar:'',
+var S = { sb:null, demo:false, sesion:null, plan:'base', nombre:'', avatar:'',
   analisis:[], findings:[], drills:[], firmadas:{}, chat:[], chatOK:false,
+  /* v2.0 · la línea de tiempo deja de ser solo del Coach IA */
+  sesiones:[], focos:[],
   filtro:{ tipo:'todo', comp:'', texto:'' },
   anclaHecha:false, anclaFallida:null };
 
@@ -360,8 +380,9 @@ function diaClave(d){ return new Date(d).toISOString().slice(0,10); }
 function iniciales(n){ return String(n||'').trim().split(/\s+/).filter(Boolean).slice(0,2)
   .map(function(w){ return w[0].toUpperCase(); }).join('') || 'MG'; }
 function normPlan(p){ var x=String(p||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  return ['basico','pro','elite'].indexOf(x)>-1 ? x : 'basico'; }
-function etiquetaPlan(p){ return p==='basico'?'Básico':p==='pro'?'Pro':'Elite'; }
+  if(x==='pro'||x==='elite') return 'pro';
+  return 'base'; }
+function etiquetaPlan(p){ return p==='pro'?'Pro':'Base'; }
 function drillNombre(id){ return DRILLS[id] || id; }
 function drillURL(id){ return CONFIG.RUTAS.biblioteca+'?drill='+encodeURIComponent(String(id).replace(/^drill-/,'')); }
 function sev(s){ return s==='alta'?'Prioridad alta':s==='baja'?'Prioridad baja':'Prioridad media'; }
@@ -402,6 +423,22 @@ async function cargar(){
     S.drills = dr.data || [];
   }
 
+  /* v2.0 · sesiones y focos. Van en try propio: si una tabla todavía no
+     existe en una base, el logbook sigue mostrando lo demás en vez de caerse. */
+  try{
+    var se = await S.sb.from('sesiones')
+      .select('id,inicio,fin,tipo,lugar,areas,duracion_min,estado,origen,notas')
+      .eq('user_id',uid).eq('estado','terminada').order('inicio',{ascending:false});
+    if(!se.error) S.sesiones = se.data || [];
+  }catch(e){ S.sesiones = []; }
+
+  try{
+    var fo = await S.sb.from('swing_focos')
+      .select('id,falla,pilar,estado,fecha_inicio,fecha_cierre,valor_inicial,valor_actual,elegido_por')
+      .eq('user_id',uid).order('fecha_inicio',{ascending:false});
+    if(!fo.error) S.focos = fo.data || [];
+  }catch(e){ S.focos = []; }
+
   try{
     var ch = await S.sb.from('coach_messages')
       .select('id,created_at,rol,contenido,sesion_id').eq('user_id',uid)
@@ -431,7 +468,10 @@ async function firmar(){
 function entradas(){
   var out = [], f = S.filtro;
 
-  if(f.tipo !== 'chat'){
+  /* v2.0 · antes decía "distinto de chat", que con solo dos tipos alcanzaba.
+     Al agregar sesiones y focos, ese "distinto de" dejaba pasar los análisis
+     en todos los filtros nuevos. Ahora cada bloque dice cuándo entra. */
+  if(f.tipo === 'todo' || f.tipo === 'analisis'){
     S.analisis.forEach(function(a){
       var dx = S.findings.filter(function(x){ return x.analysis_id === a.id; })
                          .sort(function(x,y){ return (x.orden||0)-(y.orden||0); });
@@ -447,7 +487,7 @@ function entradas(){
     });
   }
 
-  if(f.tipo !== 'analisis' && !f.comp){
+  if((f.tipo === 'todo' || f.tipo === 'chat') && !f.comp){
     var grupos = {};
     S.chat.forEach(function(m){
       if(f.texto && String(m.contenido).toLowerCase().indexOf(f.texto.toLowerCase()) === -1) return;
@@ -461,8 +501,86 @@ function entradas(){
     });
   }
 
+  /* v2.0 · las sesiones de entrenamiento. El filtro de componente no aplica:
+     una sesión no tiene componente de swing. */
+  if((f.tipo === 'todo' || f.tipo === 'sesion') && !f.comp){
+    S.sesiones.forEach(function(x){
+      if(f.texto){
+        var blob = [x.tipo, x.lugar, x.notas, (x.areas||[]).join(' ')].join(' ').toLowerCase();
+        if(blob.indexOf(f.texto.toLowerCase()) === -1) return;
+      }
+      out.push({ tipo:'sesion', fecha:x.fin || x.inicio, s:x });
+    });
+  }
+
+  /* v2.0 · los focos. Un foco genera DOS momentos distintos en la línea: el
+     día que se abrió y el día que se cerró. Juntarlos en una sola entrada
+     escondería justamente lo que el jugador quiere ver, que es cuánto tardó. */
+  if((f.tipo === 'todo' || f.tipo === 'foco') && !f.comp){
+    S.focos.forEach(function(x){
+      if(f.texto){
+        var blob = [x.falla, x.pilar].join(' ').toLowerCase();
+        if(blob.indexOf(f.texto.toLowerCase()) === -1) return;
+      }
+      if(x.fecha_inicio) out.push({ tipo:'foco', fecha:x.fecha_inicio, f:x, momento:'abre' });
+      if(x.estado === 'cerrado' && x.fecha_cierre)
+        out.push({ tipo:'foco', fecha:x.fecha_cierre, f:x, momento:'cierra' });
+    });
+  }
+
   out.sort(function(a,b){ return new Date(b.fecha) - new Date(a.fecha); });
   return out;
+}
+
+/* ── v2.0 · Tarjetas de los dos tipos nuevos ─────────────────────────────── */
+
+var TIPO_SESION = { entrenamiento:'Entrenamiento', vuelta_practica:'Vuelta de práctica',
+  vuelta_campeonato:'Vuelta de campeonato', clase:'Clase', gimnasio:'Gimnasio' };
+var AREA_NOMBRE = { driving:'Driving', approach:'Approach', corto:'Juego corto', putt:'Putt' };
+
+function tarjetaSesion(e){
+  var x = e.s;
+  var nom = TIPO_SESION[x.tipo] || 'Sesión';
+  var areas = (x.areas || []).map(function(a){ return AREA_NOMBRE[a] || a; });
+
+  return '<article class="entrada sesion">' +
+    '<div class="e-cab"><div class="e-tipo">' + esc(nom) + '</div>' +
+      '<div class="e-fecha">' + fechaLarga(e.fecha) + ' · ' + hora(e.fecha) + '</div></div>' +
+    '<div class="e-cuerpo">' +
+      (x.lugar ? '<div class="e-dato"><span>Dónde</span>' + esc(x.lugar) + '</div>' : '') +
+      (x.duracion_min ? '<div class="e-dato"><span>Cuánto</span>' + x.duracion_min + ' min</div>' : '') +
+      (areas.length ? '<div class="e-dato"><span>Qué</span>' + esc(areas.join(' · ')) + '</div>' : '') +
+      (x.origen === 'registrada'
+        ? '<div class="e-nota">Anotada después de entrenar</div>' : '') +
+      (x.notas ? '<div class="e-nota">' + esc(x.notas) + '</div>' : '') +
+    '</div></article>';
+}
+
+function tarjetaFoco(e){
+  var x = e.f;
+  var abre = e.momento === 'abre';
+  var nombre = (window.MGL_TAX && MGL_TAX.fallas && MGL_TAX.fallas[x.falla] &&
+                MGL_TAX.fallas[x.falla].simple) || x.falla;
+
+  var semanas = null;
+  if(!abre && x.fecha_inicio && x.fecha_cierre){
+    semanas = Math.max(1, Math.round(
+      Math.abs(new Date(x.fecha_cierre) - new Date(x.fecha_inicio)) / 604800000));
+  }
+
+  return '<article class="entrada foco' + (abre ? '' : ' cerrado') + '">' +
+    '<div class="e-cab"><div class="e-tipo">' +
+      (abre ? 'Foco nuevo' : 'Foco cerrado') + '</div>' +
+      '<div class="e-fecha">' + fechaLarga(e.fecha) + '</div></div>' +
+    '<div class="e-cuerpo">' +
+      '<div class="e-titulo">' + esc(nombre) + '</div>' +
+      (abre
+        ? '<div class="e-nota">' +
+            (x.elegido_por === 'usuario' ? 'Lo elegiste tú.' : 'Lo propuso el sistema.') +
+          '</div>'
+        : '<div class="e-nota">Cerrado en ' + semanas +
+          (semanas === 1 ? ' semana' : ' semanas') + '.</div>') +
+    '</div></article>';
 }
 
 /* ── Render ── */
@@ -470,10 +588,11 @@ function render(){
   var lista = entradas();
   var h = barraFiltros(lista.length);
 
-  if(!S.analisis.length && !S.chat.length){
-    h += '<div class="vacio"><div class="t">Tu Logbook está vacío</div><div class="d">' +
-      'Cuando analices tu primer swing, acá va a quedar guardado con sus frames, su diagnóstico ' +
-      'y los drills que el coach te recomiende. También todo lo que converses con él.</div>' +
+  if(!S.analisis.length && !S.chat.length && !S.sesiones.length && !S.focos.length){
+    h += '<div class="vacio"><div class="t">Tu historial está vacío</div><div class="d">' +
+      'Acá queda todo en orden de fecha: cada swing analizado con sus frames y su diagnóstico, ' +
+      'cada sesión que entrenes, cada foco que se abra y se cierre, y lo que converses con el ' +
+      'coach. Empieza por un swing y el resto se va llenando solo.</div>' +
       '<a class="cta" href="' + CONFIG.RUTAS.coach + '">Analizar mi primer swing</a></div>';
   } else if(!lista.length){
     h += '<div class="vacio"><div class="t">Nada coincide</div><div class="d">' +
@@ -485,7 +604,10 @@ function render(){
         '<code>mgl-chat.js</code>, cada conversación va a quedar acá junto a tus análisis.</div>';
     }
     lista.forEach(function(e){
-      h += e.tipo === 'analisis' ? tarjetaAnalisis(e) : tarjetaChat(e);
+      if(e.tipo === 'analisis') h += tarjetaAnalisis(e);
+      else if(e.tipo === 'sesion') h += tarjetaSesion(e);
+      else if(e.tipo === 'foco') h += tarjetaFoco(e);
+      else h += tarjetaChat(e);
     });
   }
 
@@ -533,6 +655,8 @@ function barraFiltros(n){
   return '<div class="filtros">' +
     '<button class="chip' + (f.tipo==='todo'?' on':'') + '" data-t="todo">Todo</button>' +
     '<button class="chip' + (f.tipo==='analisis'?' on':'') + '" data-t="analisis">Análisis</button>' +
+    '<button class="chip' + (f.tipo==='sesion'?' on':'') + '" data-t="sesion">Sesiones</button>' +
+    '<button class="chip' + (f.tipo==='foco'?' on':'') + '" data-t="foco">Focos</button>' +
     '<button class="chip' + (f.tipo==='chat'?' on':'') + '" data-t="chat">Conversaciones</button>' +
     '<select id="fComp">' + opts + '</select>' +
     '<input type="search" id="fTexto" placeholder="Buscar…" value="' + esc(f.texto) + '">' +

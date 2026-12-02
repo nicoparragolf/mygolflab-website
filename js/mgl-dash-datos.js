@@ -65,13 +65,33 @@
   }
 
   /* Lunes de la semana a la que pertenece una fecha, como 'aaaa-mm-dd'.
-     Sirve para agrupar sesiones por semana sin depender de la zona horaria. */
+
+     CORREGIDO. Antes decía "sin depender de la zona horaria" y dependía, por
+     dos motivos que se sumaban:
+
+     1. Una fecha escrita "2026-11-30", sin hora, el navegador la lee como
+        medianoche UTC. En Chile (UTC−3) eso es el día anterior a las 21:00,
+        y la semana salía corrida en uno.
+     2. setHours(0,0,0,0) fija medianoche LOCAL y toISOString() la convierte a
+        UTC: el lunes local a las 00:00 es domingo 03:00 UTC, así que la clave
+        devuelta era siempre el domingo anterior.
+
+     Las dos juntas no rompían el agrupamiento, porque todas las fechas se
+     corrían igual, pero la clave nombraba un día que no era. Ahora el texto se
+     arma con los componentes locales y nunca pasa por UTC.
+
+     Esta regla tiene que dar lo mismo que claveSemana() de mgl-logros.js: la
+     racha del dashboard y el logro Perseverante cuentan la misma cosa, y hay
+     una prueba que lo exige. */
   function lunesDe(fecha) {
-    var d = new Date(fecha);
+    var d = (typeof fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(fecha))
+      ? (function (p) { return new Date(+p[0], +p[1] - 1, +p[2]); })(fecha.split('-'))
+      : new Date(fecha);
     var dia = (d.getDay() + 6) % 7;             // lunes = 0, domingo = 6
     d.setDate(d.getDate() - dia);
     d.setHours(0, 0, 0, 0);
-    return d.toISOString().slice(0, 10);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) +
+           '-' + ('0' + d.getDate()).slice(-2);
   }
 
   function diasEntre(a, b) {
