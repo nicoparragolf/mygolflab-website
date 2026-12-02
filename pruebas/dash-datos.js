@@ -202,6 +202,53 @@ console.log('\n── 8 · el texto de "hace cuánto" ──');
   ok('sin fecha devuelve null', D._haceCuanto(null) === null);
 }
 
+console.log('\n── 9 · estados de madurez ──');
+{
+  /* Por ÁREA, no por bloque: cada una acumula a su ritmo */
+  const mix = D._construirSSC([
+    reg('driving', 8, 1), reg('driving', 7, 3), reg('driving', 8, 5),
+    reg('putt', 6, 2)
+  ]);
+  ok('driving con 3 registros queda firme', mix.areas.driving.firme === true);
+  ok('putt con 1 queda en pausa', mix.areas.putt.firme === false);
+  ok('y dice cuántos le faltan', mix.areas.putt.faltan === 2, String(mix.areas.putt.faltan));
+  ok('putt muestra su número igual, no lo esconde', mix.areas.putt.valor === 6,
+     String(mix.areas.putt.valor));
+  ok('la lista de áreas en pausa trae solo putt',
+     mix.en_pausa.join(',') === 'putt', mix.en_pausa.join(','));
+  ok('no están todas firmes', mix.todas_firmes === false);
+  ok('el bloque publica el mínimo', mix.minimo === 3);
+
+  const todas = D._construirSSC(['driving','approach','corto','putt']
+    .flatMap(a => [reg(a, 7, 1), reg(a, 7, 3), reg(a, 7, 5)]));
+  ok('con 3 en cada área, ninguna en pausa', todas.en_pausa.length === 0);
+  ok('y todas_firmes queda en true', todas.todas_firmes === true);
+
+  const vacia2 = D._construirSSC([]);
+  ok('sin datos no hay nada en pausa (no hay número que pausar)',
+     vacia2.en_pausa.length === 0 && vacia2.todas_firmes === false);
+
+  /* La línea del swing */
+  const foco = { falla: 'early_extension', tecnico: 'Early extension',
+                 simple: 'x', medicion: 'early_extension' };
+  const spec = U['early_extension'];
+  const dos = D._lineaDelSwing(foco, [
+    an(1,  [met('early_extension', 'fuera', spec.ok[1] + 1, 'alto')], []),
+    an(20, [met('early_extension', 'fuera', spec.ok[1] + 8, 'alto')], [])
+  ]);
+  ok('con 2 mediciones la línea NO está firme', dos.firme === false);
+  ok('pero el cambio igual se calcula', dos.mejoro === true);
+  ok('y dice cuántas faltan', dos.faltan === 1, String(dos.faltan));
+
+  const tres = D._lineaDelSwing(foco, [
+    an(1,  [met('early_extension', 'fuera', spec.ok[1] + 1, 'alto')], []),
+    an(10, [met('early_extension', 'fuera', spec.ok[1] + 4, 'alto')], []),
+    an(20, [met('early_extension', 'fuera', spec.ok[1] + 8, 'alto')], [])
+  ]);
+  ok('con 3 mediciones queda firme', tres.firme === true);
+  ok('y no falta ninguna', tres.faltan === 0);
+}
+
 console.log('\n════════════════════════════════════════');
 console.log(pasaron + ' pasaron · ' + fallaron + ' fallaron');
 process.exit(fallaron ? 1 : 0);
