@@ -1,0 +1,42 @@
+# ═══════════════════════════════════════════════════════════════════════════
+#  CoachYard · Crear las suscripciones de coaches en App Store Connect
+#
+#  Crea el grupo "CoachYard" y las 6 suscripciones mensuales (Starter, Pro,
+#  Pro+ y sus versiones Fundador) con precio en Chile, precios equivalentes
+#  en el resto del mundo y 2 semanas gratis. Se puede correr varias veces:
+#  lo que ya existe no se duplica.
+#
+#  Correrlo: Actions → "App Store · Suscripciones" → Run workflow.
+#  Llaves: las mismas ASC_* de "App iOS".
+# ══════════════════════════════════════════════════════════════════════════
+name: App Store · Suscripciones
+
+on:
+  workflow_dispatch:
+    inputs:
+      solo_revisar:
+        description: '¿Solo revisar qué falta, sin crear nada? (true / false)'
+        required: true
+        default: 'false'
+
+concurrency:
+  group: app-store-suscripciones
+  cancel-in-progress: false
+
+jobs:
+  suscripciones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pyjwt cryptography requests
+      - name: Crear suscripciones
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          SOLO_REVISAR: ${{ inputs.solo_revisar }}
+        run: python .github/scripts/appstore_suscripciones.py
