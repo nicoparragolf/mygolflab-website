@@ -31,6 +31,8 @@
   var UMBRAL_SSC = 7;          // el 7 es el umbral de ejecución
   var SSC_SEMANAS = 6;         // ventana del promedio móvil
   var SSC_VIDA_MEDIA = 10;     // a los 10 días un registro pesa la mitad
+  var SSC_MINIMO = 3;          // registros por área para que el número quede firme
+  var LINEA_MINIMO = 3;        // mediciones para afirmar que el foco mejoró
 
   var ULTIMO_ERROR = null;
 
@@ -176,6 +178,8 @@
       var v = ahora ? ahora.valor : null;
       var p = antes ? antes.valor : null;
 
+      var n = ahora ? ahora.registros : 0;
+
       out.areas[a] = {
         valor: v,
         /* El promedio de hace 30 días, para la flecha. Si no hay con qué
@@ -185,12 +189,26 @@
         tendencia: (v == null || p == null) ? null
                  : (v > p ? 'sube' : (v < p ? 'baja' : 'plano')),
         estado: estadoSSC(v, p),
-        registros: ahora ? ahora.registros : 0
+        registros: n,
+
+        /* ESTADO DE MADUREZ, por área y no por bloque.
+           El número aparece desde el primer registro y se mueve, pero hasta
+           los 3 queda EN PAUSA: se muestra apagado y la pantalla avisa desde
+           cuántos queda firme. Cada área acumula a su ritmo — se puede tener
+           5 registros de driving y 1 de putt — así que un área con datos de
+           sobra no tiene por qué verse provisional por culpa de otra. */
+        firme: n >= SSC_MINIMO,
+        faltan: Math.max(0, SSC_MINIMO - n)
       };
       if (v != null) out.hay_datos = true;
     });
 
     out.total_registros = registros.length;
+    out.minimo = SSC_MINIMO;
+    out.en_pausa = AREAS.filter(function (a) {
+      return out.areas[a].valor != null && !out.areas[a].firme;
+    });
+    out.todas_firmes = out.hay_datos && out.en_pausa.length === 0;
     return out;
   }
 
@@ -236,7 +254,14 @@
       /* Para dibujar la pista: el rango bueno y los dos marcadores, todo en
          la misma escala. Sin rango definido no hay pista que dibujar. */
       pista: spec ? escalaDePista(spec, [antes && antes.valor, ahora.valor]) : null,
-      mediciones: conValor.length
+      mediciones: conValor.length,
+
+      /* Mismo criterio que la regla de corrección: con menos de 3 mediciones
+         el número se muestra y se mueve, pero no se afirma la dirección. Dos
+         mediciones pueden ser dos ángulos de cámara distintos. */
+      firme: conValor.length >= LINEA_MINIMO,
+      minimo: LINEA_MINIMO,
+      faltan: Math.max(0, LINEA_MINIMO - conValor.length)
     };
   }
 

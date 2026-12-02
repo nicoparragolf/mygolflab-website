@@ -249,6 +249,18 @@
   .sc.sobre .n { color: var(--teal); }
   .sc.bajo  .n { color: var(--txt); }
   .sc.vacia .n { color: var(--c3a3a3a,#3a3a3a); }
+  /* EN PAUSA · el número ya existe y se mueve, pero todavía no es para tomar
+     decisiones. Se muestra apagado y el bloque explica desde cuántos registros
+     queda firme. No se oculta: ver el número moverse es lo que muestra avance. */
+  .sc.pausa .n { color: var(--dim); }
+  .sc.pausa .scale u { background: var(--c4a4a4a,#4a4a4a); }
+  .sc .pz { font-family: 'Barlow Condensed', sans-serif; font-weight: 700;
+            font-size: 9px; letter-spacing: .08em; text-transform: uppercase;
+            color: var(--dim2); margin-top: 4px; }
+  .nota-pausa { margin-top: 9px; font-size: 11.5px; color: var(--dim);
+                line-height: 1.45; display: flex; gap: 7px; align-items: flex-start; }
+  .nota-pausa .pt { width: 7px; height: 7px; border-radius: 50%; flex: none;
+                    background: var(--dim); margin-top: 4px; }
   .scale { height: 3px; border-radius: 2px; background: var(--c232323,#232323);
            margin-top: 7px; position: relative; }
   .scale u { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px;
@@ -294,6 +306,9 @@
   .track .mk { position: absolute; top: -4px; width: 2px; height: 12px; border-radius: 1px; }
   .track .mk.old { background: var(--c4a4a4a,#4a4a4a); }
   .track .mk.new { background: var(--teal); width: 3px; }
+  /* En pausa el marcador no grita: el dato está, la conclusión todavía no. */
+  .swing.pausa .track .mk.new { background: var(--dim); }
+  .swing.pausa .track .okz { background: rgba(var(--r45_212_191,45,212,191),.1); }
   .zlab { margin-top: 8px; font-size: 11px; color: var(--dim2); line-height: 1.45; }
 
   /* ═══ PRIMERA SEMANA ═══ */
@@ -750,6 +765,8 @@ function pintarSSC(d) {
     var x = s.areas[a.id] || {};
     var vacia = x.valor == null;
     var cls = vacia ? 'vacia' : (x.estado === 'sobre_umbral' ? 'sobre' : 'bajo');
+    /* Por área, no por bloque: cada una acumula a su ritmo. */
+    if (!vacia && !x.firme) cls += ' pausa';
 
     /* La flecha compara con el promedio de hace 30 días. Siempre con un
        decimal: un "6" al lado de un "6.4" se lee como otra escala. */
@@ -763,6 +780,9 @@ function pintarSSC(d) {
            '<div class="t">' + a.t + '</div>' +
            '<div class="n">' + (vacia ? '—' : x.valor) + '</div>' +
            flecha +
+           (!vacia && !x.firme
+             ? '<div class="pz">' + x.registros + ' de ' + s.minimo + '</div>'
+             : '') +
            '<div class="scale">' +
              (vacia ? '' : '<u style="width:' + (x.valor * 10) + '%"></u>') +
              '<b></b>' +
@@ -771,6 +791,20 @@ function pintarSSC(d) {
   });
 
   h += '</div>';
+
+  /* El signo informativo del estado de madurez: qué significa el gris y desde
+     cuándo el número queda firme. Solo aparece si hay algo en pausa. */
+  if (s.en_pausa && s.en_pausa.length) {
+    var nombres = s.en_pausa.map(function (id) {
+      for (var i = 0; i < AREAS.length; i++) if (AREAS[i].id === id) return AREAS[i].t;
+      return id;
+    });
+    h += '<div class="nota-pausa"><span class="pt"></span><span>' +
+           'En gris, los números que todavía se están calibrando: ' +
+           esc(listaEnPalabras(nombres)) + '. ' +
+           'Quedan firmes con ' + s.minimo + ' registros en esa área.' +
+         '</span></div>';
+  }
 
   /* Día 1 · la tarjeta de calibración, con el conteo real */
   if (!s.hay_datos) {
@@ -795,8 +829,14 @@ function pintarSwing(d) {
   var l = d.linea;
   if (!l) { $('bloqueSwing').innerHTML = ''; return; }
 
-  var fl = l.mejoro === true ? 'up' : (l.mejoro === false ? 'dn' : 'na');
-  var ic = l.mejoro === true ? '▲' : (l.mejoro === false ? '▼' : '•');
+  /* Con menos de 3 mediciones la flecha se queda neutra: dos mediciones
+     pueden ser dos ángulos de cámara distintos, y afirmar una dirección con
+     eso es justo lo que no queremos. El número igual se muestra y se mueve. */
+  var fl, ic;
+  if (!l.firme)                { fl = 'na'; ic = '•'; }
+  else if (l.mejoro === true)  { fl = 'up'; ic = '▲'; }
+  else if (l.mejoro === false) { fl = 'dn'; ic = '▼'; }
+  else                         { fl = 'na'; ic = '•'; }
 
   var pista = '';
   if (l.pista) {
@@ -810,13 +850,21 @@ function pintarSwing(d) {
   }
 
   var nota;
-  if (l.mejoro === true)       nota = 'Vas mejor que en tu video del ' + fechaCorta(l.fecha_anterior);
-  else if (l.mejoro === false) nota = 'Vas peor que en tu video del ' + fechaCorta(l.fecha_anterior);
-  else if (!l.pista)           nota = 'Se está midiendo, pero esta falla todavía no tiene rango de referencia';
-  else                         nota = 'Primera medición de este foco';
+  if (!l.pista) {
+    nota = 'Se está midiendo, pero esta falla todavía no tiene rango de referencia';
+  } else if (l.mediciones < 2) {
+    nota = 'Primera medición de este foco · queda firme con ' + l.minimo;
+  } else if (!l.firme) {
+    nota = (l.mejoro ? 'Mejor' : 'Peor') + ' que en tu video del ' +
+           fechaCorta(l.fecha_anterior) + ', pero con ' + l.mediciones + ' de ' +
+           l.minimo + ' mediciones todavía no es definitivo';
+  } else {
+    nota = (l.mejoro ? 'Vas mejor' : 'Vas peor') + ' que en tu video del ' +
+           fechaCorta(l.fecha_anterior);
+  }
 
   $('bloqueSwing').innerHTML =
-    '<a class="swing" href="/es/logbook.html">' +
+    '<a class="swing' + (l.firme ? '' : ' pausa') + '" href="/es/logbook.html">' +
       '<div class="swh">' +
         '<div class="fl ' + fl + '">' + ic + '</div>' +
         '<div class="nm">' + esc(l.simple || l.tecnico) + '</div>' +
@@ -825,6 +873,13 @@ function pintarSwing(d) {
       pista +
       '<div class="zlab">' + esc(nota) + '</div>' +
     '</a>';
+}
+
+/* "Driving", "Driving y putt", "Driving, corto y putt" */
+function listaEnPalabras(xs) {
+  if (!xs.length) return '';
+  if (xs.length === 1) return xs[0];
+  return xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1];
 }
 
 function fechaCorta(f) {
@@ -975,7 +1030,8 @@ function datosDeEjemplo(caso) {
       cabecera: { racha_semanas: 0, analisis_mes: 0, sesiones_mes: 0, mes: 'diciembre',
                   objetivo_sesiones: null, objetivo_analisis: null },
       foco: null, linea: null,
-      ssc: { hay_datos: false, umbral: 7, total_registros: 0,
+      ssc: { hay_datos: false, umbral: 7, total_registros: 0, minimo: 3,
+             en_pausa: [], todas_firmes: false,
              areas: { driving: {valor:null}, approach: {valor:null},
                       corto: {valor:null}, putt: {valor:null} } },
       tarjetas: [], n_analisis: 0, n_sesiones: 0, n_ssc: 0,
@@ -990,6 +1046,34 @@ function datosDeEjemplo(caso) {
     };
   }
 
+  if (caso === 'pausa') {
+    return {
+      usuario: { nombre: 'Gabriel', avatar: '', plan: 'base', perfil_completo: true },
+      cabecera: { racha_semanas: 1, analisis_mes: 2, sesiones_mes: 2, mes: 'diciembre',
+                  objetivo_sesiones: null, objetivo_analisis: null },
+      foco: { falla: 'early_extension', tecnico: 'Early extension',
+              simple: 'Tus caderas se acercan a la pelota en la bajada',
+              pilar: 'BT', estado: 'en_curso', desde: hace(6), medicion: 'early_extension',
+              sin_rango: false, progreso: { seguidos: 0, necesarios: 3, dias: 0 } },
+      linea: { falla: 'early_extension', tecnico: 'Early extension',
+               simple: 'Tus caderas se mantienen más atrás',
+               valor_actual: 7, valor_anterior: 11, mejoro: true, mediciones: 2,
+               firme: false, minimo: 3, faltan: 1,
+               fecha_actual: hace(1), fecha_anterior: hace(6),
+               pista: { ok_desde: 8, ok_hasta: 41, anterior: 78, actual: 55 } },
+      ssc: { hay_datos: true, umbral: 7, total_registros: 5, minimo: 3,
+             en_pausa: ['approach', 'corto', 'putt'], todas_firmes: false, areas: {
+        driving:  { valor: 7.2, anterior: 6.8, tendencia: 'sube', estado: 'sobre_umbral', registros: 3, firme: true,  faltan: 0 },
+        approach: { valor: 6.5, anterior: null, tendencia: null,  estado: 'bajo_umbral',  registros: 2, firme: false, faltan: 1 },
+        corto:    { valor: 5.5, anterior: null, tendencia: null,  estado: 'bajo_umbral',  registros: 1, firme: false, faltan: 2 },
+        putt:     { valor: 6.8, anterior: null, tendencia: null,  estado: 'bajo_umbral',  registros: 1, firme: false, faltan: 2 }
+      }},
+      tarjetas: [], n_analisis: 2, n_sesiones: 2, n_ssc: 5,
+      ultimo_analisis_texto: 'ayer', tiempo_foco: 'hace 6 días',
+      sesion_abierta: null, primera_semana: null
+    };
+  }
+
   return {
     usuario: { nombre: 'Gabriel', avatar: '', plan: 'pro', perfil_completo: true },
     cabecera: { racha_semanas: 3, analisis_mes: 6, sesiones_mes: 9, mes: 'diciembre',
@@ -1001,13 +1085,15 @@ function datosDeEjemplo(caso) {
     linea: { falla: 'early_extension', tecnico: 'Early extension',
              simple: 'Tus caderas se mantienen más atrás',
              valor_actual: 4, valor_anterior: 12, mejoro: true, mediciones: 4,
+             firme: true, minimo: 3, faltan: 0,
              fecha_actual: hace(4), fecha_anterior: hace(30),
              pista: { ok_desde: 8, ok_hasta: 41, anterior: 73, actual: 40 } },
-    ssc: { hay_datos: true, umbral: 7, total_registros: 14, areas: {
-      driving:  { valor: 7.5, anterior: 7.1, tendencia: 'sube',  estado: 'sobre_umbral', registros: 4 },
-      approach: { valor: 7.1, anterior: 7.1, tendencia: 'plano', estado: 'sobre_umbral', registros: 4 },
-      corto:    { valor: 5.8, anterior: 6.2, tendencia: 'baja',  estado: 'bajo_umbral',  registros: 3 },
-      putt:     { valor: 6.4, anterior: 6.0, tendencia: 'sube',  estado: 'bajo_umbral',  registros: 3 }
+    ssc: { hay_datos: true, umbral: 7, total_registros: 14, minimo: 3,
+           en_pausa: [], todas_firmes: true, areas: {
+      driving:  { valor: 7.5, anterior: 7.1, tendencia: 'sube',  estado: 'sobre_umbral', registros: 4, firme: true, faltan: 0 },
+      approach: { valor: 7.1, anterior: 7.1, tendencia: 'plano', estado: 'sobre_umbral', registros: 4, firme: true, faltan: 0 },
+      corto:    { valor: 5.8, anterior: 6.2, tendencia: 'baja',  estado: 'bajo_umbral',  registros: 3, firme: true, faltan: 0 },
+      putt:     { valor: 6.4, anterior: 6.0, tendencia: 'sube',  estado: 'bajo_umbral',  registros: 3, firme: true, faltan: 0 }
     }},
     tarjetas: [
       { tipo: 'accionable', color: 'teal', etiqueta: 'Chequeo',
