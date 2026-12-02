@@ -286,10 +286,13 @@
         /* ==================== PRICING GRID ==================== */
         .pricing-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(2, 1fr);
             gap: 1.5rem;
             margin-bottom: 4rem;
             align-items: start;
+            max-width: 820px;      /* con dos planes, sin esto las tarjetas quedan enormes */
+            margin-left: auto;
+            margin-right: auto;
         }
 
         @media (max-width: 768px) {
@@ -329,7 +332,10 @@
             white-space: nowrap;
         }
 
-        .plan-header { margin-bottom: 1.25rem; }
+        /* Alto reservado para dos líneas de nombre: "MyGolfLab Competición"
+           parte en dos y, sin esto, los dos precios quedan a distinta altura. */
+        .plan-header { margin-bottom: 1.25rem; min-height: 8rem; }
+        @media (max-width: 768px) { .plan-header { min-height: 0; } }
 
         .plan-name {
             font-family: var(--font-display);
@@ -541,7 +547,7 @@
         <p>Acceso completo a la metodología de los 4 Pilares. Sin depender de horarios ni agendas.</p>
         <div style="margin-top:20px;display:inline-flex;align-items:center;gap:8px;background:rgba(var(--r45_212_191,45,212,191),0.1);border:1px solid rgba(var(--r45_212_191,45,212,191),0.25);border-radius:100px;padding:8px 20px;">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="#2dd4bf" stroke-width="1.2"/><path d="M8 4v4l2.5 2.5" stroke="#2dd4bf" stroke-width="1.2" stroke-linecap="round"/></svg>
-            <span style="font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--c2dd4bf,#2dd4bf);">Plan Básico · 7 días gratis · Cancela cuando quieras</span>
+            <span style="font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--c2dd4bf,#2dd4bf);">7 días gratis · Cancela cuando quieras</span>
         </div>
     </header>
 
@@ -558,16 +564,17 @@
         <!-- PRICING CARDS -->
         <div class="pricing-grid">
 
-            <!-- BÁSICO -->
-            <div class="pricing-card">
+            <!-- MYGOLFLAB -->
+            <div class="pricing-card featured">
+                <span class="popular-badge">Recomendado</span>
                 <div class="plan-header">
-                    <h3 class="plan-name">Básico</h3>
-                    <p class="plan-tagline">Para empezar con estructura</p>
+                    <h3 class="plan-name">MyGolfLab</h3>
+                    <p class="plan-tagline">Quiero mejorar mi juego</p>
                 </div>
                 <div class="plan-price">
                     <div class="price-row">
                         <span class="price-currency">USD</span>
-                        <span class="price-amount" data-monthly="29" data-yearly="23">29</span>
+                        <span class="price-amount" data-monthly="32" data-yearly="24">32</span>
                         <span class="price-period">/mes</span>
                     </div>
                 </div>
@@ -576,7 +583,7 @@
                 <ul class="plan-features">
                     <li>
                         <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Coach AI — <strong>5 análisis por mes</strong></span>
+                        <span>Coach IA — <strong>análisis de dos ángulos, sin límite</strong></span>
                     </li>
                     <li>
                         <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
@@ -584,147 +591,7 @@
                     </li>
                     <li>
                         <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Training Lab — <strong>10 drills por categoría</strong></span>
-                    </li>
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Foro y comunidad</span>
-                    </li>
-                    <li class="section-divider" style="padding:0;"></li>
-                    <li>
-                        <svg class="feat-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                        <span>Badges de progreso</span>
-                    </li>
-                    <li>
-                        <svg class="feat-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                        <span>Ranking mensual</span>
-                    </li>
-                    <li>
-                        <svg class="feat-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                        <span>Tip semanal anticipado</span>
-                    </li>
-                    <li>
-                        <svg class="feat-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                        <span>Planes de entrenamiento personalizados</span>
-                    </li>
-                    <li>
-                        <svg class="feat-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                        <span>Feedback de Nico y Gabriel</span>
-                    </li>
-                    <li>
-                        <svg class="feat-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                        <span>Informe mensual de progreso</span>
-                    </li>
-                </ul>
-                <a href="/es/login.html" class="plan-cta secondary">Empezar gratis</a>
-            </div>
-
-            <!-- PRO -->
-            <div class="pricing-card">
-                <div class="plan-header">
-                    <h3 class="plan-name">Pro</h3>
-                    <p class="plan-tagline">Para mejorar en serio</p>
-                </div>
-                <div class="plan-price">
-                    <div class="price-row">
-                        <span class="price-currency">USD</span>
-                        <span class="price-amount" data-monthly="59" data-yearly="47">59</span>
-                        <span class="price-period">/mes</span>
-                    </div>
-                </div>
-                <div class="trial-label" style="opacity:0; pointer-events:none;">—</div>
-                <hr class="plan-divider">
-                <ul class="plan-features">
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Coach AI — <strong>10 análisis por mes</strong></span>
-                    </li>
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Biblioteca completa de videos</span>
-                    </li>
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Training Lab — <strong>drills ilimitados</strong></span>
-                    </li>
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Foro y comunidad</span>
-                    </li>
-                    <li class="section-divider" style="padding:0;"></li>
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Badges de progreso</span>
-                    </li>
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Ranking mensual</span>
-                    </li>
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Tip semanal anticipado (cada lunes)</span>
-                    </li>
-                    <li>
-                        <svg class="feat-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                        <span>Planes de entrenamiento personalizados</span>
-                    </li>
-                    <li>
-                        <svg class="feat-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                        <span>Feedback de Nico y Gabriel</span>
-                    </li>
-                    <li>
-                        <svg class="feat-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                        <span>Informe mensual de progreso</span>
-                    </li>
-                </ul>
-                <a href="/es/login.html" class="plan-cta secondary">Suscribirse a Pro</a>
-            </div>
-
-            <!-- ELITE -->
-            <div class="pricing-card featured">
-                <span class="popular-badge">Más Popular</span>
-                <div class="plan-header">
-                    <h3 class="plan-name">Elite</h3>
-                    <p class="plan-tagline">La experiencia completa</p>
-                </div>
-                <div class="plan-price">
-                    <div class="price-row">
-                        <span class="price-currency">USD</span>
-                        <span class="price-amount" data-monthly="69" data-yearly="55">69</span>
-                        <span class="price-period">/mes</span>
-                    </div>
-                </div>
-                <div class="trial-label" style="opacity:0; pointer-events:none;">—</div>
-                <hr class="plan-divider">
-                <ul class="plan-features">
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Coach AI — <strong>ilimitado</strong></span>
-                    </li>
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Biblioteca completa de videos</span>
-                    </li>
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Training Lab — <strong>drills ilimitados</strong></span>
-                    </li>
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Foro y comunidad</span>
-                    </li>
-                    <li class="section-divider" style="padding:0;"></li>
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Badges de progreso</span>
-                    </li>
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Ranking mensual</span>
-                    </li>
-                    <li>
-                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Tip semanal anticipado (cada lunes)</span>
+                        <span>Training Lab completo</span>
                     </li>
                     <li>
                         <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
@@ -732,14 +599,84 @@
                     </li>
                     <li>
                         <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span><strong>Feedback de Nico y Gabriel</strong></span>
+                        <span>Planificador y <em>Entrenar ahora</em></span>
                     </li>
                     <li>
                         <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span><strong>Informe mensual de progreso</strong></span>
+                        <span>Tu foco del día, con su avance medido</span>
+                    </li>
+                    <li class="section-divider" style="padding:0;"></li>
+                    <li>
+                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span>Comparador visual del antes y el después</span>
+                    </li>
+                    <li>
+                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span>Combine y mini combine</span>
+                    </li>
+                    <li>
+                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span>Informe mensual de progreso</span>
+                    </li>
+                    <li>
+                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span>Badges y ranking mensual</span>
+                    </li>
+                    <li>
+                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span>Foro y comunidad</span>
+                    </li>
+                    <li>
+                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span>Ver las sesiones mensuales de swings</span>
                     </li>
                 </ul>
-                <a href="/es/login.html" class="plan-cta primary">Suscribirse a Elite</a>
+                <a href="/es/login.html" class="plan-cta primary">Probar 7 días gratis</a>
+            </div>
+
+            <!-- MYGOLFLAB COMPETICIÓN -->
+            <div class="pricing-card">
+                <div class="plan-header">
+                    <h3 class="plan-name">MyGolfLab Competición</h3>
+                    <p class="plan-tagline">Juego torneos y quiero prepararme</p>
+                </div>
+                <div class="plan-price">
+                    <div class="price-row">
+                        <span class="price-currency">USD</span>
+                        <span class="price-amount" data-monthly="45" data-yearly="35">45</span>
+                        <span class="price-period">/mes</span>
+                    </div>
+                </div>
+                <div class="trial-label">7 días gratis — cancela cuando quieras</div>
+                <hr class="plan-divider">
+                <ul class="plan-features">
+                    <li>
+                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span><strong>Todo lo del plan MyGolfLab</strong></span>
+                    </li>
+                    <li class="section-divider" style="padding:0;"></li>
+                    <li>
+                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span><strong>Plan periodizado por temporada</strong><br><span style="opacity:.7;font-size:.92em">Fases de base, construcción y competencia</span></span>
+                    </li>
+                    <li>
+                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span><strong>Plan de semana de torneo</strong><br><span style="opacity:.7;font-size:.92em">Los siete días previos, día por día</span></span>
+                    </li>
+                    <li>
+                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span><strong>Benchmarking contra tu nivel</strong><br><span style="opacity:.7;font-size:.92em">Dónde estás respecto de tu grupo de juego</span></span>
+                    </li>
+                    <li>
+                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span><strong>Postula tu swing a la sesión mensual</strong></span>
+                    </li>
+                    <li>
+                        <svg class="feat-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span><strong>Asiste en vivo y pregunta</strong></span>
+                    </li>
+                </ul>
+                <a href="/es/login.html" class="plan-cta secondary">Suscribirse a Competición</a>
             </div>
 
         </div>
@@ -752,7 +689,7 @@
                 <button class="faq-question">¿Puedo cambiar de plan después?
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
-                <div class="faq-answer"><p>Sí, puedes subir o bajar de plan en cualquier momento. Los cambios se aplican al inicio de tu próximo ciclo de facturación.</p></div>
+                <div class="faq-answer"><p>Sí, puedes pasar de MyGolfLab a Competición o al revés en cualquier momento. Los cambios se aplican al inicio de tu próximo ciclo de facturación.</p></div>
             </div>
 
             <div class="faq-item">
@@ -766,28 +703,21 @@
                 <button class="faq-question">¿Qué son los planes de entrenamiento personalizados?
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
-                <div class="faq-answer"><p>Exclusivos del plan Elite. La plataforma construye un plan de práctica basado en tu perfil, handicap y los pilares que necesitas trabajar. No es un plan genérico — está estructurado con los drills del Training Lab según tu nivel actual.</p></div>
+                <div class="faq-answer"><p>Están en los dos planes. La plataforma construye un plan de práctica basado en tu perfil, tu handicap y la falla que estás trabajando. No es un plan genérico: está armado con los drills del Training Lab según tu nivel actual.</p></div>
             </div>
 
             <div class="faq-item">
-                <button class="faq-question">¿Cómo funciona el feedback de Nico y Gabriel?
+                <button class="faq-question">¿Qué es la sesión mensual de swings?
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
-                <div class="faq-answer"><p>Los miembros Elite pueden publicar en el foro de la plataforma y recibir comentarios personalizados de Nico o Gabriel sobre su progreso o swing. El feedback se entrega en el hilo del foro dentro de 48 horas hábiles.</p></div>
-            </div>
-
-            <div class="faq-item">
-                <button class="faq-question">¿Qué incluye el tip semanal?
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-                </button>
-                <div class="faq-answer"><p>Cada lunes los planes Pro y Elite reciben un tip exclusivo de Nico o Gabriel — un concepto técnico, drill o corrección de errores comunes. Al final del mes ese contenido pasa a la biblioteca general disponible para todos los planes.</p></div>
+                <div class="faq-answer"><p>Una vez al mes, Nico y Gabriel revisan en detalle los swings de varios usuarios y responden preguntas. <strong>La grabación y los clips quedan en la Biblioteca para todos los planes.</strong> Postular tu propio swing y asistir en vivo es parte del plan Competición.</p></div>
             </div>
 
             <div class="faq-item">
                 <button class="faq-question">¿Hay prueba gratuita?
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
                 </button>
-                <div class="faq-answer"><p>El plan Básico incluye 7 días de prueba gratis. Se requiere tarjeta de crédito para activar el trial — no se hace ningún cobro durante los primeros 7 días. Puedes cancelar cuando quieras antes de que termine el período y no se te cobra nada.</p></div>
+                <div class="faq-answer"><p>Sí, los dos planes incluyen 7 días de prueba gratis. Se requiere tarjeta de crédito para activarla, pero no se hace ningún cobro durante los primeros 7 días. Puedes cancelar cuando quieras antes de que termine el período y no se te cobra nada.</p></div>
             </div>
 
         </section>
