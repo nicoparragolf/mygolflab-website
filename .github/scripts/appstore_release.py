@@ -47,6 +47,7 @@ COPYRIGHT = "2026 Smooth Golf Co. SPA"
 CONTACTO = {"contactFirstName": "Nicolás", "contactLastName": "Parra", "contactEmail": "n.parrarecart@gmail.com"}
 DEMO_EMAIL = "revision@coachyard.golf"
 TIPO_CAPTURA = "APP_IPHONE_65"   # 6.5" (1242×2688): Apple lo acepta como tamaño obligatorio
+CAPTURA_SUSCRIPCION = ".github/revision/planes.png"   # pantalla de planes (captura para la revisión de cada suscripción)
 TIPO_CAPTURA_IPAD = "APP_IPAD_PRO_3GEN_129"   # iPad 13" (2048×2732): obligatorio desde que la app es también para iPad
 
 PROMO = ("Todo el historial de tus alumnos en un solo lugar: clases, videos, análisis de swing, "
@@ -286,6 +287,12 @@ def main():
         print(f"4. ✅ Versión {VERSION} creada")
     vid = ver["id"]
     vstr = ver["attributes"]["versionString"]
+    if vstr != VERSION and estado(ver) in EDITABLES:
+        # Ej.: la 1.2 quedó rechazada y ahora se envía como 1.3 con un build nuevo
+        call("PATCH", f"/appStoreVersions/{vid}", {"data": {"type": "appStoreVersions", "id": vid,
+             "attributes": {"versionString": VERSION}}})
+        print(f"4. ✅ Versión {vstr} ({estado(ver)}) pasa a llamarse {VERSION}")
+        vstr = VERSION
     # Publicación automática: apenas Apple la aprueba, sale al App Store
     call("PATCH", f"/appStoreVersions/{vid}", {"data": {"type": "appStoreVersions", "id": vid,
          "attributes": {"copyright": COPYRIGHT, "releaseType": "AFTER_APPROVAL"}}})
@@ -395,6 +402,37 @@ def main():
             else:
                 faltantes.append(f"capturas de {nombre} (mínimo 3)")
 
+    # ── 6b. Suscripciones: captura para la revisión de Apple ──
+    subs_ids = []
+    for g in call("GET", f"/apps/{app_id}/subscriptionGroups?limit=50")["data"]:
+        for sub_ in call("GET", f"/subscriptionGroups/{g['id']}/subscriptions?limit=50")["data"]:
+            subs_ids.append((sub_["id"], sub_["attributes"]["productId"], sub_["attributes"].get("state")))
+    if subs_ids:
+        data = open(CAPTURA_SUSCRIPCION, "rb").read() if os.path.exists(CAPTURA_SUSCRIPCION) else None
+        for sid, pid, st in subs_ids:
+            ya = call("GET", f"/subscriptions/{sid}/appStoreReviewScreenshot", ok=(200, 404), fatal=False)
+            if isinstance(ya, dict) and ya.get("data"):
+                print(f"6b. ✅ {pid}: ya tiene captura de revisión ({st})")
+                continue
+            if not data:
+                faltantes.append(f"captura de revisión de la suscripción {pid} ({CAPTURA_SUSCRIPCION})")
+                continue
+            rs = call("POST", "/subscriptionAppStoreReviewScreenshots", {"data": {
+                "type": "subscriptionAppStoreReviewScreenshots",
+                "attributes": {"fileName": os.path.basename(CAPTURA_SUSCRIPCION), "fileSize": len(data)},
+                "relationships": {"subscription": {"data": {"type": "subscriptions", "id": sid}}}}})["data"]
+            for op in rs["attributes"]["uploadOperations"]:
+                h = {x["name"]: x["value"] for x in op.get("requestHeaders", [])}
+                r = requests.request(op["method"], op["url"], headers=h,
+                                     data=data[op["offset"]:op["offset"] + op["length"]], timeout=120)
+                if r.status_code >= 300:
+                    print(f"❌ Subiendo captura de {pid}: {r.status_code} {r.text[:300]}")
+                    raise SystemExit(1)
+            call("PATCH", f"/subscriptionAppStoreReviewScreenshots/{rs['id']}", {"data": {
+                "type": "subscriptionAppStoreReviewScreenshots", "id": rs["id"],
+                "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
+            print(f"6b. 📸 {pid}: captura de revisión subida")
+
     # ── 7. Enviar a revisión ──
     print()
     if faltantes:
@@ -416,6 +454,18 @@ def main():
     call("POST", "/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
         "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
         "appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}}, ok=(200, 201, 204, 409))
+    # Las suscripciones nuevas se envían junto con la versión (la primera vez Apple lo exige así)
+    for sid, pid, st in subs_ids:
+        if st in ("READY_TO_SUBMIT", "DEVELOPER_ACTION_NEEDED", "REJECTED", "MISSING_METADATA"):
+            r = call("POST", "/subscriptionSubmissions", {"data": {"type": "subscriptionSubmissions",
+                     "relationships": {"subscription": {"data": {"type": "subscriptions", "id": sid}}}}},
+                     ok=(200, 201, 204, 409), fatal=False)
+            if "_error" in r:
+                print(f"⚠️  {pid}: Apple no aceptó la suscripción:\n{r['_text'][:1200]}")
+            else:
+                print(f"7. ✅ {pid}: se envía junto con la versión")
+        else:
+            print(f"7. ➖ {pid}: estado {st}, no se reenvía")
     r = call("PATCH", f"/reviewSubmissions/{sub['id']}", {"data": {"type": "reviewSubmissions", "id": sub["id"],
              "attributes": {"submitted": True}}}, fatal=False)
     if "_error" in r:
