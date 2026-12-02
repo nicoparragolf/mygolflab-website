@@ -300,7 +300,10 @@
       var p = r.data || {};
       var plan = String(p.plan || '').trim().toLowerCase();
       var vigente = !p.pro_expires_at || new Date(p.pro_expires_at) > new Date();
-      var tienePlan = (plan === 'pro' || plan === 'elite') && vigente;
+      /* 2026-12-02 · pedía 'pro' o 'elite': un coach con Plan Base quedaba
+         como sin plan y se iba a CoachYard. 'elite' se acepta por las cuentas
+         viejas que lo tienen guardado. */
+      var tienePlan = (plan === 'base' || plan === 'pro' || plan === 'elite') && vigente;
       var dest = (p.role === 'coach' && !tienePlan) ? DEST_COACHHUB : DEST_DASHBOARD;
       setTimeout(function () { location.href = dest; }, 1200);
     });
