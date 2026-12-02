@@ -1,0 +1,401 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   MyGolfLab · mgl-sesiones.js · v1.0
+   LA SESIÓN · una tarde de práctica, con los drills colgando de ella.
+
+   POR QUÉ EXISTE
+     Hasta hoy el Training Lab guardaba UNA FILA POR DRILL, enterrada en el
+     modal del ejercicio: había que entrar al Lab, abrir un drill, bajar en el
+     modal y llenar tres campos. Nadie hace eso después de entrenar dos horas.
+     Y cinco drills de una misma tarde quedaban como cinco sesiones.
+
+     Ahora la sesión es una fila y los drills viven dentro de ella.
+
+   LAS TRES PUERTAS DE ENTRADA
+     1. "Entrenar ahora" abre una sesión y la deja en curso mientras entrena.
+     2. Al terminar se cierra, y ahí se pregunta la SSC.
+     3. "Ya entrené" registra una que ya pasó, en tres toques.
+
+   LA SSC AL CERRAR
+     Solo se pregunta por las áreas que la sesión tocó, y SIN mostrar la
+     respuesta anterior, para no anclar al jugador en lo que puso la última vez.
+     El 7 es el umbral de ejecución.
+
+   NO TOCA NADA DE LO QUE YA FUNCIONA. Escribe en `sesiones` y `ssc_registros`,
+   y le agrega `sesion_id` a los drills que ya se guardaban.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+(function () {
+  'use strict';
+
+  var VERSION = '1.0';
+
+  var SB_URL  = 'https://yulpqupmftdjbepqiscs.supabase.co';
+  var SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl1bHBxdXBtZnRkamJlcHFpc2NzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQxNDA0NjYsImV4cCI6MjA4OTcxNjQ2Nn0.e-8SEni5uxUoigXCkVM2VYm7UrHYxxVl7hPsUrZvYao';
+
+  /* Las cuatro áreas de la SSC. Son las mismas por las que se pregunta al
+     cerrar: no inventamos un quinto eje. */
+  var AREAS = [
+    { id: 'driving',  nombre: 'Driving'    },
+    { id: 'approach', nombre: 'Approach'   },
+    { id: 'corto',    nombre: 'Juego corto' },
+    { id: 'putt',     nombre: 'Putt'       }
+  ];
+
+  var TIPOS = [
+    { id: 'entrenamiento',     nombre: 'Entrenamiento' },
+    { id: 'vuelta_practica',   nombre: 'Vuelta de práctica' },
+    { id: 'vuelta_campeonato', nombre: 'Vuelta de campeonato' },
+    { id: 'combine',           nombre: 'Combine' },
+    { id: 'mini_combine',      nombre: 'Mini combine' }
+  ];
+
+  /* Los lugares que definimos para el planificador */
+  var LUGARES = [
+    'Cancha de práctica', 'Zona de approach', 'Bunker',
+    'Green de putt', 'Cancha', 'Fuera del club'
+  ];
+
+  /* De 15 en 15 hasta 120, como quedó definido */
+  var DURACIONES = [15, 30, 45, 60, 75, 90, 105, 120];
+
+  var UMBRAL_SSC = 7;
+
+  /* Qué categoría del Training Lab cae en qué área de la SSC. Mental y
+     Desafíos de Campo no mapean a ninguna: no se les pregunta SSC. */
+  var CATEGORIA_A_AREA = {
+    'Putting': 'putt',
+    'Short Game': 'corto',
+    'Short Game/Bunker': 'corto',
+    'Approach': 'approach',
+    'Tee': 'driving'
+  };
+
+  var ACTUAL = null;
+  var ULTIMO_ERROR = null;
+
+
+  /* ═══ CONEXIÓN ═══ Reutiliza el cliente que ya exista. */
+  function cliente() {
+    var cand = [window.sb, window.supabaseClient, window._sb, window.MGL_SB];
+    for (var i = 0; i < cand.length; i++) {
+      if (cand[i] && typeof cand[i].from === 'function' && cand[i].auth) return cand[i];
+    }
+    if (window.supabase && typeof window.supabase.createClient === 'function') {
+      window.sb = window.supabase.createClient(SB_URL, SB_ANON);
+      return window.sb;
+    }
+    return null;
+  }
+
+  async function usuario() {
+    var c = cliente();
+    if (!c) return null;
+    try {
+      var r = await c.auth.getSession();
+      return (r.data && r.data.session) ? r.data.session.user : null;
+    } catch (e) { return null; }
+  }
+
+
+  /* ═══ AYUDAS PURAS ═══ */
+
+  function areaDeCategoria(cat) {
+    return CATEGORIA_A_AREA[cat] || null;
+  }
+
+  function nombreDeArea(id) {
+    for (var i = 0; i < AREAS.length; i++) if (AREAS[i].id === id) return AREAS[i].nombre;
+    return id;
+  }
+
+  /* Une áreas sin repetir y descartando lo que no es un área válida */
+  function unirAreas() {
+    var validas = {}, out = [];
+    AREAS.forEach(function (a) { validas[a.id] = true; });
+    for (var i = 0; i < arguments.length; i++) {
+      var lista = arguments[i] || [];
+      for (var j = 0; j < lista.length; j++) {
+        var a = lista[j];
+        if (validas[a] && out.indexOf(a) === -1) out.push(a);
+      }
+    }
+    return out;
+  }
+
+  /* Por qué áreas hay que preguntar la SSC al cerrar.
+     · Una vuelta toca las cuatro: se juega con todos los palos.
+     · Un entrenamiento, solo las que trabajó.
+     · Si no quedó registrada ninguna, se pregunta por las cuatro antes que
+       por ninguna: es mejor preguntar de más que perder el dato. */
+  function areasAPreguntar(sesion) {
+    if (!sesion) return [];
+    var tipo = sesion.tipo || 'entrenamiento';
+    if (tipo === 'vuelta_practica' || tipo === 'vuelta_campeonato') {
+      return AREAS.map(function (a) { return a.id; });
+    }
+    var suyas = unirAreas(sesion.areas);
+    return suyas.length ? suyas : AREAS.map(function (a) { return a.id; });
+  }
+
+  /* La SSC de una vuelta es obligatoria; la de un entrenamiento se puede
+     saltar. Lo definimos así en el tema 5. */
+  function sscObligatoria(sesion) {
+    var t = sesion && sesion.tipo;
+    return t === 'vuelta_practica' || t === 'vuelta_campeonato';
+  }
+
+  /* Minutos entre el inicio y el fin, redondeado a 5. Null si no se puede. */
+  function duracionReal(inicio, fin) {
+    if (!inicio || !fin) return null;
+    var min = (new Date(fin) - new Date(inicio)) / 60000;
+    if (!(min > 0)) return null;
+    if (min > 600) return 600;              /* el tope que acepta la base */
+    return Math.max(5, Math.round(min / 5) * 5);
+  }
+
+  function validarSSC(valores) {
+    var errores = [];
+    Object.keys(valores || {}).forEach(function (a) {
+      var v = valores[a];
+      if (v == null || v === '') return;
+      if (!nombreDeArea(a) || !areaValida(a)) { errores.push('Área desconocida: ' + a); return; }
+      var n = Number(v);
+      if (!isFinite(n) || n < 1 || n > 10) errores.push('La SSC de ' + nombreDeArea(a) + ' tiene que estar entre 1 y 10');
+    });
+    return errores;
+  }
+
+  function areaValida(id) {
+    for (var i = 0; i < AREAS.length; i++) if (AREAS[i].id === id) return true;
+    return false;
+  }
+
+
+  /* ═══ LEER ═══ */
+
+  async function cargarActual() {
+    ULTIMO_ERROR = null;
+    var c = cliente(); if (!c) { ULTIMO_ERROR = 'no hay conexión con el servidor'; return null; }
+    var u = await usuario(); if (!u) { ULTIMO_ERROR = 'no hay una sesión iniciada'; return null; }
+
+    var r = await c.from('sesiones').select('*')
+      .eq('user_id', u.id).eq('estado', 'en_curso').limit(1);
+    if (r.error) { ULTIMO_ERROR = r.error.message; return null; }
+    ACTUAL = (r.data && r.data[0]) || null;
+    return ACTUAL;
+  }
+
+  function actual() { return ACTUAL; }
+
+  async function recientes(n) {
+    var c = cliente(); if (!c) return [];
+    var u = await usuario(); if (!u) return [];
+    var r = await c.from('sesiones').select('*')
+      .eq('user_id', u.id).eq('estado', 'terminada')
+      .order('fin', { ascending: false }).limit(n || 10);
+    if (r.error) { ULTIMO_ERROR = r.error.message; return []; }
+    return r.data || [];
+  }
+
+
+  /* ═══ ABRIR ═══
+     Deja una sesión en curso mientras el jugador entrena. Solo puede haber
+     una: la base lo impide con un índice único, así que si ya hay otra, se
+     devuelve esa en vez de fallar. */
+  async function abrir(opts) {
+    opts = opts || {};
+    ULTIMO_ERROR = null;
+    var c = cliente(); if (!c) { ULTIMO_ERROR = 'no hay conexión con el servidor'; return null; }
+    var u = await usuario(); if (!u) { ULTIMO_ERROR = 'no hay una sesión iniciada'; return null; }
+
+    var yaHay = await cargarActual();
+    if (yaHay) return yaHay;
+
+    var fila = {
+      user_id: u.id,
+      estado: 'en_curso',
+      tipo: opts.tipo || 'entrenamiento',
+      inicio: new Date().toISOString(),
+      lugar: opts.lugar || null,
+      areas: unirAreas(opts.areas),
+      duracion_min: opts.duracion_min || null,
+      foco_id: opts.foco_id || null,
+      origen: 'app'
+    };
+
+    var r = await c.from('sesiones').insert(fila).select('*').limit(1);
+    if (r.error) {
+      /* Carrera con otra pestaña: alguien la abrió primero */
+      if (/duplicate key|unique/i.test(r.error.message)) return await cargarActual();
+      ULTIMO_ERROR = r.error.message;
+      return null;
+    }
+    ACTUAL = (r.data && r.data[0]) || null;
+    return ACTUAL;
+  }
+
+
+  /* ═══ AGREGAR UN ÁREA SOBRE LA MARCHA ═══
+     Cuando el jugador guarda un drill, su categoría suma el área a la sesión
+     abierta. Así, al cerrar, se le pregunta la SSC de lo que de verdad tocó. */
+  async function sumarArea(area) {
+    if (!ACTUAL || !areaValida(area)) return ACTUAL;
+    if ((ACTUAL.areas || []).indexOf(area) !== -1) return ACTUAL;
+
+    var c = cliente(); if (!c) return ACTUAL;
+    var nuevas = unirAreas(ACTUAL.areas, [area]);
+    var r = await c.from('sesiones').update({ areas: nuevas })
+      .eq('id', ACTUAL.id).select('*').limit(1);
+    if (r.error) { ULTIMO_ERROR = r.error.message; return ACTUAL; }
+    ACTUAL = (r.data && r.data[0]) || ACTUAL;
+    return ACTUAL;
+  }
+
+
+  /* ═══ CERRAR ═══
+     Termina la sesión y guarda la SSC. Si la SSC falla, la sesión igual queda
+     cerrada: perder el registro de que entrenó sería peor que perder la SSC. */
+  async function cerrar(opts) {
+    opts = opts || {};
+    ULTIMO_ERROR = null;
+    var c = cliente(); if (!c) { ULTIMO_ERROR = 'no hay conexión con el servidor'; return null; }
+    var u = await usuario(); if (!u) { ULTIMO_ERROR = 'no hay una sesión iniciada'; return null; }
+
+    var s = ACTUAL || await cargarActual();
+    if (!s) { ULTIMO_ERROR = 'no hay ninguna sesión abierta'; return null; }
+
+    var malos = validarSSC(opts.ssc);
+    if (malos.length) { ULTIMO_ERROR = malos[0]; return null; }
+
+    var fin = new Date().toISOString();
+    var cambios = {
+      estado: 'terminada',
+      fin: fin,
+      duracion_min: opts.duracion_min || duracionReal(s.inicio, fin) || s.duracion_min || null,
+      notas: opts.notas || s.notas || null
+    };
+    if (opts.areas) cambios.areas = unirAreas(s.areas, opts.areas);
+
+    var r = await c.from('sesiones').update(cambios).eq('id', s.id).select('*').limit(1);
+    if (r.error) { ULTIMO_ERROR = r.error.message; return null; }
+    var cerrada = (r.data && r.data[0]) || null;
+    ACTUAL = null;
+
+    await guardarSSC(c, u, cerrada, opts.ssc);
+    return cerrada;
+  }
+
+  async function guardarSSC(c, u, sesion, valores) {
+    if (!valores || !sesion) return;
+    var filas = [];
+    Object.keys(valores).forEach(function (a) {
+      var v = valores[a];
+      if (v == null || v === '' || !areaValida(a)) return;
+      filas.push({
+        user_id: u.id,
+        sesion_id: sesion.id,
+        area: a,
+        valor: Number(v),
+        contexto: sesion.tipo || 'entrenamiento',
+        fecha: sesion.fin || new Date().toISOString()
+      });
+    });
+    if (!filas.length) return;
+    var r = await c.from('ssc_registros').insert(filas);
+    /* La sesión ya quedó cerrada. Si la SSC falla se avisa, pero no se
+       deshace nada: el registro de que entrenó vale más. */
+    if (r.error) ULTIMO_ERROR = 'La sesión quedó guardada, pero la SSC no: ' + r.error.message;
+  }
+
+
+  /* ═══ REGISTRAR UNA QUE YA PASÓ ═══
+     El camino de tres toques: cuándo, cuánto, y listo. Sin abrir ni cerrar.
+     Esto es lo que faltaba: hoy no hay forma de anotar que fuiste a la cancha
+     de práctica si no abriste un drill del catálogo. */
+  async function registrar(opts) {
+    opts = opts || {};
+    ULTIMO_ERROR = null;
+    var c = cliente(); if (!c) { ULTIMO_ERROR = 'no hay conexión con el servidor'; return null; }
+    var u = await usuario(); if (!u) { ULTIMO_ERROR = 'no hay una sesión iniciada'; return null; }
+
+    var malos = validarSSC(opts.ssc);
+    if (malos.length) { ULTIMO_ERROR = malos[0]; return null; }
+
+    var cuando = opts.fecha ? new Date(opts.fecha) : new Date();
+    if (isNaN(cuando.getTime())) { ULTIMO_ERROR = 'esa fecha no se entiende'; return null; }
+    if (cuando > new Date()) { ULTIMO_ERROR = 'esa sesión todavía no ocurre'; return null; }
+
+    var dur = opts.duracion_min ? Number(opts.duracion_min) : null;
+    if (dur != null && (!isFinite(dur) || dur <= 0 || dur > 600)) {
+      ULTIMO_ERROR = 'la duración tiene que estar entre 1 y 600 minutos'; return null;
+    }
+
+    var fila = {
+      user_id: u.id,
+      estado: 'terminada',
+      tipo: opts.tipo || 'entrenamiento',
+      inicio: cuando.toISOString(),
+      fin: cuando.toISOString(),
+      duracion_min: dur,
+      lugar: opts.lugar || null,
+      areas: unirAreas(opts.areas),
+      foco_id: opts.foco_id || null,
+      notas: opts.notas || null,
+      origen: 'registrada'
+    };
+
+    var r = await c.from('sesiones').insert(fila).select('*').limit(1);
+    if (r.error) { ULTIMO_ERROR = r.error.message; return null; }
+    var creada = (r.data && r.data[0]) || null;
+
+    await guardarSSC(c, u, creada, opts.ssc);
+    return creada;
+  }
+
+
+  /* ═══ CANCELAR ═══ El jugador abrió una sesión y no entrenó. No cuenta. */
+  async function cancelar() {
+    ULTIMO_ERROR = null;
+    var c = cliente(); if (!c) return false;
+    var s = ACTUAL || await cargarActual();
+    if (!s) return false;
+    var r = await c.from('sesiones')
+      .update({ estado: 'cancelada', fin: new Date().toISOString(), cuenta_racha: false })
+      .eq('id', s.id);
+    if (r.error) { ULTIMO_ERROR = r.error.message; return false; }
+    ACTUAL = null;
+    return true;
+  }
+
+
+  window.MGL_SESIONES = {
+    VERSION: VERSION,
+    AREAS: AREAS,
+    TIPOS: TIPOS,
+    LUGARES: LUGARES,
+    DURACIONES: DURACIONES,
+    UMBRAL_SSC: UMBRAL_SSC,
+
+    abrir: abrir,
+    actual: actual,
+    cargarActual: cargarActual,
+    sumarArea: sumarArea,
+    cerrar: cerrar,
+    registrar: registrar,
+    cancelar: cancelar,
+    recientes: recientes,
+    error: function () { return ULTIMO_ERROR; },
+
+    /* Puras, para poder probarlas sin base de datos */
+    _areaDeCategoria: areaDeCategoria,
+    _nombreDeArea: nombreDeArea,
+    _unirAreas: unirAreas,
+    _areasAPreguntar: areasAPreguntar,
+    _sscObligatoria: sscObligatoria,
+    _duracionReal: duracionReal,
+    _validarSSC: validarSSC
+  };
+
+  console.log('%c  ◆ MGL SESIONES v' + VERSION + ' — una sesión es una fila, los drills van adentro',
+              'color:#D4C5A9');
+})();

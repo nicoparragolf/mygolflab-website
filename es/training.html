@@ -13,6 +13,8 @@
      Si quieres que TODA la página siga exigiendo login, deja data-require; si debe ser pública, quítalo.
      La puerta del módulo de planificación se maneja abajo en getUserTier(): basta con tener un plan vigente. -->
 <script src="/js/auth-guard.js" data-require="login"></script>
+<script src="/js/mgl-sesiones.js"></script>
+<script src="/js/mgl-sesion-ui.js"></script>
 
 <!-- PDF export -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -348,6 +350,25 @@ header { position:fixed; top:0; left:0; right:0; z-index:1000; height:var(--nav-
     .nav-links a { font-size: 13.5px; letter-spacing: 0.02em; }
   }
 </style>
+<style>
+  /* La sesión abierta, visible desde el Training Lab: el jugador entrena acá,
+     así que acá tiene que poder cerrarla sin volver al dashboard. */
+  .mgl-bs{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    border-radius:13px;padding:13px 15px;margin-bottom:4px}
+  .mgl-bs.abierta{background:var(--c101a19,#101a19);border:1px solid var(--c25534d,#25534d)}
+  .mgl-bs.cerrada{background:var(--surface-1,#141414);border:1px solid var(--border,#242424)}
+  .mgl-bs .pt{width:8px;height:8px;border-radius:50%;background:var(--c2dd4bf,#2dd4bf);flex:none}
+  .mgl-bs .tx{font-size:13px;line-height:1.4}
+  .mgl-bs .tx b{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px}
+  .mgl-bs .tx span{color:var(--text-muted,#8a8a8a);font-size:12px;display:block;margin-top:2px}
+  .mgl-bs .bs{margin-left:auto;display:flex;gap:7px;flex-wrap:wrap}
+  .mgl-bs button{border-radius:9px;padding:9px 14px;cursor:pointer;border:none;
+    font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:12px;
+    letter-spacing:.07em;text-transform:uppercase}
+  .mgl-bs button.p{background:var(--c2dd4bf,#2dd4bf);color:var(--c07201d,#07201d)}
+  .mgl-bs button.s{background:transparent;color:var(--text-muted,#8a8a8a);
+    border:1px solid var(--border-strong,#2e2e2e)}
+</style>
 </head>
 <body>
 
@@ -390,6 +411,11 @@ header { position:fixed; top:0; left:0; right:0; z-index:1000; height:var(--nav-
       <div class="hero-stat"><div class="hero-stat-val">4.2<small>/5</small></div><div class="hero-stat-label">Índice de constancia</div></div>
     </div>
   </div></div>
+</section>
+
+<!-- BARRA DE LA SESIÓN · aparece si hay una abierta, o invita a empezar -->
+<section class="section" style="padding-top:0">
+  <div class="wrap"><div id="mglBarraSesion"></div></div>
 </section>
 
 <!-- BIBLIOTECA -->
@@ -1064,7 +1090,48 @@ const PREVIEW_FALLBACK = (()=>{
   document.getElementById('library').style.display='';
   renderLibrary();
   initPlanning();
+  pintarBarraSesion();
 })();
+
+/* ═══ LA SESIÓN, DESDE EL TRAINING LAB ═══ */
+async function pintarBarraSesion(){
+  const cont = document.getElementById('mglBarraSesion');
+  const M = window.MGL_SESIONES, UI = window.MGL_SESION_UI;
+  if(!cont || !M || !UI) return;
+
+  UI.alTerminar(function(){ pintarBarraSesion(); });
+
+  let s = null;
+  try { s = await M.cargarActual(); } catch(e){}
+
+  if(s){
+    const desde = s.inicio ? new Date(s.inicio) : null;
+    const hace = desde ? Math.max(1, Math.round((Date.now() - desde) / 60000)) : null;
+    cont.innerHTML =
+      '<div class="mgl-bs abierta"><span class="pt"></span>' +
+        '<div class="tx"><b>Tienes una sesión abierta</b>' +
+          '<span>' + (s.lugar ? s.lugar + ' · ' : '') +
+          (hace ? 'empezó hace ' + hace + ' min' : 'sin hora de inicio') + '</span></div>' +
+        '<div class="bs"><button class="p" id="bsCerrar">Cerrar sesión</button></div>' +
+      '</div>';
+    document.getElementById('bsCerrar').onclick = () => UI.cierre();
+  } else {
+    cont.innerHTML =
+      '<div class="mgl-bs cerrada">' +
+        '<div class="tx"><b>¿Vas a entrenar?</b>' +
+          '<span>Abre una sesión y los drills quedan registrados en ella.</span></div>' +
+        '<div class="bs"><button class="p" id="bsAbrir">Empezar</button>' +
+        '<button class="s" id="bsYa">Ya entrené</button></div>' +
+      '</div>';
+    document.getElementById('bsAbrir').onclick = () => UI.inicio();
+    document.getElementById('bsYa').onclick = () => UI.registro();
+  }
+
+  /* El dashboard manda acá con ?desde=hoy para empezar, o ?registrar=ssc */
+  const q = new URLSearchParams(location.search);
+  if(q.get('desde') === 'hoy' && !s){ UI.inicio(); history.replaceState(null,'',location.pathname); }
+  if(q.get('registrar') === 'ssc'){ UI.registro(); history.replaceState(null,'',location.pathname); }
+}
 </script>
 </body>
 </html>
