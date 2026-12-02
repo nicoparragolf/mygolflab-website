@@ -20,3 +20,13 @@ en git (HEAD), así que hay que correrla **antes** de hacer commit.
 `haceDias(n)`, relativas a hoy. Una prueba con fechas escritas a mano pasa hoy
 y falla mañana sin que nadie haya tocado el código, y eso es peor que no
 tenerla: hace desconfiar de las que sí sirven.
+
+    node pruebas/acceso.js              # el control de acceso, en un navegador
+
+`acceso.js` necesita el sitio servido en el puerto 8099. Desde la raíz:
+
+    python3 -m http.server 8099 &
+    node pruebas/acceso.js
+
+Las páginas de `pruebas/acceso/` simulan la base de datos con parámetros en la
+dirección, así se puede comprobar a quién deja entrar sin tocar datos reales.
