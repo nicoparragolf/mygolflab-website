@@ -276,9 +276,9 @@
     if (!t) { ULTIMO_ERROR = 'MGL_TAX no está cargada'; return null; }
 
     var c = cliente();
-    if (!c) { ULTIMO_ERROR = 'Supabase no disponible'; return null; }
+    if (!c) { ULTIMO_ERROR = 'no hay conexión con el servidor'; return null; }
     var u = await usuario();
-    if (!u) { ULTIMO_ERROR = 'Sin sesión iniciada'; return null; }
+    if (!u) { ULTIMO_ERROR = 'no hay una sesión iniciada'; return null; }
 
     var analisis = await leerAnalisis(c, u, opts.ventana || VENTANA);
     var foco = await leerFocoEnCurso(c, u);
@@ -364,9 +364,9 @@
     if (!t || !t.esFalla(falla)) { ULTIMO_ERROR = 'Esa falla no está en el catálogo'; return null; }
 
     var c = cliente();
-    if (!c) { ULTIMO_ERROR = 'Supabase no disponible'; return null; }
+    if (!c) { ULTIMO_ERROR = 'no hay conexión con el servidor'; return null; }
     var u = await usuario();
-    if (!u) { ULTIMO_ERROR = 'Sin sesión iniciada'; return null; }
+    if (!u) { ULTIMO_ERROR = 'no hay una sesión iniciada'; return null; }
 
     var actualFoco = await leerFocoEnCurso(c, u);
     if (actualFoco && actualFoco.falla === falla) return FOCO || enriquecer(actualFoco, null, []);

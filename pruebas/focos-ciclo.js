@@ -36,7 +36,7 @@ function crearBase(analisis) {
         const fila = Object.assign({
           id: 'f' + (++seq), creado: new Date().toISOString(),
           actualizado: new Date().toISOString(),
-          fecha_inicio: new Date(Date.now() + (seq * 1000)).toISOString(),
+          fecha_inicio: new Date(Date.now() - 30 * DIA + (seq * 1000)).toISOString(),
           fecha_cierre: null, estado: 'en_curso', analisis_contados: 0
         }, q._payload);
         /* la regla del índice único */
@@ -68,9 +68,19 @@ function crearBase(analisis) {
 function m(id, nivel, valor, distancia, lado) {
   return { id, nivel, valor, distancia, lado: lado === undefined ? null : lado };
 }
-function an(fecha, metricas, fallas) {
+/* Fechas SIEMPRE relativas a hoy. Con fechas fijas la prueba pasa un día y
+   falla al siguiente, porque el foco se crea con la fecha de hoy y los
+   análisis quedan antes de su inicio. */
+const DIA = 86400000;
+function haceDias(n, hora) {
+  const d = new Date(Date.now() - n * DIA);
+  if (hora != null) d.setHours(hora, 0, 0, 0);
+  return d.toISOString();
+}
+let nAn = 0;
+function an(dias, metricas, fallas, hora) {
   return {
-    id: 'a' + fecha.slice(0, 10), created_at: fecha, user_id: 'u1', metricas,
+    id: 'a' + (++nAn), created_at: haceDias(dias, hora), user_id: 'u1', metricas,
     swing_findings: (fallas || []).map((f, i) => ({ falla: f, severidad: 'media', titulo: f, orden: i }))
   };
 }
@@ -93,7 +103,7 @@ function cargar(base) {
 console.log('\n── 1 · primer análisis: se elige y se guarda un foco ──');
 {
   const base = crearBase([
-    an('2026-12-01T10:00:00Z',
+    an(10,
        [m('early_extension', 'fuera', 9, 0.4, 'alto'), m('manos_afuera_bajada', 'fuera', 7, 2.5, 'alto')],
        ['over_the_top', 'early_extension'])
   ]);
@@ -113,13 +123,13 @@ console.log('\n── 1 · primer análisis: se elige y se guarda un foco ──
 console.log('\n── 2 · el foco NO cambia aunque el Coach cambie de opinión ──');
 {
   const base = crearBase([
-    an('2026-12-01T10:00:00Z', [m('early_extension', 'fuera', 9, 0.4, 'alto')], ['early_extension'])
+    an(10, [m('early_extension', 'fuera', 9, 0.4, 'alto')], ['early_extension'])
   ]);
   const F = cargar(base);
   await F.sincronizar();
   /* llega un análisis nuevo donde el Coach ve otra cosa, mucho peor */
   base._tablas.swing_analyses.unshift(
-    an('2026-12-02T10:00:00Z',
+    an(6,
        [m('early_extension', 'fuera', 8, 0.3, 'alto'), m('sway_top', 'fuera', 20, 3.0, 'alto')],
        ['sway', 'early_extension']));
   const f2 = await F.sincronizar();
@@ -132,17 +142,16 @@ console.log('\n── 2 · el foco NO cambia aunque el Coach cambie de opinión 
 console.log('\n── 3 · tres análisis en rango en días distintos: se cierra y pasa al siguiente ──');
 {
   const base = crearBase([
-    an('2026-12-01T10:00:00Z',
+    an(10,
        [m('early_extension', 'fuera', 9, 0.4, 'alto'), m('manos_afuera_bajada', 'fuera', 7, 2.5, 'alto')],
        ['early_extension', 'over_the_top'])
   ]);
   const F = cargar(base);
   await F.sincronizar();
 
-  ['2026-12-02', '2026-12-03', '2026-12-04'].forEach(d => {
+  [6, 4, 2].forEach(d => {
     base._tablas.swing_analyses.unshift(
-      an(d + 'T10:00:00Z',
-         [m('early_extension', 'ok', 2, 0), m('manos_afuera_bajada', 'fuera', 7, 2.5, 'alto')],
+      an(d, [m('early_extension', 'ok', 2, 0), m('manos_afuera_bajada', 'fuera', 7, 2.5, 'alto')],
          ['over_the_top']));
   });
 
@@ -160,13 +169,14 @@ console.log('\n── 3 · tres análisis en rango en días distintos: se cierra
 console.log('\n── 4 · tres en rango el mismo día NO cierran ──');
 {
   const base = crearBase([
-    an('2026-12-01T10:00:00Z', [m('early_extension', 'fuera', 9, 0.4, 'alto')], ['early_extension'])
+    an(10, [m('early_extension', 'fuera', 9, 0.4, 'alto')], ['early_extension'])
   ]);
   const F = cargar(base);
   await F.sincronizar();
-  ['12:00', '13:00', '14:00'].forEach(h => {
+  /* tres videos del MISMO día, a horas distintas */
+  [9, 12, 15].forEach(h => {
     base._tablas.swing_analyses.unshift(
-      an('2026-12-02T' + h + ':00Z', [m('early_extension', 'ok', 2, 0)], []));
+      an(2, [m('early_extension', 'ok', 2, 0)], [], h));
   });
   const f = await F.sincronizar();
   ok('sigue en curso', base._tablas.swing_focos[0].estado === 'en_curso');
@@ -177,16 +187,16 @@ console.log('\n── 4 · tres en rango el mismo día NO cierran ──');
 console.log('\n── 5 · una falla sin rango se queda abierta y lo dice ──');
 {
   const base = crearBase([
-    an('2026-12-01T10:00:00Z', [m('radio_temprano', 'sin_rango', 0.3, null)], ['casting'])
+    an(10, [m('radio_temprano', 'sin_rango', 0.3, null)], ['casting'])
   ]);
   const F = cargar(base);
   const f = await F.sincronizar();
   ok('igual abre el foco', f && f.falla === 'casting', f && f.falla);
   ok('marcado como sin rango', f && f.sin_rango === true);
   ok('no se cierra ni con 5 análisis más', await (async () => {
-    for (let d = 2; d <= 6; d++)
+    for (let d = 8; d >= 1; d--)
       base._tablas.swing_analyses.unshift(
-        an('2026-12-0' + d + 'T10:00:00Z', [m('radio_temprano', 'sin_rango', 0.1, null)], []));
+        an(d, [m('radio_temprano', 'sin_rango', 0.1, null)], []));
     await F.sincronizar();
     return base._tablas.swing_focos[0].estado === 'en_curso';
   })());
@@ -195,7 +205,7 @@ console.log('\n── 5 · una falla sin rango se queda abierta y lo dice ──
 console.log('\n── 6 · el jugador cambia de foco a mano ──');
 {
   const base = crearBase([
-    an('2026-12-01T10:00:00Z',
+    an(10,
        [m('early_extension', 'fuera', 9, 0.4, 'alto'), m('manos_afuera_bajada', 'fuera', 7, 2.5, 'alto')],
        ['early_extension', 'over_the_top'])
   ]);
@@ -223,10 +233,10 @@ console.log('\n── 7 · casos de borde ──');
   const F1 = cargar(crearBase([]));
   ok('sin análisis no abre nada', (await F1.sincronizar()) === null);
 
-  const F2 = cargar(crearBase([an('2026-12-01T10:00:00Z', [], [])]));
+  const F2 = cargar(crearBase([an(10, [], [])]));
   ok('análisis sin fallas no abre nada', (await F2.sincronizar()) === null);
 
-  const F3 = cargar(crearBase([an('2026-12-01T10:00:00Z', [], ['early_extension'])]));
+  const F3 = cargar(crearBase([an(10, [], ['early_extension'])]));
   ok('rechaza cambiar a una falla inventada', (await F3.cambiar('no_existe')) === null);
   ok('y explica por qué', /catálogo/.test(F3.error() || ''), F3.error());
 }

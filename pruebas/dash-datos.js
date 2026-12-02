@@ -1,0 +1,207 @@
+/* Prueba la capa de datos del dashboard sin base de datos. */
+const fs = require('fs');
+const vm = require('vm');
+
+const sandbox = { console: { log(){}, warn(){}, error(){} }, window: {}, navigator: { userAgent: 'node' } };
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync('./js/taxonomy.js', 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync('./js/mgl-swing-motor.js', 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync('./js/mgl-dash-datos.js', 'utf8'), sandbox);
+
+const D = sandbox.window.MGL_DASH;
+const U = sandbox.window.MGL_MOTOR.umbrales;
+
+let pasaron = 0, fallaron = 0;
+function ok(n, c, d) { if (c) { pasaron++; console.log('  ✅ ' + n); } else { fallaron++; console.log('  ❌ ' + n + (d ? '  → ' + d : '')); } }
+
+const DIA = 86400000;
+function haceDias(n) { return new Date(Date.now() - n * DIA).toISOString(); }
+function sesion(dias) { return { estado: 'terminada', fin: haceDias(dias), creado: haceDias(dias) }; }
+function reg(area, valor, dias) { return { area, valor, fecha: haceDias(dias), contexto: 'entrenamiento' }; }
+function met(id, nivel, valor, lado) { return { id, nivel, valor, lado: lado || null }; }
+function an(dias, metricas, fallas) {
+  return { id: 'a' + dias, created_at: haceDias(dias), metricas,
+           swing_findings: (fallas || []).map((f, i) => ({ falla: f, severidad: 'media', titulo: f, orden: i })) };
+}
+
+console.log('\n── 1 · la racha de semanas ──');
+{
+  ok('sin sesiones, racha 0', D._rachaSemanas([]) === 0);
+  ok('una sesión esta semana, racha 1', D._rachaSemanas([sesion(1)]) === 1,
+     String(D._rachaSemanas([sesion(1)])));
+  /* tres semanas seguidas: hoy, hace 8 y hace 15 días */
+  const tres = D._rachaSemanas([sesion(1), sesion(8), sesion(15)]);
+  ok('tres semanas seguidas dan 3 o más', tres >= 3, String(tres));
+  /* un hueco de dos semanas corta la racha */
+  const corte = D._rachaSemanas([sesion(1), sesion(22)]);
+  ok('un hueco corta la racha', corte === 1, String(corte));
+  /* esta semana sin sesión no rompe lo anterior */
+  const sinHoy = D._rachaSemanas([sesion(9), sesion(16)]);
+  ok('la semana en curso vacía no castiga', sinHoy >= 2, String(sinHoy));
+  ok('dos sesiones la misma semana cuentan como una', D._rachaSemanas([sesion(1), sesion(2)]) === 1);
+}
+
+console.log('\n── 2 · la SSC y su ponderación ──');
+{
+  ok('sin registros devuelve null', D._sscDeArea([], 'driving') === null);
+  /* lo reciente pesa más: un 9 de hoy contra un 5 de hace 20 días */
+  const r = D._sscDeArea([reg('driving', 9, 0), reg('driving', 5, 20)], 'driving');
+  ok('lo reciente pesa más que lo viejo', r.valor > 8, JSON.stringify(r));
+  /* fuera de la ventana de 6 semanas no entra */
+  const fuera = D._sscDeArea([reg('driving', 9, 0), reg('driving', 1, 70)], 'driving');
+  ok('lo de hace 70 días queda fuera de la ventana', fuera.registros === 1, JSON.stringify(fuera));
+  /* la vida media: a los 10 días pesa la mitad */
+  const mitad = D._sscDeArea([reg('putt', 10, 0), reg('putt', 0, 10)], 'putt');
+  ok('a los 10 días un registro pesa la mitad (da ~6.7)',
+     Math.abs(mitad.valor - 6.7) < 0.2, String(mitad.valor));
+  ok('no mezcla áreas', D._sscDeArea([reg('putt', 9, 0)], 'driving') === null);
+}
+
+console.log('\n── 3 · la SSC armada para la pantalla ──');
+{
+  const vacia = D._construirSSC([]);
+  ok('sin datos: hay_datos false', vacia.hay_datos === false);
+  ok('las 4 áreas existen igual', Object.keys(vacia.areas).length === 4);
+  ok('cada una con valor null', vacia.areas.driving.valor === null);
+  ok('sin flecha cuando no hay con qué comparar', vacia.areas.driving.tendencia === null);
+  ok('el umbral es 7', vacia.umbral === 7);
+
+  const llena = D._construirSSC([reg('driving', 8, 1), reg('driving', 8, 3), reg('corto', 5, 2)]);
+  ok('con datos: hay_datos true', llena.hay_datos === true);
+  ok('driving sobre el umbral', llena.areas.driving.estado === 'sobre_umbral',
+     JSON.stringify(llena.areas.driving));
+  ok('corto bajo el umbral', llena.areas.corto.estado === 'bajo_umbral');
+  ok('putt sigue sin datos', llena.areas.putt.estado === 'sin_datos');
+}
+
+console.log('\n── 4 · la línea del swing ──');
+{
+  ok('sin foco no hay línea', D._lineaDelSwing(null, []) === null);
+  ok('foco sin medición no da línea',
+     D._lineaDelSwing({ falla: 'x', medicion: null }, [an(1, [], [])]) === null);
+
+  const foco = { falla: 'early_extension', tecnico: 'Early extension',
+                 simple: 'Tus caderas se acercan a la pelota', medicion: 'early_extension' };
+  const spec = U['early_extension'];
+
+  /* de muy fuera de rango a casi dentro = mejoró */
+  const mejor = D._lineaDelSwing(foco, [
+    an(1,  [met('early_extension', 'fuera', spec.ok[1] + 1, 'alto')], []),
+    an(30, [met('early_extension', 'fuera', spec.ok[1] + 8, 'alto')], [])
+  ]);
+  ok('detecta que mejoró', mejor && mejor.mejoro === true, JSON.stringify(mejor && mejor.mejoro));
+  ok('trae el valor de antes y el de ahora',
+     mejor.valor_anterior === spec.ok[1] + 8 && mejor.valor_actual === spec.ok[1] + 1);
+
+  /* al revés = empeoró */
+  const peor = D._lineaDelSwing(foco, [
+    an(1,  [met('early_extension', 'fuera', spec.ok[1] + 8, 'alto')], []),
+    an(30, [met('early_extension', 'fuera', spec.ok[1] + 1, 'alto')], [])
+  ]);
+  ok('detecta que empeoró', peor.mejoro === false);
+
+  /* un solo análisis: no se puede comparar */
+  const solo = D._lineaDelSwing(foco, [an(1, [met('early_extension', 'fuera', 9, 'alto')], [])]);
+  ok('con un solo análisis no afirma nada', solo.mejoro === null, String(solo.mejoro));
+
+  /* los no evaluables se saltan */
+  const salta = D._lineaDelSwing(foco, [
+    an(1, [met('early_extension', 'no_evaluable', null)], []),
+    an(5, [met('early_extension', 'fuera', 9, 'alto')], [])
+  ]);
+  ok('salta el análisis no evaluable', salta.mediciones === 1, String(salta.mediciones));
+
+  /* sin rango definido no se dibuja pista ni se afirma mejora */
+  const focoSinRango = { falla: 'casting', tecnico: 'Casting', simple: '', medicion: 'radio_temprano' };
+  const sr = D._lineaDelSwing(focoSinRango, [
+    an(1,  [met('radio_temprano', 'sin_rango', 0.2)], []),
+    an(20, [met('radio_temprano', 'sin_rango', 0.4)], [])
+  ]);
+  ok('sin rango: la línea existe pero sin pista', sr && sr.pista === null, JSON.stringify(sr && sr.pista));
+  ok('y no afirma si mejoró', sr.mejoro === null, String(sr.mejoro));
+}
+
+console.log('\n── 5 · la escala de la pista ──');
+{
+  const p = D._escalaDePista({ ok: [0, 5] }, [12, 3]);
+  ok('todo cae dentro de 0 a 100',
+     [p.ok_desde, p.ok_hasta, p.anterior, p.actual].every(v => v >= 0 && v <= 100), JSON.stringify(p));
+  ok('la zona buena empieza antes de terminar', p.ok_desde < p.ok_hasta);
+  ok('el valor de antes (12) queda a la derecha del de ahora (3)', p.anterior > p.actual);
+  ok('el valor dentro del rango cae dentro de la zona buena',
+     p.actual >= p.ok_desde && p.actual <= p.ok_hasta, JSON.stringify(p));
+
+  const unSolo = D._escalaDePista({ ok: [0, 5] }, [null, 9]);
+  ok('con un solo valor no inventa el otro marcador', unSolo.anterior === null);
+}
+
+console.log('\n── 6 · tu primera semana ──');
+{
+  const cero = D._primeraSemana({ perfil_completo: false, n_analisis: 0, foco: null, n_sesiones: 0, n_ssc: 0 });
+  ok('día 1: 0 de 5', cero.hechos === 0 && cero.total === 5);
+  ok('cinco pasos, en orden', cero.pasos.length === 5 && /perfil/i.test(cero.pasos[0].t));
+
+  const medio = D._primeraSemana({ perfil_completo: true, n_analisis: 1, foco: { falla: 'x' }, n_sesiones: 0, n_ssc: 0 });
+  ok('con perfil, swing y foco: 3 de 5', medio.hechos === 3, String(medio.hechos));
+
+  const todo = D._primeraSemana({ perfil_completo: true, n_analisis: 2, foco: { falla: 'x' }, n_sesiones: 1, n_ssc: 3 });
+  ok('completada: el bloque desaparece', todo === null);
+}
+
+console.log('\n── 7 · la pila de tarjetas ──');
+{
+  const sinNada = D._construirTarjetas({ foco: null, linea: null, sesiones_desde_analisis: 0, sesiones_para_chequeo: 6 });
+  ok('sin datos no hay tarjetas', sinNada.length === 0);
+
+  /* dorada: la medición mejoró */
+  const dorada = D._construirTarjetas({
+    foco: { falla: 'early_extension' },
+    linea: { mejoro: true, mediciones: 3, falla: 'early_extension', tecnico: 'Early extension',
+             simple: 'Tus caderas', fecha_actual: haceDias(1), fecha_anterior: haceDias(20) },
+    sesiones_desde_analisis: 0, sesiones_para_chequeo: 6
+  });
+  ok('aparece la informativa dorada', dorada.length === 1 && dorada[0].color === 'dorado');
+  ok('es informativa, no accionable', dorada[0].tipo === 'informativa');
+  ok('trae una acción para ver la comparación', dorada[0].acciones.length === 1);
+
+  /* teal: el chequeo dispara por sesiones */
+  const base = { foco: { falla: 'early_extension' }, linea: null, sesiones_para_chequeo: 6,
+                 fecha_ultimo_analisis: haceDias(30) };
+  ok('con 5 sesiones todavía no dispara',
+     D._construirTarjetas(Object.assign({}, base, { sesiones_desde_analisis: 5 })).length === 0);
+  const teal = D._construirTarjetas(Object.assign({}, base, { sesiones_desde_analisis: 6 }));
+  ok('con 6 sesiones aparece el chequeo', teal.length === 1 && teal[0].color === 'teal');
+  ok('el texto habla de sesiones, no de semanas',
+     /sesiones/.test(teal[0].titulo) && !/semanas/.test(teal[0].titulo), teal[0].titulo);
+  ok('ofrece grabar swing y otro drill', teal[0].acciones.length === 2);
+
+  /* las dos juntas: la dorada va primero y solo hay una accionable */
+  const dos = D._construirTarjetas({
+    foco: { falla: 'early_extension' },
+    linea: { mejoro: true, mediciones: 3, falla: 'early_extension', tecnico: 'Early extension',
+             simple: 'x', fecha_actual: haceDias(1), fecha_anterior: haceDias(20) },
+    sesiones_desde_analisis: 9, sesiones_para_chequeo: 6, fecha_ultimo_analisis: haceDias(30)
+  });
+  ok('las dos entran a la pila', dos.length === 2, String(dos.length));
+  ok('la accionable va primero, como en el mockup (3→2→1)',
+     dos[0].tipo === 'accionable' && dos[1].tipo === 'informativa',
+     dos.map(t => t.tipo).join(' → '));
+  ok('una sola accionable viva',
+     dos.filter(t => t.tipo === 'accionable').length === 1);
+  ok('cada tarjeta trae una clave estable para recordar que se cerró',
+     dos.every(t => typeof t.clave === 'string' && t.clave.length > 5));
+}
+
+console.log('\n── 8 · el texto de "hace cuánto" ──');
+{
+  ok('hoy', D._haceCuanto(haceDias(0)) === 'hoy', D._haceCuanto(haceDias(0)));
+  ok('ayer', D._haceCuanto(haceDias(1)) === 'ayer');
+  ok('hace 4 días', D._haceCuanto(haceDias(4)) === 'hace 4 días');
+  ok('hace 1 semana', D._haceCuanto(haceDias(8)) === 'hace 1 semana');
+  ok('hace 3 semanas', D._haceCuanto(haceDias(22)) === 'hace 3 semanas');
+  ok('sin fecha devuelve null', D._haceCuanto(null) === null);
+}
+
+console.log('\n════════════════════════════════════════');
+console.log(pasaron + ' pasaron · ' + fallaron + ' fallaron');
+process.exit(fallaron ? 1 : 0);
