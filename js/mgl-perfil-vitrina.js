@@ -152,6 +152,81 @@
     + '.mgv-eb i{display:block;height:100%;background:var(--teal);border-radius:3px}'
 
     /* menú */
+    /* mi plan */
+    + '.mgv-plancab{display:flex;align-items:center;gap:11px;flex-wrap:wrap;margin-top:18px}'
+    + '.mgv-plancab .nom{font-family:"Barlow Condensed",sans-serif;font-weight:700;'
+    + 'font-size:24px;letter-spacing:.02em}'
+    + '.mgv-plancab .on{font-family:"Barlow Condensed",sans-serif;font-weight:600;'
+    + 'font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#07100f;'
+    + 'background:var(--teal);border-radius:20px;padding:4px 11px}'
+    + '.mgv-plancab .off{font-family:"Barlow Condensed",sans-serif;font-weight:600;'
+    + 'font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;'
+    + 'color:var(--text-muted);border:1px solid var(--border-mid);border-radius:20px;'
+    + 'padding:3px 11px}'
+    + '.mgv-plandat{display:flex;gap:42px;flex-wrap:wrap;margin-top:16px;'
+    + 'background:var(--bg-card);border:1px solid var(--border);border-radius:14px;'
+    + 'padding:18px 22px}'
+    + '.mgv-plandat .t{font-family:"Barlow Condensed",sans-serif;font-weight:600;'
+    + 'font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-muted)}'
+    + '.mgv-plandat .v{font-family:"Barlow Condensed",sans-serif;font-weight:700;'
+    + 'font-size:22px;margin-top:3px}'
+    + '.mgv-planes{display:grid;grid-template-columns:1fr 1fr;gap:12px}'
+    + '@media (max-width:620px){.mgv-planes{grid-template-columns:1fr}'
+    + '.mgv-plandat{gap:24px}}'
+    + '.mgv-plan1{background:var(--bg-card);border:1px solid var(--border);'
+    + 'border-radius:16px;padding:20px 22px 22px}'
+    + '.mgv-plan1.mio{border-color:var(--teal-mid);background:var(--teal-dim)}'
+    + '.mgv-plan1 .n{font-family:"Barlow Condensed",sans-serif;font-weight:700;'
+    + 'font-size:20px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}'
+    + '.mgv-plan1 .n .mio{font-size:10px;font-weight:600;letter-spacing:.14em;'
+    + 'text-transform:uppercase;color:var(--teal);border:1px solid var(--teal-mid);'
+    + 'border-radius:20px;padding:2px 9px}'
+    + '.mgv-plan1 .pr{font-family:"Barlow Condensed",sans-serif;font-weight:700;'
+    + 'font-size:30px;margin-top:4px}'
+    + '.mgv-plan1 .pr span{font-family:"Barlow",sans-serif;font-weight:400;'
+    + 'font-size:13px;color:var(--text-muted);margin-left:7px}'
+    + '.mgv-plan1 ul{margin:13px 0 0;padding-left:17px;font-size:14px;'
+    + 'color:var(--text-soft,#b4b4b4);line-height:1.8}'
+
+    /* ayuda */
+    + '.mgv-ayu{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:18px;'
+    + 'background:var(--teal-dim);border:1px solid var(--teal-mid);border-radius:16px;'
+    + 'padding:22px 24px}'
+    + '.mgv-ayu .tx{flex:1;min-width:260px}'
+    + '.mgv-ayu .t{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:21px}'
+    + '.mgv-ayu p{margin:6px 0 0;font-size:14.5px;color:var(--text-soft,#b4b4b4);line-height:1.6}'
+    + '.mgv-guia{display:flex;align-items:center;gap:16px;margin-top:13px;'
+    + 'background:var(--bg-card);border:1px solid var(--border);border-radius:14px;'
+    + 'padding:18px 22px;text-decoration:none;color:var(--text)}'
+    + '.mgv-guia:hover{background:var(--bg-elevated)}'
+    + '.mgv-guia .tx{flex:1}'
+    + '.mgv-guia .t{display:block;font-family:"Barlow Condensed",sans-serif;'
+    + 'font-weight:700;font-size:18px}'
+    + '.mgv-guia .d{display:block;font-size:13.5px;color:var(--text-muted);'
+    + 'margin-top:3px;line-height:1.55}'
+    + '.mgv-guia .ch{color:var(--text-muted);font-size:18px}'
+    + '.mgv-faq{background:var(--bg-card);border:1px solid var(--border);'
+    + 'border-radius:14px;overflow:hidden}'
+    + '.mgv-faq .f{padding:16px 22px;border-top:1px solid rgba(255,255,255,.055)}'
+    + '.mgv-faq .f:first-child{border-top:none}'
+    + '.mgv-faq .f .t{font-size:15.5px;font-weight:600}'
+    + '.mgv-faq .f p{margin:4px 0 0;font-size:14px;color:var(--text-muted);line-height:1.6}'
+
+    /* el referido y el pie */
+    + '.mgv-ref{margin-top:30px;border:1px solid var(--teal-mid,#2a5f58);border-radius:16px;'
+    + 'padding:24px 26px;background:linear-gradient(90deg,'
+    + 'rgba(var(--r45_212_191,45,212,191),0.09),rgba(var(--r45_212_191,45,212,191),0.02))}'
+    + '.mgv-ref .ojo{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:11.5px;'
+    + 'letter-spacing:.16em;text-transform:uppercase;color:var(--teal)}'
+    + '.mgv-ref .tit{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:25px;'
+    + 'line-height:1.15;margin-top:6px}'
+    + '.mgv-ref p{margin:7px 0 0;font-size:14.5px;color:var(--text-soft,#b4b4b4);line-height:1.6}'
+    + '.mgv-ref .bot{display:flex;gap:10px;margin-top:17px;flex-wrap:wrap}'
+    + '.mgv-pie{display:flex;gap:26px;margin-top:34px;padding-top:20px;'
+    + 'border-top:1px solid var(--border)}'
+    + '.mgv-pie a{font-size:13.5px;color:var(--text-muted);text-decoration:none}'
+    + '.mgv-pie a:hover{color:var(--text)}'
+
     + '.mgv-men{margin-top:26px;background:var(--bg-card);border:1px solid var(--border);'
     + 'border-radius:14px;overflow:hidden}'
     + '.mgv-mi{display:flex;align-items:center;gap:11px;padding:15px 14px;border-top:1px solid var(--border);'
@@ -249,14 +324,17 @@
             ? '<div class="mgv-desde">Miembro desde ' + esc(d.miembro_desde) + '</div>' : '')
       +   '<span class="mgv-plan">' + esc(nombrePlan(p.plan)) + '</span>'
       + '</div>'
-      + '<button class="mgv-eng" id="mgvEng" aria-label="Configuración">&#9881;</button>'
+      /* El engranaje abría #ajustes, que era el mismo menú de la GM otra vez. */
       + '</div>';
   }
 
   function duo(d) {
     return '<div class="mgv-duo">' + d.tarjetas.map(function (t) {
+      /* 2026-12-03 · Vacío es un guión, nunca un cero. Mismo principio que
+         la SSC en Hoy: un cero dice fracaso, un guión dice todavía no. */
       return '<a class="mgv-t" href="' + t.ruta + '">'
-        + '<div class="n' + (t.valor ? '' : ' cero') + '">' + t.valor + '</div>'
+        + '<div class="n' + (t.valor ? '' : ' cero') + '">'
+        + (t.valor ? t.valor : '&mdash;') + '</div>'
         + '<div class="w">' + esc(t.arriba) + '<br>' + esc(t.abajo)
         + (t.llama ? ' <span class="mgv-fuego">&#9650;</span>' : '') + '</div>'
         + '<div class="ch">&rsaquo;</div></a>';
@@ -292,25 +370,10 @@
       + '</div>';
   }
 
-  function bloqueMejor(d) {
-    var clave = S.ventana === 'mes' ? 'mes' : (S.ventana === 'tres' ? 'tres' : 'siempre');
-    var lista = d.lo_mejor[clave];
+  /* bloqueMejor() se retiró el 2026-12-03: mostraba los mismos cuatro
+     números que bloqueRecords una fila más abajo. */
 
-    return '<div class="mgv-b">'
-      + '<div class="mgv-bh"><div class="mgv-bt">Lo mejor tuyo</div>'
-      +   '<div class="mgv-tabs" id="mgvTabs">'
-      +     '<button data-v="mes"' + (clave === 'mes' ? ' class="on"' : '') + '>1M</button>'
-      +     '<button data-v="tres"' + (clave === 'tres' ? ' class="on"' : '') + '>3M</button>'
-      +     '<button data-v="siempre"' + (clave === 'siempre' ? ' class="on"' : '') + '>Siempre</button>'
-      +   '</div></div>'
-      + '<div class="mgv-mej">' + lista.map(function (m) {
-          return '<div class="mgv-m' + (m.valor == null ? ' vacia' : '') + '">'
-            + '<div class="n">' + (m.valor == null ? '&mdash;' : m.valor) + '</div>'
-            + '<div class="w">' + esc(m.arriba) + '<br>' + esc(m.abajo) + '</div></div>';
-        }).join('') + '</div></div>';
-  }
-
-  function bloqueRecords(d) {
+    function bloqueRecords(d) {
     return '<div class="mgv-b">'
       + '<div class="mgv-bh"><div class="mgv-bt">Tus récords</div></div>'
       + '<div class="mgv-rec">' + d.records.map(function (r) {
@@ -326,27 +389,12 @@
         }).join('') + '</div></div>';
   }
 
-  function bloqueEntrenas(d) {
-    var e = d.entrenas;
-    if (e.vacio) {
-      return '<div class="mgv-b">'
-        + '<div class="mgv-bh"><div class="mgv-bt">En qué entrenas</div></div>'
-        + '<div class="mgv-caja"><p>Cuando cierres una sesión y marques qué áreas '
-        + 'trabajaste, acá queda el reparto.</p>'
-        + '<a class="mgv-cta" href="/es/training.html">Ir a entrenar</a></div></div>';
-    }
-    return '<div class="mgv-b">'
-      + '<div class="mgv-bh"><div class="mgv-bt">En qué entrenas</div>'
-      +   '<div class="mgv-bc">' + esc(e.rotulo) + '</div></div>'
-      + '<div class="mgv-ent">' + e.filas.map(function (f) {
-          return '<div class="mgv-e"><div class="mgv-eh">' + esc(f.nombre)
-            + '<b>' + f.valor + '</b></div>'
-            + '<div class="mgv-eb"><i style="width:' + Math.round(f.parte * 100) + '%"></i></div>'
-            + '</div>';
-        }).join('') + '</div></div>';
-  }
+  /* bloqueEntrenas() se retiró el 2026-12-03: repartía esfuerzo, no
+     progreso, y las cuatro áreas con su SSC ya están en Hoy. Su rótulo
+     además sumaba pares área-sesión, así que decía "19 áreas trabajadas"
+     cuando sólo existen 4. */
 
-  /* `url` manda a otra página; sin `url`, es una sección de este mismo perfil.
+    /* `url` manda a otra página; sin `url`, es una sección de este mismo perfil.
      Mi progreso es la línea de tiempo (es/logbook.html). Salió de esta lista:
      contenido, no configuración. */
   var MENU = [
@@ -359,12 +407,39 @@
     { id: 'cuenta',     t: 'Borrar mi cuenta' }
   ];
 
+  /* La lista completa de secciones. Vive acá porque las secciones son de
+     esta página; el menú de la GM sólo lleva un atajo a tres de ellas. */
   function menu() {
     return '<div class="mgv-men">' + MENU.map(function (m) {
       return '<a class="mgv-mi" href="' + (m.url || '#' + m.id) + '">'
         + '<div class="d">&#9671;</div><div class="t">' + esc(m.t) + '</div>'
         + '<div class="ch">&rsaquo;</div></a>';
     }).join('') + '</div>';
+  }
+
+  /* 2026-12-03 · Un mes para los dos: el amigo que no se habría suscrito no
+     cuesta nada, así que premiar a los dos duplica el incentivo sin duplicar
+     el costo real. Vive sólo acá y no en el menú de la GM: dos lugares para
+     lo mismo es justo lo que se vino sacando de esta pantalla. */
+  function bloqueReferido() {
+    return '<div class="mgv-ref">'
+      + '<div class="ojo">Refiere a un amigo</div>'
+      + '<div class="tit">Un mes gratis para los dos</div>'
+      + '<p>Por cada amigo que se suscriba, él gana un mes y tú ganas otro. Sin tope.</p>'
+      + '<div class="bot">'
+      +   '<button type="button" class="mgv-cta" id="mgvRefEnlace">Compartir mi enlace</button>'
+      +   '<button type="button" class="mgv-cta2" id="mgvRefContactos">Invitar contactos</button>'
+      + '</div></div>';
+  }
+
+  /* Apariencia y Borrar mi cuenta no están en el menú de la GM, así que sin
+     esto se quedarían sin puerta. No es el cuadro de antes de vuelta: aquel
+     repetía las cinco entradas del menú, éste tiene sólo las que no están. */
+  function pie() {
+    return '<div class="mgv-pie">'
+      + '<a href="#apariencia">Apariencia</a>'
+      + '<a href="#cuenta">Borrar mi cuenta</a>'
+      + '</div>';
   }
 
   function pintarVitrina() {
@@ -379,24 +454,20 @@
       return;
     }
 
+    /* 2026-12-03 · De siete bloques a cuatro.
+       · "Lo mejor tuyo" mostraba los MISMOS cuatro números que "Tus récords"
+         una fila más abajo: récords era lo mejor en ventana "siempre" más
+         dos filas. Un récord además es de siempre por definición; lo del
+         último mes es forma reciente, y eso vive en Mi progreso.
+       · "En qué entrenas" repartía esfuerzo, no progreso, y las cuatro áreas
+         con su SSC ya están en Hoy. Tres vistas de lo mismo era una de más.
+       · El cuadro del final repetía el menú de la GM, igual que el engranaje
+         de la cabecera: la misma lista en tres lugares. */
     c.innerHTML = cabecera(d) + duo(d) + bloqueLogros(S.logros)
-                + bloqueMejor(d) + bloqueRecords(d) + bloqueEntrenas(d) + menu();
-
-    var eng = $('mgvEng');
-    if (eng) eng.addEventListener('click', function () { location.hash = '#ajustes'; });
+                + bloqueRecords(d) + bloqueReferido() + pie();
 
     var ver = $('mgvVerLogros');
     if (ver) ver.addEventListener('click', function () { location.hash = '#logros'; });
-
-    var tabs = $('mgvTabs');
-    if (tabs) {
-      tabs.addEventListener('click', function (ev) {
-        var b = ev.target.closest('button[data-v]');
-        if (!b) return;
-        S.ventana = b.getAttribute('data-v');
-        pintarVitrina();
-      });
-    }
   }
 
   /* ── Las secciones ──────────────────────────────────────────────────────── */
@@ -411,6 +482,7 @@
     var p = (S.datos && S.datos.perfil) || {};
     var plan = String(p.plan || '').toLowerCase();
     var tienePlan = plan === 'base' || plan === 'pro';
+    var esPro = plan === 'pro' || plan === 'elite';
 
     var destino = '';
     try {
@@ -418,39 +490,81 @@
     } catch (e) {}
 
     var h = volver()
-      + '<div class="mgv-st">Mi plan y facturación</div>'
-      + '<div class="mgv-sd">Qué incluye tu plan hoy y cómo cambiarlo.</div>';
+      + '<div class="mgv-st">Mi plan y facturación</div>';
 
     if (destino) {
       h += '<div class="mgv-aviso">Para entrar a esa parte necesitas un plan activo. '
          + 'Al activarlo te devolvemos ahí mismo.</div>';
     }
 
-    h += '<div class="mgv-caja"><h4>Tu plan</h4>'
-      +  '<p><b>' + esc(nombrePlan(plan)) + '</b>'
-      +  (tienePlan ? ' &middot; activo' : ' &middot; sin activar') + '</p>';
+    /* 2026-12-03 · Los tres datos que un suscriptor pregunta de verdad:
+       cuánto paga, cada cuánto, y cuándo se vuelve a cobrar. Antes esta
+       sección era un enlace que llevaba a verlos a otra página. */
+    h += '<div class="mgv-plancab">'
+      +   '<div class="nom">' + esc(nombrePlan(plan)).toUpperCase() + '</div>'
+      +   (tienePlan ? '<span class="on">Activo</span>' : '<span class="off">Sin activar</span>')
+      + '</div>';
+
+    if (tienePlan) {
+      h += '<div class="mgv-plandat">'
+        +   dato('Precio', esPro ? 'USD 45' : 'USD 32')
+        +   dato('Se cobra', 'Cada mes')
+        +   dato('Próxima renovación', fechaPlan(p.pro_expires_at))
+        + '</div>';
+    }
 
     if (p.prueba_desde && !p.prueba_usada) {
-      h += '<p>Tu prueba de 7 días empezó el '
-         + esc(String(p.prueba_desde).slice(0, 10)) + '.</p>';
+      h += '<div class="mgv-caja"><p>Tu prueba de 7 días empezó el '
+         + esc(String(p.prueba_desde).slice(0, 10)) + '.</p></div>';
     }
-    h += '</div>';
 
-    h += '<div class="mgv-caja"><h4>Los dos planes</h4>'
-      +  '<p><b>Plan Base</b> &middot; USD 32 al mes, o USD 290 al año. El producto '
-      +  'completo: Coach IA, Biblioteca, Training Lab, tus focos y tu progreso.</p>'
-      +  '<p><b>Plan Pro</b> &middot; USD 45 al mes, o USD 420 al año. Todo lo del Base, '
-      +  'más el plan periodizado, la semana de torneo, los benchmarks por nivel y '
-      +  'participar en la sesión mensual.</p>'
-      +  '<a class="mgv-cta" href="/es/pricing.html' + (destino ? '?redirect=' + encodeURIComponent(destino) : '') + '">Ver los planes</a>'
+    h += '<div class="mgv-bh" style="margin-top:28px"><div class="mgv-bt">Los dos planes</div></div>'
+      +  '<div class="mgv-planes">'
+      +    tarjetaPlan('Plan Base', 'USD 32', 'al mes · 290 al año',
+             ['MySwing y el Coach', 'Biblioteca y MyLab', 'Tus focos y tu progreso'],
+             !esPro && tienePlan)
+      +    tarjetaPlan('Plan Pro', 'USD 45', 'al mes · 420 al año',
+             ['Todo lo del Base', 'Plan periodizado', 'La semana de torneo',
+              'La sesión mensual'],
+             esPro)
       +  '</div>';
 
-    h += '<div class="mgv-caja"><h4>Facturación</h4>'
-      +  '<p>El cobro y la renovación todavía no están conectados en el sitio. '
-      +  'Mientras tanto, escríbenos y lo resolvemos a mano.</p>'
-      +  '<a class="mgv-cta2" href="#ayuda">Escribirnos</a></div>';
+    /* Sin plan activo hay que poder activar uno: auth-guard manda acá con
+       ?redirect=, y el botón se lo lleva de vuelta a donde iba. Con plan
+       no se muestra: desde acá no se cobra. */
+    if (!tienePlan) {
+      h += '<a class="mgv-cta" style="margin-top:16px" href="/es/pricing.html'
+        +  (destino ? '?redirect=' + encodeURIComponent(destino) : '')
+        +  '">Activar mi plan</a>';
+    }
 
     return h;
+  }
+
+  function dato(t, v) {
+    return '<div class="d"><div class="t">' + esc(t) + '</div>'
+         + '<div class="v">' + esc(v) + '</div></div>';
+  }
+
+  /* Sin fecha guardada no se inventa una: se dice que no la hay. */
+  function fechaPlan(iso) {
+    if (!iso) return 'Sin fecha';
+    var f = new Date(iso);
+    if (isNaN(f.getTime())) return 'Sin fecha';
+    var M = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
+             'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    return f.getDate() + ' de ' + M[f.getMonth()];
+  }
+
+  /* El que tiene el jugador se marca con una píldora y nada más: no lleva
+     botón de cambio, porque el cobro no se maneja desde acá. */
+  function tarjetaPlan(nombre, precio, cada, puntos, mio) {
+    return '<div class="mgv-plan1' + (mio ? ' mio' : '') + '">'
+      + '<div class="n">' + esc(nombre)
+      +   (mio ? '<span class="mio">El tuyo</span>' : '') + '</div>'
+      + '<div class="pr">' + esc(precio) + '<span>' + esc(cada) + '</span></div>'
+      + '<ul>' + puntos.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('')
+      + '</ul></div>';
   }
 
   function secGrabar() {
@@ -487,30 +601,50 @@
   }
 
   function secAyuda() {
+    /* 2026-12-03 · Lo primero es escribir, no un buscador de artículos que
+       no tenemos. La guía de grabar vive acá además de en MySwing, al
+       momento de subir el video, que es cuando de verdad sirve. */
     return volver()
       + '<div class="mgv-st">Ayuda y contacto</div>'
-      + '<div class="mgv-sd">Escríbenos y te contestamos. No hay centro de ayuda '
-      + 'automático: del otro lado hay una persona.</div>'
-      + '<div class="mgv-caja"><h4>Escríbenos</h4>'
-      + '<p><a href="mailto:hola@mygolflab.golf" style="color:var(--teal)">hola@mygolflab.golf</a></p>'
-      + '<p>Si es un problema con un análisis, cuéntanos la fecha del video y qué '
-      + 'esperabas ver: con eso lo podemos revisar.</p></div>'
-      + '<div class="mgv-caja"><h4>Lo que más nos preguntan</h4>'
-      + '<p><b>Mi análisis no salió.</b> Casi siempre es el video: cuerpo cortado, '
-      + 'teléfono en movimiento o poca luz. Mira <a href="#grabar" style="color:var(--teal)">cómo grabar</a>.</p>'
-      + '<p><b>Los números del dashboard están en pausa.</b> Es a propósito: '
-      + 'se muestran desde el primer dato, pero recién se afirman con unos cuantos. '
-      + 'El aviso en cada bloque dice cuántos faltan.</p>'
-      + '<p><b>Quiero cambiar de plan.</b> Está en '
-      + '<a href="#plan" style="color:var(--teal)">Mi plan</a>.</p></div>';
+
+      + '<div class="mgv-ayu">'
+      +   '<div class="tx"><div class="t">Te contesta una persona</div>'
+      +   '<p>No hay centro de ayuda automático. Si es un problema con un análisis, '
+      +   'cuéntanos la fecha del video y qué esperabas ver.</p></div>'
+      +   '<a class="mgv-cta" href="mailto:hola@mygolflab.golf">hola@mygolflab.golf</a>'
+      + '</div>'
+
+      + '<a class="mgv-guia" href="#grabar">'
+      +   '<span class="tx"><span class="t">Cómo grabar tus swings</span>'
+      +   '<span class="d">Los dos ángulos, qué tiene que verse, y por qué conviene '
+      +   '120 fps. Cinco minutos acá te ahorran análisis que no sirven.</span></span>'
+      +   '<span class="ch">&rsaquo;</span></a>'
+
+      + '<div class="mgv-bh" style="margin-top:28px"><div class="mgv-bt">Lo que más nos preguntan</div></div>'
+      + '<div class="mgv-faq">'
+      +   faq('Mi análisis no salió',
+             'Casi siempre es el video: cuerpo cortado, teléfono en movimiento o poca '
+             + 'luz. Mira cómo grabar, acá arriba.')
+      +   faq('Mis números están en gris',
+             'Es a propósito. Aparecen desde tu primer registro, pero recién se afirman '
+             + 'con tres: dos mediciones pueden ser dos ángulos de cámara distintos. '
+             + 'Cada bloque dice cuántas faltan.')
+      +   faq('Quiero cambiar de plan',
+             'Escríbenos y lo resolvemos. Lo que tienes hoy está en Mi plan y facturación.')
+      +   faq('¿Quién ve mis datos y mis videos?',
+             'Sólo tú. Tu ficha la usa el Coach para analizarte y no sale de tu cuenta.')
+      + '</div>';
   }
 
-  function secAjustes() {
-    return volver()
-      + '<div class="mgv-st">Configuración</div>'
-      + '<div class="mgv-sd">Todo lo de tu cuenta, en un solo lugar.</div>'
-      + menu();
+  function faq(t, d) {
+    return '<div class="f"><div class="t">' + esc(t) + '</div>'
+         + '<p>' + esc(d) + '</p></div>';
   }
+
+  /* secAjustes() se retiró el 2026-12-03 junto con el engranaje que la
+     abría: mostraba el mismo menú de la GM una tercera vez. */
+
+  
 
   /* Todos los logros, por familia.
 
@@ -633,8 +767,7 @@
     plan:   secPlan,
     grabar: secGrabar,
     ayuda:  secAyuda,
-    logros: secLogros,
-    ajustes: secAjustes
+    logros: secLogros
   };
 
   /* ── El ruteo ───────────────────────────────────────────────────────────── */

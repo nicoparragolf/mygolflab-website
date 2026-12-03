@@ -134,7 +134,21 @@ const ok = (n, c, d) => {
         plan: (document.querySelector('#mgmMenu .pl') || {}).textContent || '',
         cabHref: cab ? cab.getAttribute('href') : null,
         cabIr: (document.querySelector('#mgmMenu .ir') || {}).textContent || '',
-        entradas: filas.map(a => a.textContent.replace(/[◇›]/g, '').trim()),
+        /* 2026-12-03 · Cada fila lleva ahora una segunda línea con su valor,
+           así que el título se lee del .tx sin su .sub. */
+        entradas: filas.map(a => {
+          const tx = a.querySelector('.tx');
+          if (!tx) return a.textContent.replace(/[◇›]/g, '').trim();
+          const sub = tx.querySelector('.sub');
+          return tx.textContent.replace(sub ? sub.textContent : '', '')
+                   .replace(/[◇›]/g, '').trim();
+        }),
+        subs: filas.map(a => {
+          const s = a.querySelector('.sub');
+          return s ? s.textContent.trim() : '';
+        }),
+        grupos: Array.from(document.querySelectorAll('#mgmMenu .mgm-gr'))
+                  .map(g => g.textContent.trim()),
         salirUltimo: filas.length
           ? /Cerrar sesión/.test(filas[filas.length - 1].textContent) : false,
         tema: !!document.querySelector('#mgmTema')
@@ -151,8 +165,15 @@ const ok = (n, c, d) => {
        /ver mi perfil y mis logros/i.test(m.cabIr), m.cabIr);
 
     ok('tres entradas más "Cerrar sesión"', m.entradas.length === 4, m.entradas.join(' | '));
-    ok('"Mis datos de jugador" va primera, antes que el plan',
-       m.entradas[0] === 'Mis datos de jugador', m.entradas[0]);
+    ok('"Mi ficha" va primera, antes que el plan',
+       m.entradas[0] === 'Mi ficha', m.entradas[0]);
+
+    /* 2026-12-03 · Ninguna fila es una etiqueta pelada: cada una muestra su
+       valor actual o dice qué gana el jugador al tocarla. */
+    ok('la ficha dice cuánto le falta', /completa \d+ de \d+/i.test(m.subs[0]), m.subs[0]);
+    ok('ayuda dice qué pasa al tocarla',
+       /contesta una persona/i.test(m.subs[2] || ''), m.subs[2]);
+    ok('y van agrupadas, como en Whoop', m.grupos.length === 2, m.grupos.join(' | '));
     ok('tiene el interruptor de apariencia', m.tema);
     ok('"Cerrar sesión" va al final, separada', m.salirUltimo, m.entradas.join(' | '));
 

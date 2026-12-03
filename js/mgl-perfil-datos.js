@@ -324,7 +324,9 @@
 
     try {
       var p = await sb.from('profiles')
-        .select('plan, created_at, full_name, avatar_url, prueba_desde, prueba_usada')
+        .select('plan, created_at, full_name, avatar_url, prueba_desde, prueba_usada, '
+               /* la fecha de la proxima renovacion, para Mi plan */
+               + 'pro_expires_at')
         .eq('id', uid).maybeSingle();
       if (!p.error && p.data) d.perfil = p.data;
     } catch (e) {}

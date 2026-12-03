@@ -136,7 +136,9 @@ const ok = (n, c, d) => {
        a propósito, para traducir las cuentas viejas */
     ok('no dice "Elite" en ninguna parte visible',
        !/elite/i.test(await p.evaluate(() => document.body.innerText)));
-    ok('tiene el engranaje', !!(await p.$('#mgvEng')));
+    /* 2026-12-03 · El engranaje se retiró: abría #ajustes, que mostraba
+       el mismo menú de la GM una tercera vez. */
+    ok('ya no tiene el engranaje', !(await p.$('#mgvEng')));
     ok('esconde el encabezado viejo de la página',
        await p.evaluate(() => document.getElementById('pageHero').classList.contains('mgv-hide')));
     await p.close();
@@ -175,33 +177,41 @@ const ok = (n, c, d) => {
     await p.close();
   }
 
-  console.log('\n── 4 · lo mejor tuyo y sus ventanas ──');
+  /* 2026-12-03 · De siete bloques a cuatro. Lo que se fue y por qué:
+       · "Lo mejor tuyo" mostraba los MISMOS cuatro números que "Tus récords"
+         una fila más abajo, sólo que con un selector de ventana. Un récord
+         es de siempre por definición; la forma reciente vive en Mi progreso.
+       · "En qué entrenas" repartía esfuerzo, no progreso, y las cuatro áreas
+         con su SSC ya están en Hoy. Su rótulo además sumaba pares
+         área-sesión, así que decía "19 áreas trabajadas" con 4 áreas.
+       · El cuadro del final repetía las entradas del menú de la GM. */
+  console.log('\n── 4 · lo que se retiró del perfil ──');
   {
     const p = await pagina('');
-    ok('tres pestañas de tiempo',
-       (await p.$$eval('#mgvTabs button', ns => ns.length)) === 3);
-    ok('"Siempre" viene elegida',
-       (await txt(p, '#mgvTabs button.on')) === 'Siempre', await txt(p, '#mgvTabs button.on'));
-    const antes = await p.$$eval('.mgv-m .n', ns => ns.map(n => n.textContent.trim()));
-    await p.click('#mgvTabs button[data-v="mes"]');
-    await p.waitForTimeout(250);
-    ok('al tocar 1M cambia la pestaña elegida',
-       (await txt(p, '#mgvTabs button.on')) === '1M');
-    const despues = await p.$$eval('.mgv-m .n', ns => ns.map(n => n.textContent.trim()));
-    ok('y cambian los números', antes.join(',') !== despues.join(','),
-       antes.join(',') + ' → ' + despues.join(','));
+    const t = await p.evaluate(() => document.body.innerText);
+    ok('ya no está "Lo mejor tuyo"', !/lo mejor tuyo/i.test(t));
+    ok('ya no está "En qué entrenas"', !/en qué entrenas/i.test(t));
+    ok('y por lo tanto tampoco las "áreas trabajadas"', !/áreas trabajadas/i.test(t));
+    ok('sin el selector de ventanas', !(await p.$('#mgvTabs')));
+    ok('sin el cuadro que repetía el menú', !(await p.$('.mgv-men')));
+    ok('"Tus récords" se queda', /tus récords/i.test(t));
     await p.close();
   }
 
-  console.log('\n── 5 · en qué entrenas reparte sesiones ──');
+  console.log('\n── 5 · el referido y el pie ──');
   {
     const p = await pagina('');
-    const e = await p.$$eval('.mgv-e', ns => ns.map(n => n.textContent.replace(/\s+/g,' ').trim()));
-    ok('hay un área por fila', e.length === 4, e.join(' | '));
-    ok('juego corto va primero, con 2', /Juego corto\s*2/.test(e[0]), e[0]);
-    ok('el rótulo habla de áreas trabajadas',
-       /áreas trabajadas/.test(await txt(p, '.mgv-b:nth-of-type(1) .mgv-bc')) ||
-       /áreas trabajadas/.test(await p.content()));
+    const t = await p.evaluate(() => document.body.innerText);
+    ok('ofrece referir a un amigo', /refiere a un amigo/i.test(t));
+    ok('y dice el premio', /un mes gratis para los dos/i.test(t));
+    ok('con sus dos botones',
+       (await p.$$eval('.mgv-ref .bot button', ns => ns.length)) === 2);
+
+    /* Apariencia y Borrar mi cuenta no están en el menú de la GM, así que
+       sin el pie se quedarían sin ninguna puerta. */
+    const pie = await p.$$eval('.mgv-pie a', ns => ns.map(a => a.textContent.trim()));
+    ok('el pie lleva a Apariencia', pie.indexOf('Apariencia') > -1, pie.join(' | '));
+    ok('y a Borrar mi cuenta', pie.indexOf('Borrar mi cuenta') > -1, pie.join(' | '));
     await p.close();
   }
 
@@ -284,10 +294,13 @@ const ok = (n, c, d) => {
     ok('no es un 404', !/404|no se encontró/i.test(await p.content()));
     ok('avisa que lo devuelve a donde iba',
        /te devolvemos ahí mismo/.test(await txt(p, '#mgvSec')));
-    ok('lleva el redirect al pricing',
+    /* 2026-12-03 · El botón para activar sólo sale sin plan. El simulador
+       entra con Plan Pro, así que acá NO debe estar: lo que importa es que
+       el aviso del redirect siga, y eso ya se comprobó arriba. */
+    ok('con plan activo no ofrece activar, porque desde acá no se cobra',
        await p.evaluate(() => {
          var a = document.querySelector('#mgvSec a[href*="pricing"]');
-         return !!a && /redirect=/.test(a.getAttribute('href'));
+         return !a;
        }));
     ok('nombra los dos planes y ninguno más',
        /Plan Base/.test(await txt(p, '#mgvSec')) && /Plan Pro/.test(await txt(p, '#mgvSec')));
@@ -311,7 +324,7 @@ const ok = (n, c, d) => {
   {
     for (const [h, frase] of [['#grabar', 'Cómo grabar tus swings'],
                               ['#ayuda', 'Ayuda y contacto'],
-                              ['#ajustes', 'Configuración']]) {
+                              ]) {
       const p = await pagina(h);
       ok(h + ' abre su sección', new RegExp(frase).test(await txt(p, '#mgvSec')),
          (await txt(p, '#mgvSec')).slice(0, 40));
@@ -319,9 +332,13 @@ const ok = (n, c, d) => {
     }
     /* el formulario de siempre sigue vivo detrás de #datos */
     const p = await pagina('#datos');
-    ok('#datos muestra el formulario de jugador',
-       (await p.$$eval('#app .campo', ns => ns.length)) >= 4,
-       String(await p.$$eval('#app .campo', ns => ns.length).catch(() => -1)));
+    /* 2026-12-03 · De seis tarjetas con párrafo a seis filas con su valor. */
+    ok('#datos muestra las seis filas de la ficha',
+       (await p.$$eval('#app .fila', ns => ns.length)) === 6,
+       String(await p.$$eval('#app .fila', ns => ns.length).catch(() => -1)));
+    ok('y el título dice Mi ficha, igual que el menú',
+       /mi\s*ficha/i.test(await p.evaluate(() => document.querySelector('.page-title').textContent)),
+       await p.evaluate(() => document.querySelector('.page-title').textContent));
     ok('y vuelve a mostrar el encabezado de la página',
        !(await p.evaluate(() => document.getElementById('pageHero').classList.contains('mgv-hide'))));
     ok('la vitrina queda escondida',
@@ -338,42 +355,44 @@ const ok = (n, c, d) => {
   {
     const p = await pagina('', 'vacio');
     ok('la cabecera se dibuja igual', /Gabriel Morgan/.test(await txt(p, '.mgv-nom')));
-    ok('las tarjetas muestran 0, no se esconden',
-       (await p.$$eval('.mgv-t .n', ns => ns.map(n => n.textContent.trim()))).join(',') === '0,0');
+    /* 2026-12-03 · Mismo principio que la SSC en Hoy: el vacío es un guión,
+       nunca un cero. Un cero dice fracaso, un guión dice todavía no. */
+    const vac = await p.$$eval('.mgv-t .n', ns => ns.map(n => n.textContent.trim()));
+    ok('las tarjetas muestran un guión, no un cero',
+       vac.length === 2 && vac.every(x => x === '\u2014'), vac.join(','));
     const sin = await p.$$eval('.mgv-r.vacio', ns => ns.length);
     ok('los seis récords salen con su motivo', sin === 6, String(sin));
     ok('ningún logro aparece ganado', (await p.$$eval('.mgv-l.on', ns => ns.length)) === 0);
     ok('pero los tres que vienen sí se muestran',
        (await p.$$eval('.mgv-lg .mgv-l', ns => ns.length)) === 3);
-    ok('en qué entrenas invita a entrenar',
-       /Ir a entrenar/.test(await p.content()));
+    ok('ofrece referir a un amigo, que el día 1 sí se puede',
+       /refiere a un amigo/i.test(await p.evaluate(() => document.body.innerText)));
     ok('no se guardó ningún logro', (await p.evaluate(() => window.__t.badges.length)) === 0);
     await p.close();
   }
 
-  console.log('\n── 12 · el menú ──');
+  /* 2026-12-03 · El cuadro del final se retiró: repetía el menú de la GM.
+     Las cinco secciones del perfil siguen alcanzándose, pero repartidas:
+     tres por el menú de la GM y dos por el pie de esta página. Ninguna se
+     quedó sin puerta, que era el riesgo de sacar el cuadro. */
+  console.log('\n── 12 · las cinco secciones siguen alcanzándose ──');
   {
-    const p = await pagina('');
-    const m = await p.$$eval('.mgv-men .mgv-mi', ns => ns.map(n => n.textContent.replace(/\s+/g,' ').trim()));
-    /* 2026-12-03 · De siete entradas a cinco. Salieron el historial (pasó a
-       ser Mi progreso, con su puerta en Hoy) y cómo grabar (vive donde el
-       jugador graba, y se llega desde Ayuda). La cuenta dice lo que hace. */
-    ok('cinco entradas', m.length === 5, m.join(' | '));
-    ok('empieza por los datos de jugador', /Mis datos de jugador/.test(m[0]), m[0]);
-    ok('está el plan', m.some(x => /Mi plan y facturación/.test(x)));
-    ok('está ayuda', m.some(x => /Ayuda y contacto/.test(x)));
-    ok('está la apariencia', m.some(x => /Apariencia/.test(x)));
-    ok('dice "Borrar mi cuenta", que es lo único que hace',
-       m.some(x => /Borrar mi cuenta/.test(x)), m.join(' | '));
-    ok('ya no está el historial', !m.some(x => /Mi historial/.test(x)), m.join(' | '));
-    ok('ya no está cómo grabar', !m.some(x => /Cómo grabar/.test(x)), m.join(' | '));
-    /* pero la guía no se perdió: sigue viva en #grabar */
-    ok('la guía de grabar sigue existiendo en #grabar',
-       await p.evaluate(async () => {
-         location.hash = '#grabar';
-         await new Promise(r => setTimeout(r, 450));
-         return /Cómo grabar tus swings/.test(document.body.textContent);
-       }));
+    for (const [h, frase] of [['#datos', 'Mi ficha'],
+                              ['#plan', 'Mi plan y facturación'],
+                              ['#ayuda', 'Ayuda y contacto'],
+                              ['#apariencia', 'Apariencia'],
+                              ['#cuenta', 'cuenta']]) {
+      const p = await pagina(h);
+      const t = await p.evaluate(() => document.body.innerText);
+      ok(h.padEnd(12) + ' abre algo que habla de "' + frase + '"',
+         new RegExp(frase, 'i').test(t));
+      await p.close();
+    }
+
+    /* la guía de grabar salió del menú pero no se perdió */
+    const p = await pagina('#grabar');
+    ok('y la guía de grabar sigue viva en #grabar',
+       /Cómo grabar tus swings/.test(await p.evaluate(() => document.body.innerText)));
     await p.close();
   }
 

@@ -68,10 +68,15 @@
        · Borrar mi cuenta     → una acción destructiva no va en la navegación:
                                 vive al fondo de la página del perfil.
      Datos va primero a propósito: es la única que mejora el producto. */
+  /* 2026-12-03 · Ninguna fila es una etiqueta pelada: cada una lleva una
+     segunda línea que muestra su valor actual o dice qué gana el jugador al
+     tocarla. Un índice no informa; esto sí. `pie` se calcula en pintar(),
+     porque depende de los datos del jugador. */
   var MENU = [
-    { t: 'Mis datos de jugador',  url: '/es/profile.html#datos' },
-    { t: 'Mi plan y facturación', url: '/es/profile.html#plan' },
-    { t: 'Ayuda y contacto',      url: '/es/profile.html#ayuda' }
+    { t: 'Mi ficha',              url: '/es/profile.html#datos', pie: 'ficha' },
+    { t: 'Mi plan y facturación', url: '/es/profile.html#plan',  pie: 'plan' },
+    { t: 'Ayuda y contacto',      url: '/es/profile.html#ayuda',
+      pie: function () { return 'Te contesta una persona'; } }
   ];
 
   var ICONOS = {
@@ -123,6 +128,40 @@
            ((u && u.email) || '').split('@')[0] || 'Jugador';
   }
 
+  /* La segunda línea de cada entrada del menú. Si el dato todavía no se
+     pudo leer devuelve vacío: la fila se dibuja sin ella en vez de inventar.
+
+     La ficha son seis: los cinco de hoy más "¿juegas torneos?", que entra
+     porque de ella depende la semana de torneo del Plan Pro. */
+  var CAMPOS_FICHA = ['mano_dominante', 'handicap', 'anos_jugando',
+                      'objetivo', 'frecuencia', 'juega_torneos'];
+
+  function pieDe(m) {
+    if (typeof m.pie === 'function') return m.pie();
+    var p = S.perfil;
+    if (!p) return '';
+
+    if (m.pie === 'ficha') {
+      var n = 0;
+      CAMPOS_FICHA.forEach(function (k) {
+        if (p[k] !== null && p[k] !== undefined && p[k] !== '') n++;
+      });
+      return 'Completa ' + n + ' de ' + CAMPOS_FICHA.length;
+    }
+
+    if (m.pie === 'plan') {
+      var nom = planDe();
+      if (!nom) return '';
+      if (!p.pro_expires_at) return nom;
+      var f = new Date(p.pro_expires_at);
+      if (isNaN(f.getTime())) return nom;
+      var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
+                   'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+      return nom + ' · renueva el ' + f.getDate() + ' de ' + MESES[f.getMonth()];
+    }
+    return '';
+  }
+
   function planDe() {
     var p = String((S.perfil && S.perfil.plan) || '').toLowerCase();
     if (p === 'pro' || p === 'elite') return 'Plan Pro';
@@ -162,6 +201,15 @@
     + '.mgm-menu a:hover{background:var(--bg-elevated,#171717)}'
     + '.mgm-menu a .d{color:var(--text-muted,#5e5e5e);font-size:10px;flex:none}'
     + '.mgm-menu a .ch{margin-left:auto;color:var(--text-muted,#5e5e5e);opacity:.6;font-size:15px}'
+    /* la segunda línea: el valor actual, o qué gana al tocarla */
+    + '.mgm-menu a .tx{flex:1;line-height:1.3}'
+    + '.mgm-menu a .sub{display:block;font-size:12px;color:var(--text-muted,#8a8a8a);'
+    + 'margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    /* los rótulos de grupo */
+    + '.mgm-gr{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:10px;'
+    + 'letter-spacing:.17em;text-transform:uppercase;color:var(--text-muted,#777);'
+    + 'padding:14px 16px 6px}'
+    + '.mgm-gr2{border-top:1px solid rgba(255,255,255,.04);margin-top:2px}'
     /* La cabecera también es <a>, así que gana a .mgm-menu a por especificidad
        y vuelve a ser un bloque en vez de una fila. */
     + '.mgm-menu a.mgm-cab{display:block;padding:15px 16px 13px;border-top:none;'
@@ -282,10 +330,15 @@
             (plan ? '<span class="pl">' + esc(plan) + '</span>' : '') +
             '<div class="ir">Ver mi perfil y mis logros <span>&rsaquo;</span></div>' +
           '</a>' +
+          '<div class="mgm-gr">Mi cuenta</div>' +
           MENU.map(function (m) {
+            var sub = pieDe(m);
             return '<a href="' + m.url + '"><span class="d">&#9671;</span>' +
-                   esc(m.t) + '<span class="ch">&rsaquo;</span></a>';
+                   '<span class="tx">' + esc(m.t) +
+                   (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') +
+                   '</span><span class="ch">&rsaquo;</span></a>';
           }).join('') +
+          '<div class="mgm-gr mgm-gr2">Esta pantalla</div>' +
           '<button type="button" class="mgm-tema" id="mgmTema" role="menuitem">' +
             '<span class="d">&#9671;</span><span class="tx">Apariencia</span>' +
             '<span class="sw"><i></i></span>' +
@@ -433,7 +486,11 @@
       S.sesion = ses;
       try {
         var p = await c.from('profiles')
-          .select('plan, full_name, avatar_url')
+          /* Los cinco de la ficha vienen en la misma consulta: la segunda
+             línea del menú dice cuántos faltan, y una consulta más por eso
+             sería cara para un menú que se abre de vez en cuando. */
+          .select('plan, full_name, avatar_url, pro_expires_at, ' +
+                  'mano_dominante, handicap, anos_jugando, objetivo, frecuencia, juega_torneos')
           .eq('id', ses.user.id).maybeSingle();
         if (!p.error && p.data) S.perfil = p.data;
       } catch (e) {}

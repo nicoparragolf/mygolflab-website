@@ -95,44 +95,74 @@
   .tema-sel .sw i { flex:1; display:block; }
   .tema-nota { color:var(--text-muted); font-size:14px; margin-top:10px; }
 
-  .campo { background:var(--bg-card); border:1px solid var(--border); border-radius:16px;
-    padding:26px 28px; margin-bottom:14px; transition:border-color .3s; }
-  .campo.clave { border-color:var(--teal-mid); }
-  .campo.falta { border-color:rgba(var(--r212_197_169,212,197,169),.4); }
-  .campo-t { font-family:'Barlow Condensed',sans-serif; font-size:19px; font-weight:600;
-    letter-spacing:.3px; margin-bottom:6px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-  .etq { font-family:'Barlow Condensed',sans-serif; font-size:10px; font-weight:700;
-    letter-spacing:2px; text-transform:uppercase; padding:3px 9px; border-radius:5px; }
-  .etq.clave { background:var(--teal-dim); color:var(--teal); border:1px solid var(--teal-mid); }
-  .etq.falta { background:rgba(var(--r212_197_169,212,197,169),.1); color:var(--gold); border:1px solid rgba(var(--r212_197_169,212,197,169),.3); }
-  .campo-d { font-size:14px; font-weight:300; line-height:1.75; color:var(--text-muted); margin-bottom:18px; }
-  .campo-d b { color:var(--text); font-weight:500; }
+  /* ── Mi ficha · filas, no tarjetas ──────────────────────────────────
+     2026-12-03 · Antes eran seis tarjetas con un parrafo cada una. Ahora
+     cada dato es una fila que muestra SU VALOR, y se abre en su sitio con
+     su propio Guardar. Sin un Guardar general: con uno general se puede
+     salir de la pagina sin guardar y perder lo escrito sin enterarse. */
+  .ficha { background:var(--bg-card); border:1px solid var(--border);
+    border-radius:16px; overflow:hidden; }
+
+  .fila { display:flex; align-items:center; gap:14px; width:100%;
+    padding:17px 22px; min-height:60px; background:none; border:none;
+    border-top:1px solid rgba(var(--r255_255_255,255,255,255),.055);
+    color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+  .fila:first-child { border-top:none; }
+  button.fila:hover { background:var(--bg-elevated); }
+  .fila.abierta { display:block; cursor:default; background:var(--bg-elevated); }
+  .fila.clave .fn { color:var(--text); }
+
+  .fila .fn { flex:1; font-size:16px; display:flex; align-items:center;
+    gap:10px; flex-wrap:wrap; }
+  .fila .fv { font-size:15px; color:var(--text-soft,#b4b4b4); text-align:right; }
+  .fila .fv.vacio { font-family:'Barlow Condensed',sans-serif; font-size:12.5px;
+    font-weight:600; letter-spacing:.09em; text-transform:uppercase;
+    color:var(--gold); border:1px solid rgba(var(--r212_197_169,212,197,169),.3);
+    border-radius:20px; padding:5px 12px; }
+  .fila .fc { color:var(--text-muted); font-size:17px; flex:none; }
+
+  .fila .etq.clave { font-family:'Barlow Condensed',sans-serif; font-size:10px;
+    font-weight:600; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--teal); border:1px solid var(--teal-mid); border-radius:20px;
+    padding:2px 9px; }
+
+  .fh { display:flex; align-items:center; gap:14px; margin-bottom:13px; }
+  .fed { font-family:'Barlow Condensed',sans-serif; font-size:12px; font-weight:600;
+    letter-spacing:.1em; text-transform:uppercase; color:var(--teal); }
 
   .ops { display:flex; gap:10px; flex-wrap:wrap; }
-  .op { flex:1; min-width:130px; padding:16px 18px; background:var(--bg-elevated);
-    border:1px solid var(--border); border-radius:12px; cursor:pointer; text-align:left;
-    transition:all .2s; font-family:'Barlow',sans-serif; color:var(--text); }
-  .op:hover { border-color:var(--border-mid); }
-  .op.on { border-color:var(--teal); background:rgba(var(--r45_212_191,45,212,191),.07); }
-  .op .ot { font-family:'Barlow Condensed',sans-serif; font-size:16px; font-weight:600; letter-spacing:.3px; }
-  .op .od { font-size:12.5px; color:var(--text-muted); margin-top:2px; }
-  .op.on .ot { color:var(--teal); }
+  .op { padding:12px 22px; min-height:44px; background:var(--bg-card);
+    border:1px solid var(--border-mid); border-radius:10px; color:var(--text);
+    font-family:'Barlow Condensed',sans-serif; font-size:15px; font-weight:600;
+    letter-spacing:.06em; text-transform:uppercase; cursor:pointer; }
+  .op:hover { border-color:var(--teal-mid); }
+  .op.on { border-color:var(--teal); background:var(--teal); color:#0a0a0a; }
 
-  input[type=number], select { background:var(--bg-elevated); border:1px solid var(--border);
-    border-radius:10px; padding:14px 16px; color:var(--text); font-family:'Barlow',sans-serif;
-    font-size:16px; outline:none; width:100%; max-width:240px; transition:border-color .2s; }
-  input:focus, select:focus { border-color:var(--teal); }
-  select option { background:var(--bg-card); }
+  /* Sin esto el <input> y el <select> salen con el blanco del navegador. */
+  .fila input, .fila select { background:var(--bg); border:1px solid var(--teal-mid);
+    border-radius:10px; padding:12px 14px; min-height:44px; color:var(--text);
+    font-family:'Barlow',sans-serif; font-size:16px; outline:none; max-width:280px; }
+  .fila input { max-width:150px; }
+  .fila input:focus, .fila select:focus { border-color:var(--teal); }
+  .fila select option { background:var(--bg-card); color:var(--text); }
 
-  .guardar-barra { position:sticky; bottom:0; background:rgba(var(--r10_10_10,10,10,10),.94);
-    backdrop-filter:blur(16px); border-top:1px solid var(--border); padding:18px 0 22px;
-    margin-top:10px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; z-index:50; }
-  .btn-guardar { padding:15px 36px; border:none; border-radius:10px; background:var(--teal);
-    color:#0a0a0a; font-family:'Barlow Condensed',sans-serif; font-size:16px; font-weight:700;
-    letter-spacing:2px; text-transform:uppercase; cursor:pointer; transition:all .2s; }
-  .btn-guardar:hover { background:var(--c4eecd9,#4eecd9); transform:translateY(-1px); }
-  .btn-guardar:disabled { opacity:.5; cursor:wait; transform:none; }
-  .msg { font-size:14px; line-height:1.6; flex:1; min-width:200px; color:var(--text-muted); }
+  .fbot { display:flex; align-items:center; gap:11px; margin-top:14px; flex-wrap:wrap; }
+  .fpista { font-size:13.5px; color:var(--text-muted); line-height:1.5;
+    flex:1; min-width:220px; }
+  .btn-guardar { padding:13px 24px; min-height:44px; border:none; border-radius:10px;
+    background:var(--teal); color:#0a0a0a; font-family:'Barlow Condensed',sans-serif;
+    font-size:15px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+    cursor:pointer; }
+  .btn-guardar:hover { background:var(--c4eecd9,#4eecd9); }
+  .btn-guardar:disabled { opacity:.5; cursor:wait; }
+  .btn-cancelar { padding:13px 14px; min-height:44px; border:none; background:none;
+    color:var(--text-muted); font-family:'Barlow Condensed',sans-serif;
+    font-size:15px; font-weight:600; letter-spacing:.08em; text-transform:uppercase;
+    cursor:pointer; }
+  .btn-cancelar:hover { color:var(--text); }
+
+  .ficha-pie { font-size:14px; color:var(--text-muted); line-height:1.6;
+    margin-top:18px; }
 
   .aviso { background:var(--bg-card); border:1px solid var(--border-mid); border-left:3px solid var(--gold);
     border-radius:0 14px 14px 0; padding:20px 24px; margin-bottom:24px; font-size:14.5px;
@@ -189,9 +219,11 @@
 <div id="vitrina"></div>
 
 <div class="page-hero" id="pageHero">
-  <div class="page-eyebrow">Mi cuenta</div>
-  <h1 class="page-title">Mi <span>perfil</span></h1>
-  <p class="page-sub">Estos datos los usa el Coach IA en cada análisis. Cuanto más precisos, más ajustado a ti va a ser el diagnóstico.</p>
+  <!-- 2026-12-03 · Decia "Mi perfil" y el menu decia otra cosa. El titulo
+       de una seccion tiene que llamarse igual por dentro y por fuera. -->
+  <div class="page-eyebrow">Mi perfil</div>
+  <h1 class="page-title">Mi <span>ficha</span></h1>
+  <p class="page-sub">Lo que el Coach sabe de ti. Nadie más lo ve, y mientras más preciso, más ajustado a ti es el diagnóstico.</p>
 </div>
 
 <main id="app"></main>
@@ -230,7 +262,7 @@ var CONFIG = {
 };
 
 var S = { sb:null, demo:false, sesion:null, nombre:'', avatar:'', plan:'basico',
-          perfil:{}, tablaOK:false, cambios:{} };
+          perfil:{}, tablaOK:false, cambios:{}, abierto:null };
 
 function $(i){ return document.getElementById(i); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){
@@ -248,36 +280,47 @@ function normPlan(p){ var x=String(p||'').trim().toLowerCase().normalize('NFD').
    que sí la usa. */
 
 /* ── Definición de los campos ── */
+/* 2026-12-03 · El texto se fue de las tarjetas a las filas. Cada campo
+   muestra su VALOR, no un parrafo explicando por que lo pedimos; la unica
+   que conserva su explicacion es la mano dominante, porque es la unica que
+   cambia el resultado del analisis. `pista` es una linea corta que solo se
+   ve con la fila abierta. */
 var CAMPOS = [
   { k:'mano_dominante', tipo:'botones', clave:true,
-    titulo:'¿Con qué mano juegas?',
-    desc:'Es el dato que más cambia tu análisis. En un video de frente, el mismo movimiento se lee como <b>slice</b> para un diestro y como <b>hook</b> para un zurdo. Sin este dato la IA no puede afirmar direcciones con seguridad.',
-    ops:[ ['diestro','Diestro','La mano derecha va abajo en el grip'],
-          ['zurdo','Zurdo','La mano izquierda va abajo en el grip'] ] },
+    titulo:'Mano dominante',
+    pista:'Sin esto el Coach no puede afirmar direcciones: el mismo movimiento se lee como slice para un diestro y como hook para un zurdo.',
+    ops:[ ['diestro','Diestro'], ['zurdo','Zurdo'] ] },
 
   { k:'handicap', tipo:'numero',
-    titulo:'Tu hándicap',
-    desc:'Sirve para calibrar qué tan exigente es la corrección y con qué vocabulario te habla el coach. Si no tienes hándicap oficial, pon tu estimación.',
+    titulo:'Hándicap',
+    pista:'Si no tienes hándicap oficial, pon tu estimación.',
     min:-5, max:54, paso:0.1, placeholder:'18' },
 
   { k:'anos_jugando', tipo:'select',
-    titulo:'¿Cuánto llevas jugando?',
-    desc:'Un patrón de diez años cuesta más de cambiar que uno de seis meses. El coach ajusta las expectativas de plazo según esto.',
+    titulo:'Cuánto llevas jugando',
+    pista:'Un patrón de diez años cuesta más de cambiar que uno de seis meses.',
     ops:[ ['','Elige…'], ['<1','Menos de 1 año'], ['1-3','Entre 1 y 3 años'],
           ['3-10','Entre 3 y 10 años'], ['10+','Más de 10 años'] ] },
 
   { k:'objetivo', tipo:'select',
-    titulo:'Tu objetivo principal',
-    desc:'Define qué falla se prioriza cuando hay varias. Ganar distancia y ser consistente no llevan al mismo plan de trabajo.',
+    titulo:'Tu objetivo',
+    pista:'Define qué falla se prioriza cuando hay varias.',
     ops:[ ['','Elige…'], ['bajar-handicap','Bajar mi hándicap'], ['mas-distancia','Ganar distancia'],
           ['consistencia','Ser más consistente'], ['corregir-falla','Corregir una falla puntual'],
           ['competir','Competir'] ] },
 
   { k:'frecuencia', tipo:'select',
-    titulo:'¿Con qué frecuencia practicas?',
-    desc:'Determina cuántos drills te recomienda por semana y cada cuánto conviene volver a medir tu swing.',
+    titulo:'Cada cuánto practicas',
+    pista:'Determina cuántos drills te recomienda por semana.',
     ops:[ ['','Elige…'], ['1-semana','1 vez por semana'], ['2-3-semana','2 a 3 por semana'],
-          ['4+-semana','4 o más por semana'], ['ocasional','Ocasional'] ] }
+          ['4+-semana','4 o más por semana'], ['ocasional','Ocasional'] ] },
+
+  /* Entra porque de este dato depende la semana de torneo del Plan Pro. */
+  { k:'juega_torneos', tipo:'select',
+    titulo:'¿Juegas torneos?',
+    pista:'De esto depende la semana de torneo de tu plan.',
+    ops:[ ['','Elige…'], ['no','No, por ahora no'], ['alguno','Alguno al año'],
+          ['varios','Varios al año'], ['circuito','Compito en un circuito'] ] }
 ];
 
 /* ── Carga ── */
@@ -325,90 +368,136 @@ function faltantes(){
 
 /* ── Render ── */
 function render(){
+  var falt = faltantes();
   var h = '';
 
-  if(!S.tablaOK){
-    h += '<div class="aviso"><div class="t">Falta un paso</div>' +
-      'La tabla <b>profiles</b> todavía no tiene los campos del perfil. ' +
-      'Corre el archivo <b>mgl-setup.sql</b> en Supabase y recarga esta página.</div>';
-    $('app').innerHTML = h;
-    return;
-  }
-
-  var falt = faltantes();
   if(falt.length){
-    h += '<div class="aviso"><div class="t">Perfil incompleto</div>' +
-      'Faltan <b>' + falt.length + (falt.length===1?' campo':' campos') + '</b>. ' +
+    h += '<div class="aviso"><div class="t">Te falta ' +
+      (falt.length===1 ? 'un dato' : falt.length + ' datos') + '</div>' +
       (falt.indexOf('mano_dominante') > -1
-        ? 'El más importante es la <b>mano dominante</b>: sin ese dato el coach evita hablar de direcciones, y pierdes la mitad del diagnóstico.'
-        : 'Complétalos para que el análisis se ajuste mejor a tu juego.') + '</div>';
+        ? 'El más importante es la <b>mano dominante</b>: sin ese dato el Coach evita hablar de direcciones.'
+        : 'Mientras más completa, más se ajusta a ti el diagnóstico.') + '</div>';
   }
 
+  h += '<div class="ficha">';
   CAMPOS.forEach(function(c){
-    var v = valorDe(c.k);
-    var vacio = (v === '' || v === null || v === undefined);
-    var cls = c.clave ? ' clave' : (vacio && ['handicap','objetivo'].indexOf(c.k) > -1 ? ' falta' : '');
-
-    h += '<div class="campo' + cls + '"><div class="campo-t">' + c.titulo +
-      (c.clave ? '<span class="etq clave">El más importante</span>' : '') +
-      (vacio && !c.clave ? '<span class="etq falta">Sin completar</span>' : '') +
-      '</div><div class="campo-d">' + c.desc + '</div>';
-
-    if(c.tipo === 'botones'){
-      h += '<div class="ops">' + c.ops.map(function(o){
-        return '<button class="op' + (v===o[0]?' on':'') + '" data-k="' + c.k +
-          '" data-v="' + o[0] + '"><span class="ot">' + o[1] + '</span>' +
-          '<span class="od">' + o[2] + '</span></button>';
-      }).join('') + '</div>';
-    } else if(c.tipo === 'numero'){
-      h += '<input type="number" id="f_' + c.k + '" data-k="' + c.k + '" min="' + c.min +
-        '" max="' + c.max + '" step="' + c.paso + '" placeholder="' + c.placeholder +
-        '" value="' + (v === '' ? '' : esc(v)) + '">';
-    } else {
-      h += '<select id="f_' + c.k + '" data-k="' + c.k + '">' + c.ops.map(function(o){
-        return '<option value="' + esc(o[0]) + '"' + (String(v)===o[0]?' selected':'') + '>' +
-               esc(o[1]) + '</option>';
-      }).join('') + '</select>';
-    }
-    h += '</div>';
+    h += c.k === S.abierto ? filaAbierta(c) : filaCerrada(c);
   });
+  h += '</div>';
 
-  h += '<div class="guardar-barra">' +
-    '<button class="btn-guardar" id="bGuardar">Guardar cambios</button>' +
-    '<div class="msg" id="msg">' +
-    (falt.length ? 'Te faltan ' + falt.length + (falt.length===1?' campo':' campos') + '.'
-                 : 'Tu perfil está completo.') + '</div></div>';
+  h += '<p class="ficha-pie" id="msg">Cada dato se abre y se guarda por separado. ' +
+       'Tus próximos análisis lo usan desde ese momento.</p>';
 
   $('app').innerHTML = h;
   enlazar();
 }
 
+/* Cerrada: el nombre y su valor. Ni un parrafo. */
+function filaCerrada(c){
+  var v = valorDe(c.k);
+  var vacio = (v === '' || v === null || v === undefined);
+  return '<button type="button" class="fila' + (c.clave ? ' clave' : '') + '" data-abrir="' + c.k + '">' +
+    '<span class="fn">' + esc(c.titulo) +
+      (c.clave ? '<span class="etq clave">El más importante</span>' : '') + '</span>' +
+    '<span class="fv' + (vacio ? ' vacio' : '') + '">' +
+      (vacio ? 'Sin responder' : esc(etiquetaDe(c, v))) + '</span>' +
+    '<span class="fc">&rsaquo;</span></button>';
+}
+
+/* Abierta: su control y su propio Guardar. No hay un Guardar general abajo,
+   porque con uno general se puede salir de la pagina sin guardar y perder
+   lo escrito sin enterarse. */
+function filaAbierta(c){
+  var v = valorDe(c.k);
+  var h = '<div class="fila abierta' + (c.clave ? ' clave' : '') + '">' +
+    '<div class="fh"><span class="fn">' + esc(c.titulo) + '</span>' +
+    '<span class="fed">Editando</span></div>';
+
+  if(c.tipo === 'botones'){
+    h += '<div class="ops">' + c.ops.map(function(o){
+      return '<button type="button" class="op' + (v===o[0]?' on':'') + '" data-k="' + c.k +
+        '" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>';
+    }).join('') + '</div>';
+  } else if(c.tipo === 'numero'){
+    h += '<input type="number" id="f_' + c.k + '" data-k="' + c.k + '" min="' + c.min +
+      '" max="' + c.max + '" step="' + c.paso + '" placeholder="' + c.placeholder +
+      '" value="' + (v === '' || v === null ? '' : esc(v)) + '">';
+  } else {
+    h += '<select id="f_' + c.k + '" data-k="' + c.k + '">' + c.ops.map(function(o){
+      return '<option value="' + esc(o[0]) + '"' + (String(v)===o[0]?' selected':'') + '>' +
+             esc(o[1]) + '</option>';
+    }).join('') + '</select>';
+  }
+
+  h += '<div class="fbot">' +
+    '<button type="button" class="btn-guardar" id="bGuardar">Guardar</button>' +
+    '<button type="button" class="btn-cancelar" id="bCancelar">Cancelar</button>' +
+    (c.pista ? '<span class="fpista">' + esc(c.pista) + '</span>' : '') +
+    '</div></div>';
+  return h;
+}
+
+/* La etiqueta legible de un valor guardado, no su clave interna. */
+function etiquetaDe(c, v){
+  if(c.tipo === 'numero') return String(v);
+  var hit = null;
+  (c.ops || []).forEach(function(o){ if(o[0] === String(v)) hit = o[1]; });
+  return hit || String(v);
+}
+
+function faltantes(){
+  var f = [];
+  CAMPOS.forEach(function(c){
+    var v = valorDe(c.k);
+    if(v === '' || v === null || v === undefined) f.push(c.k);
+  });
+  return f;
+}
+
 function enlazar(){
-  document.querySelectorAll('.op').forEach(function(b){
+  document.querySelectorAll('[data-abrir]').forEach(function(b){
     b.addEventListener('click', function(){
-      var k = this.getAttribute('data-k'), v = this.getAttribute('data-v');
-      S.cambios[k] = (valorDe(k) === v) ? '' : v;
+      S.abierto = this.getAttribute('data-abrir');
+      S.cambios = {};
       render();
     });
   });
+
+  document.querySelectorAll('.op').forEach(function(b){
+    b.addEventListener('click', function(){
+      var k = this.getAttribute('data-k');
+      S.cambios[k] = this.getAttribute('data-v');
+      document.querySelectorAll('.op[data-k="' + k + '"]').forEach(function(o){
+        o.classList.toggle('on', o === b);
+      });
+    });
+  });
+
   document.querySelectorAll('input[data-k], select[data-k]').forEach(function(el){
     el.addEventListener('change', function(){
       S.cambios[this.getAttribute('data-k')] = this.value;
-      var m = $('msg');
-      if(m){ m.textContent = 'Hay cambios sin guardar.'; m.style.color = 'var(--gold)'; }
     });
   });
+
   var g = $('bGuardar');
   if(g) g.addEventListener('click', guardar);
+  var c = $('bCancelar');
+  if(c) c.addEventListener('click', function(){
+    S.cambios = {}; S.abierto = null; render();
+  });
 }
 
+/* Guarda SOLO el campo abierto. */
 async function guardar(){
   var btn = $('bGuardar'), msg = $('msg');
+  var k = S.abierto;
+  if(!k) return;
 
-  if(!valorDe('mano_dominante')){
-    msg.innerHTML = 'La <b>mano dominante</b> es obligatoria: es el dato que más cambia tu análisis.';
+  var v = valorDe(k);
+
+  if(k === 'mano_dominante' && !v){
+    msg.textContent = 'Elige diestro o zurdo: es el dato que más cambia tu análisis.';
     msg.style.color = 'var(--severo)';
-    window.scrollTo({ top:0, behavior:'smooth' });
     return;
   }
   if(S.demo){
@@ -421,34 +510,37 @@ async function guardar(){
   msg.textContent = ''; msg.style.color = 'var(--text-muted)';
 
   var fila = {};
-  ['mano_dominante','anos_jugando','objetivo','frecuencia'].forEach(function(k){
-    var v = valorDe(k);
-    fila[k] = (v === '') ? null : v;
+  fila[k] = (k === 'handicap')
+    ? ((v === '' || v === null) ? null : Number(v))
+    : ((v === '') ? null : v);
+
+  /* perfil_completo se recalcula con lo que quedaria guardado, no con lo
+     que habia antes: si no, el dashboard marca el paso un guardado tarde. */
+  var despues = {};
+  ['mano_dominante','handicap','objetivo'].forEach(function(x){
+    despues[x] = (x === k) ? fila[k] : valorDe(x);
   });
-  var h = valorDe('handicap');
-  fila.handicap = (h === '' || h === null) ? null : Number(h);
-  fila.perfil_completo = !!(fila.mano_dominante && fila.handicap !== null && fila.objetivo);
+  fila.perfil_completo = !!(despues.mano_dominante &&
+                            despues.handicap !== null && despues.handicap !== '' &&
+                            despues.objetivo);
   fila.perfil_fecha = new Date().toISOString();
 
   try{
     var r = await S.sb.from('profiles').update(fila).eq('id', S.sesion.user.id);
     if(r.error) throw r.error;
 
-    Object.keys(fila).forEach(function(k){ S.perfil[k] = fila[k]; });
+    Object.keys(fila).forEach(function(x){ S.perfil[x] = fila[x]; });
     S.cambios = {};
-
-    msg.innerHTML = 'Guardado. Tus próximos análisis van a usar estos datos. ' +
-      '<a href="' + CONFIG.RUTAS.coach + '" style="color:var(--teal)">Analizar un swing →</a>';
-    msg.style.color = 'var(--ok)';
-    btn.disabled = false; btn.textContent = 'Guardar cambios';
-    console.log('%c[MGL] Perfil guardado', 'color:#22c55e;font-weight:bold', fila);
-    setTimeout(function(){ render(); $('msg').innerHTML = 'Cambios guardados.';
-      $('msg').style.color = 'var(--ok)'; }, 1800);
+    S.abierto = null;
+    console.log('%c[MGL] Ficha guardada', 'color:#22c55e;font-weight:bold', fila);
+    render();
+    var m = $('msg');
+    if(m){ m.textContent = 'Guardado.'; m.style.color = 'var(--ok)'; }
   }catch(e){
     msg.textContent = 'No se pudo guardar: ' + (e.message || 'error desconocido');
     msg.style.color = 'var(--severo)';
-    btn.disabled = false; btn.textContent = 'Guardar cambios';
-    console.error('[MGL] Error guardando el perfil:', e);
+    btn.disabled = false; btn.textContent = 'Guardar';
+    console.error('[MGL] Error guardando la ficha:', e);
   }
 }
 
