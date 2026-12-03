@@ -278,6 +278,104 @@ const ok = (n, c, d) => {
     await p.close();
   }
 
+  /* 2026-12-03 · El recuadro de Hoy ofrece las tres cosas que un jugador
+     pudo haber hecho. Antes entraba por "Ya entrené" y recién adentro
+     elegía el tipo entre cinco opciones. */
+  console.log('\n── 7 · las tres cosas que pudiste haber hecho ──');
+  {
+    const p = await abrir('dashboard');
+    const bs = await p.$$eval('.yaentrene button', ns => ns.map(b => b.textContent.trim()));
+    ok('ofrece las tres', bs.join(' | ') === 'Ya entrené | Ya jugué | Combine', bs.join(' | '));
+
+    for (const [id, titulo] of [['btnYaEntrene', 'Ya entrené'],
+                                ['btnYaJugue', 'Ya jugué'],
+                                ['btnCombine', 'Combine']]) {
+      await p.click('#' + id);
+      await p.waitForTimeout(350);
+      const t = (await p.textContent('.mgs h3').catch(() => '')).trim();
+      ok(id.padEnd(14) + ' abre "' + titulo + '"', t === titulo, t);
+      /* sólo la vuelta pide score y putts */
+      const nums = await p.$$eval('.mgs-num-campo input', ns => ns.length);
+      ok(id.padEnd(14) + (id === 'btnYaJugue' ? ' pide los números' : ' no pide números'),
+         id === 'btnYaJugue' ? nums === 3 : nums === 0, String(nums));
+      await p.keyboard.press('Escape');
+      await p.waitForTimeout(250);
+    }
+    await p.close();
+  }
+
+  /* Las áreas se eligen al EMPEZAR, y son las mismas que se preguntan al
+     terminar. Antes la sesión no guardaba ninguna, así que al cerrarla te
+     pedía la sensación del putt aunque no hubieras tocado un putter. */
+  console.log('\n── 8 · las áreas que elegiste son las que te preguntan ──');
+  {
+    const p = await abrir('dashboard');
+    await p.evaluate(() => window.MGL_SESION_UI.inicio({}));
+    await p.waitForTimeout(350);
+    const hay = await p.$$eval('#mgsAreasIni .mgs-chip', ns => ns.length);
+    ok('al empezar se eligen las áreas', hay === 4, String(hay));
+
+    await p.click('#mgsAreasIni .mgs-chip[data-v="driving"]');
+    await p.click('#mgsAreasIni .mgs-chip[data-v="corto"]');
+    const on = await p.$$eval('#mgsAreasIni .mgs-chip.on', ns => ns.map(c => c.getAttribute('data-v')));
+    ok('y se pueden marcar varias', on.join(',') === 'driving,corto', on.join(','));
+
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(250);
+
+    /* al terminar, sólo esas dos */
+    await p.evaluate(() => {
+      window.MGL_SESIONES.actual = () => ({ id: 's1', tipo: 'entrenamiento',
+        areas: ['driving', 'corto'], inicio: new Date().toISOString() });
+      window.MGL_SESION_UI.cierre();
+    });
+    await p.waitForTimeout(400);
+    const pide = await p.$$eval('.mgs-ssc', ns => ns.map(n => n.getAttribute('data-area')));
+    ok('al terminar pregunta sólo esas dos', pide.join(',') === 'driving,corto', pide.join(','));
+    await p.close();
+  }
+
+  /* 2026-12-03 · El buscador de drills del cierre. Trae sólo los de las
+     áreas entrenadas: si no tocaste un putter, buscar entre los 270 sería
+     hacerte descartar a mano los de putting. */
+  console.log('\n── 9 · el buscador de drills al terminar ──');
+  {
+    const p = await abrir('dashboard');
+    await p.evaluate(() => {
+      const M = window.MGL_SESIONES;
+      M.actual = () => ({ id: 's1', tipo: 'entrenamiento',
+        areas: ['driving', 'corto'], inicio: new Date().toISOString() });
+      M.drillsDeAreas = async () => ([
+        { id: 't1', nombre: 'Ventana de salida', categoria: 'Tee', tipologia: 'Dispersión' },
+        { id: 'c1', nombre: 'Técnica de chip bajo', categoria: 'Short Game', tipologia: 'Adaptabilidad' }
+      ]);
+      window.MGL_SESION_UI.cierre();
+    });
+    await p.waitForTimeout(500);
+    ok('hay un buscador', !!(await p.$('#mgsBuscaDrill')));
+    ok('y va ANTES de la sensación de control', await p.evaluate(() => {
+      const t = document.body.innerHTML;
+      return t.indexOf('mgsBuscaDrill') < t.indexOf('mgs-tit');
+    }));
+
+    /* escribir sin acentos tiene que encontrar lo acentuado */
+    await p.fill('#mgsBuscaDrill', 'tecnica');
+    await p.waitForTimeout(250);
+    const r1 = await p.$$eval('.mgs-op', ns => ns.map(n => n.firstChild.textContent));
+    ok('"tecnica" encuentra "Técnica"', r1.join('') === 'Técnica de chip bajo', r1.join('|'));
+
+    await p.click('.mgs-op');
+    await p.waitForTimeout(250);
+    const el = await p.$$eval('.mgs-elegidos .mgs-chip', ns => ns.length);
+    ok('al tocarlo queda elegido', el === 1, String(el));
+
+    /* y no se puede elegir dos veces el mismo */
+    await p.fill('#mgsBuscaDrill', 'tecnica');
+    await p.waitForTimeout(250);
+    ok('ya no aparece en la lista', (await p.$$eval('.mgs-op', ns => ns.length)) === 0);
+    await p.close();
+  }
+
   console.log('\n════════════════════════════════════════');
   console.log(ok_ + ' pasaron · ' + mal + ' fallaron');
   await b.close();

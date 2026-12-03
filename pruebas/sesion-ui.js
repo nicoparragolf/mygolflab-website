@@ -158,11 +158,34 @@ const ok = (n, c, d) => { if (c) { ok_++; console.log('  ✅ ' + n); } else { ma
     const p = await pagina('/es/training.html', false);
     await p.click('#bsYa');
     await p.waitForTimeout(400);
-    ok('"Hoy" viene elegido', await p.evaluate(() =>
-      (document.querySelector('#mgsCuando .mgs-chip.on')||{}).textContent === 'Hoy'));
-    ok('"Entrenamiento" viene elegido', await p.evaluate(() =>
-      (document.querySelector('#mgsTipo .mgs-chip.on')||{}).textContent === 'Entrenamiento'));
-    ok('una duración viene elegida', !!(await p.$('#mgsDur .mgs-chip.on')));
+    /* 2026-12-03 · Se fue "¿Cuánto duró?" y se fue "¿Qué tipo?". El tipo
+       llega desde el botón que abrió la hoja, y la duración se calcula de las
+       dos horas: el jugador se acuerda mejor de las horas que de los minutos,
+       y con la hora la sesión cae en su lugar en Mi progreso. */
+    ok('hay un calendario, con hoy puesto', await p.evaluate(() => {
+      var c = document.querySelector('#mgsFecha');
+      return !!c && c.value === new Date().toISOString().slice(0, 10);
+    }));
+    ok('y los atajos Hoy / Ayer', await p.evaluate(() =>
+      (document.querySelector('#mgsRapido .mgs-chip.on')||{}).textContent === 'Hoy'));
+    ok('pregunta hora de inicio y de término',
+       !!(await p.$('#mgsIni')) && !!(await p.$('#mgsFin')));
+    ok('ya no pregunta cuánto duró', !(await p.$('#mgsDur')));
+    ok('ni el tipo: lo trae el botón', !(await p.$('#mgsTipo')));
+
+    /* la duración se calcula, y avisa si las horas están al revés */
+    await p.fill('#mgsIni', '16:15');
+    await p.fill('#mgsFin', '18:30');
+    await p.waitForTimeout(150);
+    ok('calcula la duración', (await p.textContent('#mgsDur2')) === '2 h 15 min',
+       await p.textContent('#mgsDur2'));
+    await p.fill('#mgsFin', '15:00');
+    await p.waitForTimeout(150);
+    ok('y avisa si el término va antes del inicio',
+       /revisa las horas/.test(await p.textContent('#mgsDur2')));
+    await p.fill('#mgsIni', '10:00');
+    await p.fill('#mgsFin', '11:00');
+    await p.waitForTimeout(150);
     /* con un solo toque más queda guardada */
     await p.click('#mgsIr');
     await p.waitForTimeout(600);

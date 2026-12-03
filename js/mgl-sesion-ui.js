@@ -60,6 +60,47 @@
       '.mgs .sub{font-size:12.5px;color:#8a8a8a;line-height:1.45;margin-bottom:16px}',
       '.mgs .et{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:11px;',
       '  letter-spacing:.1em;text-transform:uppercase;color:#5e5e5e;margin:16px 0 8px}',
+      '.mgs .et i{font-style:normal;text-transform:none;letter-spacing:0;font-size:11.5px;',
+      '  color:#4a4a4a;margin-left:7px;font-family:"Barlow",sans-serif;font-weight:400}',
+      /* 2026-12-03 · el calendario y las horas */
+      '.mgs-campo{background:#141414;border:1px solid #2e2e2e;border-radius:10px;',
+      '  padding:11px 13px;min-height:44px;color:#f0f0f0;font-family:"Barlow",sans-serif;',
+      '  font-size:15px;width:100%;box-sizing:border-box;margin-top:8px}',
+      '.mgs-campo:focus{outline:none;border-color:#2dd4bf}',
+      '.mgs-campo::-webkit-calendar-picker-indicator{filter:invert(.7)}',
+      /* 2026-12-03 · el buscador de drills */
+      '.mgs-busca{position:relative}',
+      '.mgs-busca input{width:100%;box-sizing:border-box;background:#141414;',
+      '  border:1px solid #2e2e2e;border-radius:10px;padding:11px 13px;min-height:44px;',
+      '  color:#f0f0f0;font-family:"Barlow",sans-serif;font-size:15px;margin-top:8px}',
+      '.mgs-busca input:focus{outline:none;border-color:#2dd4bf}',
+      '.mgs-busca input::placeholder{color:#4a4a4a}',
+      '.mgs-result{display:none;position:absolute;left:0;right:0;top:100%;z-index:3;',
+      '  background:#161616;border:1px solid #2e2e2e;border-radius:10px;margin-top:4px;',
+      '  max-height:230px;overflow-y:auto;box-shadow:0 10px 28px rgba(0,0,0,.6)}',
+      '.mgs-result.on{display:block}',
+      '.mgs-op{display:block;width:100%;text-align:left;background:none;border:none;',
+      '  border-bottom:1px solid rgba(255,255,255,.045);padding:11px 14px;cursor:pointer;',
+      '  color:#f0f0f0;font-family:"Barlow",sans-serif;font-size:14.5px;line-height:1.3}',
+      '.mgs-op:last-child{border-bottom:none}',
+      '.mgs-op:hover{background:#1e1e1e}',
+      '.mgs-op i{display:block;font-style:normal;font-size:11.5px;color:#5e5e5e;margin-top:2px}',
+      '.mgs-result .nada{padding:12px 14px;font-size:13.5px;color:#5e5e5e}',
+      '.mgs-elegidos{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}',
+      '.mgs-elegidos:empty{margin-top:0}',
+      '.mgs-nota{width:100%;box-sizing:border-box;background:#141414;border:1px solid #2e2e2e;',
+      '  border-radius:10px;padding:11px 13px;color:#f0f0f0;font-family:"Barlow",sans-serif;',
+      '  font-size:15px;line-height:1.5;resize:vertical;margin-top:8px}',
+      '.mgs-nota:focus{outline:none;border-color:#2dd4bf}',
+      '.mgs-nota::placeholder{color:#4a4a4a}',
+      '.mgs-horas{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}',
+      '.mgs-horas label{flex:1;min-width:112px;font-family:"Barlow Condensed",sans-serif;',
+      '  font-weight:600;font-size:11px;letter-spacing:.1em;text-transform:uppercase;',
+      '  color:#5e5e5e;display:block}',
+      '.mgs-horas .mgs-campo{margin-top:5px}',
+      '.mgs-dur{font-family:"Bebas Neue",sans-serif;font-size:19px;color:#2dd4bf;',
+      '  padding-bottom:11px;white-space:nowrap}',
+      '.mgs-dur.mal{font-family:"Barlow",sans-serif;font-size:13px;color:#C85A4A}',
       '.mgs-chips{display:flex;flex-wrap:wrap;gap:7px}',
       '.mgs-chip{background:#1a1a1a;border:1px solid #2e2e2e;color:#b9b9b9;border-radius:9px;',
       '  padding:9px 13px;font-family:"Barlow Condensed",sans-serif;font-weight:600;',
@@ -146,12 +187,22 @@
                        '<div class="mgs-asa"></div>' + html + '</div>';
     HOJA.addEventListener('click', function (e) { if (e.target === HOJA) cerrarHoja(); });
     document.body.appendChild(HOJA);
+
+    /* 2026-12-03 · Se cerraba tocando fuera, pero no con Escape. Un diálogo
+       del que no se puede salir con el teclado deja encerrado a quien no usa
+       el ratón, y es la tecla que todo el mundo prueba primero. */
+    ESC = function (e) { if (e.key === 'Escape') cerrarHoja(); };
+    document.addEventListener('keydown', ESC);
+
     if (alMontar) alMontar(HOJA);
   }
+
+  var ESC = null;
 
   function cerrarHoja() {
     if (HOJA && HOJA.parentNode) HOJA.parentNode.removeChild(HOJA);
     HOJA = null;
+    if (ESC) { document.removeEventListener('keydown', ESC); ESC = null; }
   }
 
   /* Grupo de chips de una sola elección. Devuelve una función que lee el valor. */
@@ -245,6 +296,72 @@
     return function () { return valores; };
   }
 
+/* El buscador de drills del cierre. Carga una vez el catálogo de las áreas
+     que se entrenaron y filtra mientras se escribe. Devuelve los elegidos. */
+  function cablearBuscador(raiz, areas) {
+    var M = S();
+    var campo = raiz.querySelector('#mgsBuscaDrill');
+    var caja = raiz.querySelector('#mgsResult');
+    var elegidosCont = raiz.querySelector('#mgsElegidos');
+    if (!campo || !M || !M.drillsDeAreas) return function () { return []; };
+
+    var catalogo = [], elegidos = [], listo = false;
+
+    M.drillsDeAreas(areas).then(function (ds) {
+      catalogo = ds || []; listo = true;
+      if (!catalogo.length) {
+        campo.placeholder = 'No pudimos cargar el catálogo';
+        campo.disabled = true;
+      }
+    });
+
+    function pintarElegidos() {
+      elegidosCont.innerHTML = elegidos.map(function (d, i) {
+        return '<button type="button" class="mgs-chip on" data-q="' + i + '">' +
+               esc(d.nombre) + ' <span aria-hidden="true">\u00d7</span></button>';
+      }).join('');
+    }
+    elegidosCont.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-q]'); if (!b) return;
+      elegidos.splice(Number(b.getAttribute('data-q')), 1);
+      pintarElegidos();
+    });
+
+    function pintarResultados() {
+      var q = campo.value;
+      if (!listo || !q.trim()) { caja.classList.remove('on'); caja.innerHTML = ''; return; }
+      var ya = {};
+      elegidos.forEach(function (d) { ya[d.id] = true; });
+      var r = M.buscarDrills(catalogo, q).filter(function (d) { return !ya[d.id]; });
+      if (!r.length) {
+        caja.innerHTML = '<div class="nada">Ninguno de tus áreas se llama así</div>';
+      } else {
+        caja.innerHTML = r.map(function (d) {
+          return '<button type="button" class="mgs-op" data-id="' + esc(d.id) + '" role="option">' +
+            esc(d.nombre) + '<i>' + esc(d.categoria) +
+            (d.tipologia ? ' \u00b7 ' + esc(d.tipologia) : '') + '</i></button>';
+        }).join('');
+      }
+      caja.classList.add('on');
+    }
+    campo.addEventListener('input', pintarResultados);
+    campo.addEventListener('focus', pintarResultados);
+
+    caja.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-id]'); if (!b) return;
+      var id = b.getAttribute('data-id');
+      for (var i = 0; i < catalogo.length; i++) {
+        if (String(catalogo[i].id) === id) { elegidos.push(catalogo[i]); break; }
+      }
+      campo.value = '';
+      caja.classList.remove('on'); caja.innerHTML = '';
+      pintarElegidos();
+      campo.focus();
+    });
+
+    return function () { return elegidos; };
+  }
+
   function mostrarMal(raiz, texto) {
     var p = raiz.querySelector('.mgs-mal');
     if (p) p.textContent = texto || '';
@@ -261,16 +378,28 @@
       '<div class="sub">Se queda abierta mientras entrenas. Los drills que hagas ' +
         'van a colgar de esta sesión, y al cerrarla te preguntamos cómo te fue.</div>' +
       '<div class="et">¿Dónde?</div><div class="mgs-chips" id="mgsLugar"></div>' +
+      /* 2026-12-03 · Las áreas no se preguntaban al empezar, así que la sesión
+         quedaba sin ninguna. Y como areasAPreguntar() cae en "todas" cuando la
+         sesión no tiene áreas, al terminar te pedía la SSC del putt aunque no
+         hubieras tocado un putter. Se eligen acá, y pueden ser varias: nadie
+         entrena una sola cosa en hora y media. */
+      '<div class="et">¿Qué vas a entrenar?<i>puedes marcar varias</i></div>' +
+      '<div class="mgs-chips" id="mgsAreasIni"></div>' +
       '<button class="mgs-ok" id="mgsIr">Empezar</button>' +
       '<button class="mgs-sec" id="mgsNo">Ahora no</button>' +
       '<div class="mgs-mal"></div>',
       function (raiz) {
         var leerLugar = chips(raiz.querySelector('#mgsLugar'),
           M.LUGARES.map(function (l) { return { id: l, nombre: l }; }), null);
+        var leerAreas = chipsVarias(raiz.querySelector('#mgsAreasIni'), M.AREAS, opts.areas || []);
         raiz.querySelector('#mgsNo').onclick = cerrarHoja;
         raiz.querySelector('#mgsIr').onclick = async function () {
+          var areas = leerAreas();
+          /* Sin áreas no se bloquea: se puede empezar y decidir sobre la
+             marcha. Al terminar se preguntan las cuatro, como antes. */
           var b = this; b.disabled = true; b.textContent = 'Abriendo…';
-          var s = await M.abrir({ lugar: leerLugar(), foco_id: opts.foco_id || null });
+          var s = await M.abrir({ lugar: leerLugar(), areas: areas.length ? areas : null,
+                                  foco_id: opts.foco_id || null });
           if (!s) { mostrarMal(raiz, M.error() || 'No se pudo abrir la sesión.');
                     b.disabled = false; b.textContent = 'Empezar'; return; }
           cerrarHoja();
@@ -331,6 +460,18 @@
       /* 2026-12-03 · "Cerrar la sesión" se confunde con salir de la cuenta,
          que es lo que esas palabras significan en todo el resto del sitio. */
       '<h3>' + (esVuelta ? 'Terminar la vuelta' : 'Terminar entrenamiento') + '</h3>' +
+      /* 2026-12-03 · Primero QUÉ hiciste, después CÓMO te sentiste. Los drills
+         van antes porque el jugador los tiene frescos y porque la sensación
+         se responde mejor mirando lo que acaba de hacer. */
+      '<div class="et">¿Qué drills hiciste?<i>opcional</i></div>' +
+      '<div class="mgs-busca">' +
+        '<input type="search" id="mgsBuscaDrill" autocomplete="off" ' +
+          'placeholder="Escribe y te voy reduciendo la lista…" ' +
+          'aria-label="Buscar un drill">' +
+        '<div class="mgs-result" id="mgsResult" role="listbox"></div>' +
+      '</div>' +
+      '<div class="mgs-elegidos" id="mgsElegidos"></div>' +
+
       /* 2026-12-03 · La pregunta larga se fue. Queda el nombre de lo que se
          mide y una i que abre la definición, que vive en MGL_SESIONES para
          que sea la misma acá y en Hoy. */
@@ -342,6 +483,13 @@
       (esVuelta ? bloqueVuelta() : '') +
       filas +
       '<div class="et">¿Cuánto duró?</div><div class="mgs-chips" id="mgsDur"></div>' +
+      /* 2026-12-03 · La nota. Va al final y es opcional a propósito: el
+         jugador acaba de entrenar y lo que se le queda es una sensación —
+         "hoy me salió mirando la bola un segundo más" — que a la semana se
+         le olvida. Un campo vacío no cuesta nada; el que lo necesita, lo usa. */
+      '<div class="et">¿Algo que quieras recordar?<i>opcional</i></div>' +
+      '<textarea class="mgs-nota" id="mgsNota" rows="2" ' +
+        'placeholder="Lo que te funcionó, lo que sentiste, lo que quieres probar la próxima."></textarea>' +
       '<button class="mgs-ok" id="mgsIr">Guardar y cerrar</button>' +
       '<button class="mgs-sec" id="mgsNo">Seguir entrenando</button>' +
       '<div class="mgs-mal"></div>' +
@@ -350,6 +498,7 @@
         : '<div class="mgs-nota">Puedes dejar la sensación de control en blanco; la sesión se guarda igual.</div>'),
       function (raiz) {
         var leerSSC = cablearSSC(raiz);
+        var leerDrills = cablearBuscador(raiz, areas);
         var leerHoyos = esVuelta
           ? chips(raiz.querySelector('#mgsHoyos'),
               [{ id: '18', nombre: '18 hoyos' }, { id: '9', nombre: '9 hoyos' }], '18')
@@ -388,8 +537,14 @@
           }
           var b = this; b.disabled = true; b.textContent = 'Guardando…';
           var d = leerDur();
+          var nota = (raiz.querySelector('#mgsNota') || {}).value || '';
+          var elegidos = leerDrills();
           var c = await M.cerrar({ duracion_min: d ? Number(d) : null, ssc: ssc,
-                                   vuelta: extra });
+                                   vuelta: extra,
+                                   notas: nota.trim() || null });
+          /* Los drills se anotan DESPUÉS de cerrar: si el cierre falla no
+             queremos dejar drills colgando de una sesión que sigue abierta. */
+          if (c && elegidos.length) { try { await M.anotarDrills(s.id, elegidos); } catch (x) {} }
           if (!c) { mostrarMal(raiz, M.error() || 'No se pudo cerrar.');
                     b.disabled = false; b.textContent = 'Guardar y cerrar'; return; }
           cerrarHoja();
@@ -408,57 +563,157 @@
   /* ═══ 3 · ANOTAR UNA QUE YA PASÓ ═══
      El camino corto. "Hoy" y "Entrenamiento" vienen elegidos: con tocar la
      duración y Guardar alcanza. */
-  function abrirRegistro() {
+  /* 2026-12-03 · Esta hoja la abren TRES botones distintos del recuadro de
+     Hoy: "Ya entrené", "Ya jugué" y "Combine". El tipo llega desde el botón,
+     así que ya no se pregunta adentro: el jugador dice qué hizo antes de
+     entrar, que es como lo tiene en la cabeza.
+
+     Y se fue "¿Cuánto duró?". Ahora se pregunta a qué hora empezó y a qué
+     hora terminó, y la duración se calcula. Dos razones: el jugador se
+     acuerda de las horas mejor que de los minutos, y con la hora la sesión
+     cae en su lugar en Mi progreso en vez de a las 12 del día. */
+  function abrirRegistro(opts) {
+    opts = opts || {};
     var M = S(); if (!M) return;
+    var modo = opts.modo || 'entrenamiento';
+
+    var TITULOS = { entrenamiento: 'Ya entren\u00e9', vuelta: 'Ya jugu\u00e9', combine: 'Combine' };
+    var SUBS = {
+      entrenamiento: 'Para dejar anotada una sesi\u00f3n que ya hiciste. ' +
+        'No hace falta que haya sido con drills del cat\u00e1logo.',
+      vuelta: 'Para anotar una vuelta que ya jugaste, con su score y sus putts.',
+      combine: 'Para anotar un combine que ya hiciste.'
+    };
 
     var hoy = new Date();
-    var ayer = new Date(Date.now() - 86400000);
-    var anteayer = new Date(Date.now() - 2 * 86400000);
-    var cuando = [
-      { id: fecha(hoy),      nombre: 'Hoy' },
-      { id: fecha(ayer),     nombre: 'Ayer' },
-      { id: fecha(anteayer), nombre: diaSemana(anteayer) }
-    ];
+    var hhmm = function (d) {
+      return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    };
+    /* Por defecto, una sesi\u00f3n que termin\u00f3 reci\u00e9n y dur\u00f3 una hora. */
+    var fin = new Date(Math.round(hoy.getTime() / 300000) * 300000);
+    var ini = new Date(fin.getTime() - 3600000);
 
-    abrirHoja(
-      '<h3>Ya entrené</h3>' +
-      '<div class="sub">Para dejar anotada una sesión que ya hiciste. ' +
-        'No hace falta que haya sido con drills del catálogo.</div>' +
-      '<div class="et">¿Cuándo?</div><div class="mgs-chips" id="mgsCuando"></div>' +
-      '<div class="et">¿Cuánto duró?</div><div class="mgs-chips" id="mgsDur"></div>' +
-      '<div class="et">¿Qué trabajaste? <span style="text-transform:none;letter-spacing:0">' +
-        '(opcional, para preguntarte la sensación)</span></div>' +
-      '<div class="mgs-chips" id="mgsAreas"></div>' +
-      '<div class="et">¿Qué tipo?</div><div class="mgs-chips" id="mgsTipo"></div>' +
-      '<button class="mgs-ok" id="mgsIr">Guardar</button>' +
-      '<button class="mgs-sec" id="mgsNo">Cancelar</button>' +
-      '<div class="mgs-mal"></div>',
-      function (raiz) {
-        var leerCuando = chips(raiz.querySelector('#mgsCuando'), cuando, fecha(hoy));
-        var leerDur = chips(raiz.querySelector('#mgsDur'),
-          M.DURACIONES.map(function (d) { return { id: String(d), nombre: d + ' min' }; }), '60');
-        var leerAreas = chipsVarias(raiz.querySelector('#mgsAreas'),
-          M.AREAS.map(function (a) { return { id: a.id, nombre: a.nombre }; }), []);
-        var leerTipo = chips(raiz.querySelector('#mgsTipo'), M.TIPOS, 'entrenamiento');
+    var h = '<h3>' + TITULOS[modo] + '</h3>' +
+      '<div class="sub">' + SUBS[modo] + '</div>' +
 
-        raiz.querySelector('#mgsNo').onclick = cerrarHoja;
-        raiz.querySelector('#mgsIr').onclick = async function () {
-          var b = this; b.disabled = true; b.textContent = 'Guardando…';
-          var s = await M.registrar({
-            fecha: leerCuando() + 'T12:00:00',
-            duracion_min: Number(leerDur()),
-            areas: leerAreas(),
-            tipo: leerTipo()
-          });
-          if (!s) { mostrarMal(raiz, M.error() || 'No se pudo guardar.');
-                    b.disabled = false; b.textContent = 'Guardar'; return; }
-          cerrarHoja();
-          /* Si marcó áreas, se le pregunta la sensación ahora */
-          var areas = M._areasAPreguntar(s);
-          if (areas.length && (s.areas || []).length) abrirSSCSuelta(s, areas);
-          else if (AL_TERMINAR) AL_TERMINAR('registrada', s);
-        };
+      '<div class="et">\u00bfQu\u00e9 d\u00eda?</div>' +
+      '<div class="mgs-chips" id="mgsRapido"></div>' +
+      '<input type="date" class="mgs-campo" id="mgsFecha" value="' + fecha(hoy) +
+        '" max="' + fecha(hoy) + '" aria-label="D\u00eda">' +
+
+      '<div class="et">\u00bfA qu\u00e9 hora?</div>' +
+      '<div class="mgs-horas">' +
+        '<label>Empez\u00f3<input type="time" class="mgs-campo" id="mgsIni" value="' +
+          hhmm(ini) + '"></label>' +
+        '<label>Termin\u00f3<input type="time" class="mgs-campo" id="mgsFin" value="' +
+          hhmm(fin) + '"></label>' +
+        '<span class="mgs-dur" id="mgsDur2">1 h</span>' +
+      '</div>';
+
+    if (modo === 'vuelta') {
+      h += '<div class="et">\u00bfQu\u00e9 vuelta?</div>' +
+           '<div class="mgs-chips" id="mgsTipoVuelta"></div>' +
+           bloqueVuelta();
+    } else {
+      h += '<div class="et">\u00bfQu\u00e9 trabajaste?<i>puedes marcar varias</i></div>' +
+           '<div class="mgs-chips" id="mgsAreas"></div>';
+    }
+
+    h += '<button class="mgs-ok" id="mgsIr">Guardar</button>' +
+         '<button class="mgs-sec" id="mgsNo">Cancelar</button>' +
+         '<div class="mgs-mal"></div>';
+
+    abrirHoja(h, function (raiz) {
+      var cFecha = raiz.querySelector('#mgsFecha');
+      var cIni = raiz.querySelector('#mgsIni');
+      var cFin = raiz.querySelector('#mgsFin');
+      var etDur = raiz.querySelector('#mgsDur2');
+
+      /* Los atajos escriben en el calendario, no compiten con \u00e9l. */
+      var rapido = [
+        { id: fecha(hoy), nombre: 'Hoy' },
+        { id: fecha(new Date(Date.now() - 86400000)), nombre: 'Ayer' },
+        { id: fecha(new Date(Date.now() - 2 * 86400000)),
+          nombre: diaSemana(new Date(Date.now() - 2 * 86400000)) }
+      ];
+      var leerRapido = chips(raiz.querySelector('#mgsRapido'), rapido, fecha(hoy));
+      raiz.querySelector('#mgsRapido').addEventListener('click', function () {
+        var v = leerRapido(); if (v) cFecha.value = v;
       });
+
+      function minutos() {
+        var a = (cIni.value || '').split(':'), b = (cFin.value || '').split(':');
+        if (a.length < 2 || b.length < 2) return null;
+        var m = (Number(b[0]) * 60 + Number(b[1])) - (Number(a[0]) * 60 + Number(a[1]));
+        /* Una sesi\u00f3n que cruza la medianoche no existe en golf: si el fin
+           queda antes del inicio, es que el jugador se equivoc\u00f3. */
+        return m;
+      }
+      function pintarDur() {
+        var m = minutos();
+        if (m === null) { etDur.textContent = ''; return; }
+        if (m <= 0) { etDur.textContent = 'revisa las horas'; etDur.classList.add('mal'); return; }
+        etDur.classList.remove('mal');
+        var hh = Math.floor(m / 60), mm = m % 60;
+        etDur.textContent = (hh ? hh + ' h' : '') + (hh && mm ? ' ' : '') + (mm ? mm + ' min' : '');
+      }
+      cIni.addEventListener('input', pintarDur);
+      cFin.addEventListener('input', pintarDur);
+      pintarDur();
+
+      var leerAreas = modo === 'vuelta' ? null
+        : chipsVarias(raiz.querySelector('#mgsAreas'), M.AREAS, []);
+      var leerHoyos = modo === 'vuelta'
+        ? chips(raiz.querySelector('#mgsHoyos'),
+            [{ id: '18', nombre: '18 hoyos' }, { id: '9', nombre: '9 hoyos' }], '18')
+        : function () { return null; };
+      var leerTipoV = modo === 'vuelta'
+        ? chips(raiz.querySelector('#mgsTipoVuelta'),
+            [{ id: 'vuelta_practica', nombre: 'De pr\u00e1ctica' },
+             { id: 'vuelta_campeonato', nombre: 'De campeonato' }], 'vuelta_practica')
+        : null;
+
+      raiz.querySelector('#mgsNo').onclick = cerrarHoja;
+      raiz.querySelector('#mgsIr').onclick = async function () {
+        var m = minutos();
+        if (m === null || m <= 0) {
+          mostrarMal(raiz, 'La hora de t\u00e9rmino tiene que ser posterior a la de inicio.');
+          return;
+        }
+        if (!cFecha.value) { mostrarMal(raiz, 'Falta el d\u00eda.'); return; }
+
+        var b = this; b.disabled = true; b.textContent = 'Guardando\u2026';
+        var datos = {
+          fecha: cFecha.value + 'T' + (cIni.value || '12:00') + ':00',
+          duracion_min: m,
+          areas: leerAreas ? leerAreas() : [],
+          tipo: modo === 'vuelta' ? leerTipoV() : (modo === 'combine' ? 'combine' : 'entrenamiento')
+        };
+        if (modo === 'vuelta') {
+          var sc = leerNumero(raiz, 'mgsScore', 40, 200);
+          var pu = leerNumero(raiz, 'mgsPutts', 0, 90);
+          var pe = leerNumero(raiz, 'mgsPen', 0, 50);
+          if (sc === undefined) { mostrarMal(raiz, 'Ese score no parece una vuelta. Entre 40 y 200.');
+                                  b.disabled = false; b.textContent = 'Guardar'; return; }
+          if (pu === undefined) { mostrarMal(raiz, 'Esos putts no cuadran. Entre 0 y 90.');
+                                  b.disabled = false; b.textContent = 'Guardar'; return; }
+          if (pe === undefined) { mostrarMal(raiz, 'Esas penalidades no cuadran. Entre 0 y 50.');
+                                  b.disabled = false; b.textContent = 'Guardar'; return; }
+          var ho = leerHoyos();
+          datos.hoyos = ho ? Number(ho) : null;
+          datos.score = sc; datos.putts = pu; datos.penalidades = pe;
+        }
+
+        var s = await M.registrar(datos);
+        if (!s) { mostrarMal(raiz, M.error() || 'No se pudo guardar.');
+                  b.disabled = false; b.textContent = 'Guardar'; return; }
+        cerrarHoja();
+        var areas = M._areasAPreguntar(s);
+        if (areas.length && (modo === 'vuelta' || (s.areas || []).length)) {
+          abrirSSCSuelta(s, areas);
+        } else if (AL_TERMINAR) { AL_TERMINAR('registrada', s); }
+      };
+    });
   }
 
   /* La SSC de una sesión ya guardada, en una hoja aparte para no alargar la
