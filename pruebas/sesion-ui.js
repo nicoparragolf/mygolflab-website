@@ -106,15 +106,40 @@ const ok = (n, c, d) => { if (c) { ok_++; console.log('  ✅ ' + n); } else { ma
     await p.waitForTimeout(400);
     const areas = await p.$$eval('.mgs-ssc', ns => ns.map(n => n.getAttribute('data-area')));
     ok('una sola área, la que trabajó', areas.join(',') === 'corto', areas.join(','));
-    const botones = await p.$$eval('.mgs-ssc[data-area="corto"] .mgs-num', ns => ns.length);
-    ok('con diez botones, del 1 al 10', botones === 10, String(botones));
-    ok('el 7 va marcado', !!(await p.$('.mgs-num.umbral')));
-    ok('no muestra la respuesta anterior', !(await p.$('.mgs-num.on')));
+    /* 2026-12-03 · De diez botones a una barra que se arrastra: el valor es
+       continuo en la cabeza del jugador, y una barra se mueve con el pulgar
+       sin apuntar a un cuadradito. El 7 queda marcado encima. */
+    const r = await p.$('.mgs-ssc[data-area="corto"] .mgs-rango');
+    ok('tiene su barra', !!r);
+    const rango = await p.$eval('.mgs-ssc[data-area="corto"] .mgs-rango',
+      n => n.min + '-' + n.max);
+    ok('del 1 al 10', rango === '1-10', rango);
+    ok('con la marca del umbral', !!(await p.$('.mgs-ssc[data-area="corto"] .mgs-umb')));
+    ok('ya no hay botones', (await p.$$eval('.mgs-num', ns => ns.length)) === 0);
+    ok('sin tocar no da un valor por respondido', !(await p.$('.mgs-val.puesto')));
+
+    /* El título dice qué se mide, y la i abre la definición compartida. */
+    ok('dice "sensación subjetiva de control"',
+       /sensación subjetiva de control/i.test(
+         await p.$eval('.mgs-tit', n => n.textContent)));
+    ok('ya no hace la pregunta larga',
+       !/cuánto control sentiste/i.test(await p.evaluate(() => document.body.innerText)));
+    await p.click('#mgsQueEs');
+    await p.waitForTimeout(200);
+    ok('la i abre la definición', !!(await p.$('.mgs-queEs.on')));
+    ok('y es la del módulo, la misma que en Hoy',
+       await p.evaluate(() => {
+         var c = document.querySelector('.mgs-queEs');
+         return !!c && c.innerHTML === window.MGL_SESIONES.SSC_QUE_ES;
+       }));
     ok('sugiere la duración por el tiempo transcurrido', !!(await p.$('.mgs-chip.on')));
     ok('un entrenamiento no pregunta score ni putts', !(await p.$('.mgs-vuelta')));
 
     /* cerrar de verdad */
-    await p.click('.mgs-ssc[data-area="corto"] .mgs-num[data-n="8"]');
+    await p.$eval('.mgs-ssc[data-area="corto"] .mgs-rango', n => {
+      n.value = 8;
+      n.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     await p.click('#mgsIr');
     await p.waitForTimeout(600);
     const t = await p.evaluate(() => window.__t);
@@ -178,8 +203,9 @@ const ok = (n, c, d) => { if (c) { ok_++; console.log('  ✅ ' + n); } else { ma
     await p.click('#bsCerrar');
     await p.waitForTimeout(400);
 
-    ok('la hoja se llama "Cerrar la vuelta"',
-       /Cerrar la vuelta/.test(await p.textContent('.mgs h3').catch(()=>'')),
+    /* 2026-12-03 · "Cerrar" se confunde con salir de la cuenta. */
+    ok('la hoja se llama "Terminar la vuelta"',
+       /Terminar la vuelta/.test(await p.textContent('.mgs h3').catch(()=>'')),
        await p.textContent('.mgs h3').catch(()=>''));
     ok('pregunta los tres números', (await p.$$eval('.mgs-num-campo input', ns => ns.length)) === 3,
        String(await p.$$eval('.mgs-num-campo input', ns => ns.length).catch(()=>-1)));
@@ -206,7 +232,10 @@ const ok = (n, c, d) => { if (c) { ok_++; console.log('  ✅ ' + n); } else { ma
     await p.fill('#mgsPutts', '28');
     await p.fill('#mgsPen', '0');
     for (const a of ['driving','approach','corto','putt']) {
-      await p.click('.mgs-ssc[data-area="' + a + '"] .mgs-num[data-n="8"]');
+      await p.$eval('.mgs-ssc[data-area="' + a + '"] .mgs-rango', n => {
+        n.value = 8;
+        n.dispatchEvent(new Event('input', { bubbles: true }));
+      });
     }
     await p.click('#mgsIr');
     await p.waitForTimeout(700);
@@ -229,7 +258,10 @@ const ok = (n, c, d) => { if (c) { ok_++; console.log('  ✅ ' + n); } else { ma
     await p.waitForTimeout(400);
     await p.fill('#mgsScore', '82');
     for (const a of ['driving','approach','corto','putt']) {
-      await p.click('.mgs-ssc[data-area="' + a + '"] .mgs-num[data-n="6"]');
+      await p.$eval('.mgs-ssc[data-area="' + a + '"] .mgs-rango', n => {
+        n.value = 6;
+        n.dispatchEvent(new Event('input', { bubbles: true }));
+      });
     }
     await p.click('#mgsIr');
     await p.waitForTimeout(700);

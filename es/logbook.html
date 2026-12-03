@@ -646,18 +646,12 @@ function irAlAncla(){
 
 function barraFiltros(n){
   var f = S.filtro;
-  var opts = '<option value="">Todos los componentes</option>' +
-    COMPONENTES.map(function(c){
-      return '<option value="' + c + '"' + (f.comp===c?' selected':'') + '>' + NOMBRES[c] + '</option>';
-    }).join('');
-
   return '<div class="filtros">' +
     '<button class="chip' + (f.tipo==='todo'?' on':'') + '" data-t="todo">Todo</button>' +
     '<button class="chip' + (f.tipo==='analisis'?' on':'') + '" data-t="analisis">Análisis</button>' +
     '<button class="chip' + (f.tipo==='sesion'?' on':'') + '" data-t="sesion">Sesiones</button>' +
     '<button class="chip' + (f.tipo==='foco'?' on':'') + '" data-t="foco">Focos</button>' +
     '<button class="chip' + (f.tipo==='chat'?' on':'') + '" data-t="chat">Conversaciones</button>' +
-    '<select id="fComp">' + opts + '</select>' +
     '<input type="search" id="fTexto" placeholder="Buscar…" value="' + esc(f.texto) + '">' +
     '<span class="cuenta">' + n + (n===1?' entrada':' entradas') + '</span></div>';
 }
@@ -740,12 +734,6 @@ function enlazarFiltros(){
       if(S.filtro.tipo === 'chat') S.filtro.comp = '';
       render();
     });
-  });
-  var c = $('fComp');
-  if(c) c.addEventListener('change', function(){
-    S.filtro.comp = this.value;
-    if(this.value) S.filtro.tipo = 'todo';
-    render();
   });
   var t = $('fTexto');
   if(t) t.addEventListener('input', function(){
@@ -848,7 +836,7 @@ function MGL_LOGBOOK_TEST(){
 
   t('Entradas en pantalla', document.querySelectorAll('.entrada').length > 0 || !S.analisis.length,
     document.querySelectorAll('.entrada').length + ' entradas');
-  t('Filtros enlazados', !!$('fComp') || !S.analisis.length, '');
+  t('Filtros enlazados', !!$('fTexto') || !S.analisis.length, '');
 
   /* ── 6.2 ── */
   var conAncla = document.querySelectorAll('.entrada[id^="analisis-"]').length;

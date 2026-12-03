@@ -34,6 +34,22 @@
 
   /* Las cuatro áreas de la SSC. Son las mismas por las que se pregunta al
      cerrar: no inventamos un quinto eje. */
+  /* 2026-12-03 · La definición de la SSC vive ACÁ y en ningún otro lado.
+     Antes estaba escrita a mano en el dashboard y la hoja de cierre no la
+     tenía, así que el jugador podía leer una cosa en un sitio y otra en
+     otro. Ahora las dos la leen de aquí y por construcción son iguales. */
+  var SSC_QUE_ES =
+    '<p><b>SSC</b> es tu sensación subjetiva de control: del 1 al 10, qué tan ' +
+    'en control te sentiste en cada área.</p>' +
+    '<p>El <b>7 es el umbral de ejecución</b>. De ahí para arriba tienes la ' +
+    'confianza para ejecutar el tiro que quieres; de ahí para abajo te conviene ' +
+    'cambiar de estrategia y jugar el tiro que te sale seguro. Por eso la ' +
+    'marca está en el 7.</p>' +
+    '<p>El número no es el promedio de todo: <b>pesa más lo último</b>. Mira las ' +
+    'últimas 6 semanas y cada registro vale la mitad cada 10 días que pasan. Así la ' +
+    'última vez que jugaste pesa más que la de hace un mes.</p>' +
+    '<p>La flecha compara con tu promedio de hace 30 días.</p>';
+
   var AREAS = [
     { id: 'driving',  nombre: 'Driving'    },
     { id: 'approach', nombre: 'Approach'   },
@@ -52,7 +68,7 @@
   /* Los lugares que definimos para el planificador */
   var LUGARES = [
     'Cancha de práctica', 'Zona de approach', 'Bunker',
-    'Green de putt', 'Cancha', 'Fuera del club'
+    'Putting green', 'Cancha', 'Fuera del club'
   ];
 
   /* De 15 en 15 hasta 120, como quedó definido */
@@ -388,6 +404,7 @@
 
 
   window.MGL_SESIONES = {
+    SSC_QUE_ES: SSC_QUE_ES,
     VERSION: VERSION,
     AREAS: AREAS,
     TIPOS: TIPOS,

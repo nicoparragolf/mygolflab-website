@@ -372,7 +372,9 @@
           : 'Sube un swing y el Coach lo mide.',
         acciones: [
           { t: 'Grabar swing',    ir: '/es/coach-ai.html', principal: true },
-          { t: 'Dame otro drill', ir: '/es/training.html', principal: false }
+          /* 2026-12-03 · llevaba a MyLab, que son drills de rendimiento. Esta
+             tarjeta sale de un foco técnico, así que va a la Biblioteca. */
+          { t: 'Dame otro drill', ir: '/es/library.html', principal: false }
         ],
         clave: 'chequeo:' + d.foco.falla + ':' + d.sesiones_desde_analisis
       });
