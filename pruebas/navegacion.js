@@ -335,6 +335,47 @@ const ok = (n, c, d) => {
     await p.close();
   }
 
+  /* 2026-12-03 · El buscador de drills del cierre. Trae sólo los de las
+     áreas entrenadas: si no tocaste un putter, buscar entre los 270 sería
+     hacerte descartar a mano los de putting. */
+  console.log('\n── 9 · el buscador de drills al terminar ──');
+  {
+    const p = await abrir('dashboard');
+    await p.evaluate(() => {
+      const M = window.MGL_SESIONES;
+      M.actual = () => ({ id: 's1', tipo: 'entrenamiento',
+        areas: ['driving', 'corto'], inicio: new Date().toISOString() });
+      M.drillsDeAreas = async () => ([
+        { id: 't1', nombre: 'Ventana de salida', categoria: 'Tee', tipologia: 'Dispersión' },
+        { id: 'c1', nombre: 'Técnica de chip bajo', categoria: 'Short Game', tipologia: 'Adaptabilidad' }
+      ]);
+      window.MGL_SESION_UI.cierre();
+    });
+    await p.waitForTimeout(500);
+    ok('hay un buscador', !!(await p.$('#mgsBuscaDrill')));
+    ok('y va ANTES de la sensación de control', await p.evaluate(() => {
+      const t = document.body.innerHTML;
+      return t.indexOf('mgsBuscaDrill') < t.indexOf('mgs-tit');
+    }));
+
+    /* escribir sin acentos tiene que encontrar lo acentuado */
+    await p.fill('#mgsBuscaDrill', 'tecnica');
+    await p.waitForTimeout(250);
+    const r1 = await p.$$eval('.mgs-op', ns => ns.map(n => n.firstChild.textContent));
+    ok('"tecnica" encuentra "Técnica"', r1.join('') === 'Técnica de chip bajo', r1.join('|'));
+
+    await p.click('.mgs-op');
+    await p.waitForTimeout(250);
+    const el = await p.$$eval('.mgs-elegidos .mgs-chip', ns => ns.length);
+    ok('al tocarlo queda elegido', el === 1, String(el));
+
+    /* y no se puede elegir dos veces el mismo */
+    await p.fill('#mgsBuscaDrill', 'tecnica');
+    await p.waitForTimeout(250);
+    ok('ya no aparece en la lista', (await p.$$eval('.mgs-op', ns => ns.length)) === 0);
+    await p.close();
+  }
+
   console.log('\n════════════════════════════════════════');
   console.log(ok_ + ' pasaron · ' + mal + ' fallaron');
   await b.close();

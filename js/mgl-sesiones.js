@@ -115,6 +115,97 @@
 
   /* ═══ AYUDAS PURAS ═══ */
 
+/* 2026-12-03 · El catálogo para el buscador del cierre.
+
+     Trae sólo los drills de las áreas que el jugador entrenó: si trabajó
+     driving y juego corto, buscar entre los 270 completos sería hacerle
+     descartar a mano los de putting que no tocó.
+
+     Se cachea por sesión: la hoja se puede abrir y cerrar varias veces y no
+     tiene sentido volver a pedir lo mismo. */
+  var CACHE_DRILLS = {};
+
+  async function drillsDeAreas(areas) {
+    var lista = unirAreas(areas);
+    if (!lista.length) lista = AREAS.map(function (a) { return a.id; });
+
+    var cats = [];
+    Object.keys(CATEGORIA_A_AREA).forEach(function (cat) {
+      if (lista.indexOf(CATEGORIA_A_AREA[cat]) > -1) cats.push(cat);
+    });
+    if (!cats.length) return [];
+
+    var clave = cats.slice().sort().join('|');
+    if (CACHE_DRILLS[clave]) return CACHE_DRILLS[clave];
+
+    var c = cliente();
+    if (!c) return [];
+    try {
+      var r = await c.from('drills')
+        .select('id, name, category, tipologia')
+        .in('category', cats)
+        .order('name');
+      if (r.error) throw r.error;
+      CACHE_DRILLS[clave] = (r.data || []).map(function (d) {
+        return { id: d.id, nombre: d.name, categoria: d.category,
+                 tipologia: d.tipologia || null, origen: 'rendimiento' };
+      });
+      return CACHE_DRILLS[clave];
+    } catch (e) {
+      ULTIMO_ERROR = e.message || String(e);
+      return [];
+    }
+  }
+
+  /* Busca sin acentos y sin mayúsculas: quien escribe "tecnica" tiene que
+     encontrar "Técnica". Lo que empieza con el texto va primero, porque es
+     lo que el jugador está tecleando. */
+  function normalizar(t) {
+    return String(t || '').toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function buscarDrills(lista, texto) {
+    var q = normalizar(texto).trim();
+    if (!q) return lista.slice(0, 30);
+    var empiezan = [], contienen = [];
+    lista.forEach(function (d) {
+      var n = normalizar(d.nombre);
+      if (n.indexOf(q) === 0) empiezan.push(d);
+      else if (n.indexOf(q) > -1 || normalizar(d.tipologia).indexOf(q) > -1) contienen.push(d);
+    });
+    return empiezan.concat(contienen).slice(0, 30);
+  }
+
+  /* Anota los drills que el jugador dice haber hecho, colgados de la sesión.
+     Sin puntaje: acá sólo se registra QUE los hizo; el puntaje se toma en
+     MyLab, al hacerlos de verdad.
+
+     Va a sesion_drills y NO a training_sessions, aunque las columnas se
+     parezcan. training_sessions guarda el puntaje de los drills medidos en
+     MyLab: si estos cayeran ahí, el logro "Mapa completo" (las 6 áreas en un
+     mes) se ganaría sin haber hecho ningún drill, y el récord "Más drills en
+     un mes" contaría drills que nadie midió. Son dos cosas distintas: lo
+     técnico se hace en la cancha de práctica, lo de rendimiento en MyLab. */
+  async function anotarDrills(sesionId, drills) {
+    if (!sesionId || !drills || !drills.length) return 0;
+    var c = cliente(); if (!c) return 0;
+    var u = await usuario(); if (!u) return 0;
+
+    var filas = drills.map(function (d) {
+      return { user_id: u.id, sesion_id: sesionId, drill_id: String(d.id),
+               drill_nombre: d.nombre || null, categoria: d.categoria || null };
+    });
+    try {
+      var r = await c.from('sesion_drills').insert(filas);
+      if (r.error) throw r.error;
+      return filas.length;
+    } catch (e) {
+      ULTIMO_ERROR = e.message || String(e);
+      return 0;
+    }
+  }
+
   function areaDeCategoria(cat) {
     return CATEGORIA_A_AREA[cat] || null;
   }
@@ -405,6 +496,9 @@
 
   window.MGL_SESIONES = {
     SSC_QUE_ES: SSC_QUE_ES,
+    drillsDeAreas: drillsDeAreas,
+    buscarDrills: buscarDrills,
+    anotarDrills: anotarDrills,
     VERSION: VERSION,
     AREAS: AREAS,
     TIPOS: TIPOS,

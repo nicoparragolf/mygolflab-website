@@ -68,6 +68,31 @@
       '  font-size:15px;width:100%;box-sizing:border-box;margin-top:8px}',
       '.mgs-campo:focus{outline:none;border-color:#2dd4bf}',
       '.mgs-campo::-webkit-calendar-picker-indicator{filter:invert(.7)}',
+      /* 2026-12-03 · el buscador de drills */
+      '.mgs-busca{position:relative}',
+      '.mgs-busca input{width:100%;box-sizing:border-box;background:#141414;',
+      '  border:1px solid #2e2e2e;border-radius:10px;padding:11px 13px;min-height:44px;',
+      '  color:#f0f0f0;font-family:"Barlow",sans-serif;font-size:15px;margin-top:8px}',
+      '.mgs-busca input:focus{outline:none;border-color:#2dd4bf}',
+      '.mgs-busca input::placeholder{color:#4a4a4a}',
+      '.mgs-result{display:none;position:absolute;left:0;right:0;top:100%;z-index:3;',
+      '  background:#161616;border:1px solid #2e2e2e;border-radius:10px;margin-top:4px;',
+      '  max-height:230px;overflow-y:auto;box-shadow:0 10px 28px rgba(0,0,0,.6)}',
+      '.mgs-result.on{display:block}',
+      '.mgs-op{display:block;width:100%;text-align:left;background:none;border:none;',
+      '  border-bottom:1px solid rgba(255,255,255,.045);padding:11px 14px;cursor:pointer;',
+      '  color:#f0f0f0;font-family:"Barlow",sans-serif;font-size:14.5px;line-height:1.3}',
+      '.mgs-op:last-child{border-bottom:none}',
+      '.mgs-op:hover{background:#1e1e1e}',
+      '.mgs-op i{display:block;font-style:normal;font-size:11.5px;color:#5e5e5e;margin-top:2px}',
+      '.mgs-result .nada{padding:12px 14px;font-size:13.5px;color:#5e5e5e}',
+      '.mgs-elegidos{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}',
+      '.mgs-elegidos:empty{margin-top:0}',
+      '.mgs-nota{width:100%;box-sizing:border-box;background:#141414;border:1px solid #2e2e2e;',
+      '  border-radius:10px;padding:11px 13px;color:#f0f0f0;font-family:"Barlow",sans-serif;',
+      '  font-size:15px;line-height:1.5;resize:vertical;margin-top:8px}',
+      '.mgs-nota:focus{outline:none;border-color:#2dd4bf}',
+      '.mgs-nota::placeholder{color:#4a4a4a}',
       '.mgs-horas{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}',
       '.mgs-horas label{flex:1;min-width:112px;font-family:"Barlow Condensed",sans-serif;',
       '  font-weight:600;font-size:11px;letter-spacing:.1em;text-transform:uppercase;',
@@ -271,6 +296,72 @@
     return function () { return valores; };
   }
 
+/* El buscador de drills del cierre. Carga una vez el catálogo de las áreas
+     que se entrenaron y filtra mientras se escribe. Devuelve los elegidos. */
+  function cablearBuscador(raiz, areas) {
+    var M = S();
+    var campo = raiz.querySelector('#mgsBuscaDrill');
+    var caja = raiz.querySelector('#mgsResult');
+    var elegidosCont = raiz.querySelector('#mgsElegidos');
+    if (!campo || !M || !M.drillsDeAreas) return function () { return []; };
+
+    var catalogo = [], elegidos = [], listo = false;
+
+    M.drillsDeAreas(areas).then(function (ds) {
+      catalogo = ds || []; listo = true;
+      if (!catalogo.length) {
+        campo.placeholder = 'No pudimos cargar el catálogo';
+        campo.disabled = true;
+      }
+    });
+
+    function pintarElegidos() {
+      elegidosCont.innerHTML = elegidos.map(function (d, i) {
+        return '<button type="button" class="mgs-chip on" data-q="' + i + '">' +
+               esc(d.nombre) + ' <span aria-hidden="true">\u00d7</span></button>';
+      }).join('');
+    }
+    elegidosCont.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-q]'); if (!b) return;
+      elegidos.splice(Number(b.getAttribute('data-q')), 1);
+      pintarElegidos();
+    });
+
+    function pintarResultados() {
+      var q = campo.value;
+      if (!listo || !q.trim()) { caja.classList.remove('on'); caja.innerHTML = ''; return; }
+      var ya = {};
+      elegidos.forEach(function (d) { ya[d.id] = true; });
+      var r = M.buscarDrills(catalogo, q).filter(function (d) { return !ya[d.id]; });
+      if (!r.length) {
+        caja.innerHTML = '<div class="nada">Ninguno de tus áreas se llama así</div>';
+      } else {
+        caja.innerHTML = r.map(function (d) {
+          return '<button type="button" class="mgs-op" data-id="' + esc(d.id) + '" role="option">' +
+            esc(d.nombre) + '<i>' + esc(d.categoria) +
+            (d.tipologia ? ' \u00b7 ' + esc(d.tipologia) : '') + '</i></button>';
+        }).join('');
+      }
+      caja.classList.add('on');
+    }
+    campo.addEventListener('input', pintarResultados);
+    campo.addEventListener('focus', pintarResultados);
+
+    caja.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-id]'); if (!b) return;
+      var id = b.getAttribute('data-id');
+      for (var i = 0; i < catalogo.length; i++) {
+        if (String(catalogo[i].id) === id) { elegidos.push(catalogo[i]); break; }
+      }
+      campo.value = '';
+      caja.classList.remove('on'); caja.innerHTML = '';
+      pintarElegidos();
+      campo.focus();
+    });
+
+    return function () { return elegidos; };
+  }
+
   function mostrarMal(raiz, texto) {
     var p = raiz.querySelector('.mgs-mal');
     if (p) p.textContent = texto || '';
@@ -369,6 +460,18 @@
       /* 2026-12-03 · "Cerrar la sesión" se confunde con salir de la cuenta,
          que es lo que esas palabras significan en todo el resto del sitio. */
       '<h3>' + (esVuelta ? 'Terminar la vuelta' : 'Terminar entrenamiento') + '</h3>' +
+      /* 2026-12-03 · Primero QUÉ hiciste, después CÓMO te sentiste. Los drills
+         van antes porque el jugador los tiene frescos y porque la sensación
+         se responde mejor mirando lo que acaba de hacer. */
+      '<div class="et">¿Qué drills hiciste?<i>opcional</i></div>' +
+      '<div class="mgs-busca">' +
+        '<input type="search" id="mgsBuscaDrill" autocomplete="off" ' +
+          'placeholder="Escribe y te voy reduciendo la lista…" ' +
+          'aria-label="Buscar un drill">' +
+        '<div class="mgs-result" id="mgsResult" role="listbox"></div>' +
+      '</div>' +
+      '<div class="mgs-elegidos" id="mgsElegidos"></div>' +
+
       /* 2026-12-03 · La pregunta larga se fue. Queda el nombre de lo que se
          mide y una i que abre la definición, que vive en MGL_SESIONES para
          que sea la misma acá y en Hoy. */
@@ -380,6 +483,13 @@
       (esVuelta ? bloqueVuelta() : '') +
       filas +
       '<div class="et">¿Cuánto duró?</div><div class="mgs-chips" id="mgsDur"></div>' +
+      /* 2026-12-03 · La nota. Va al final y es opcional a propósito: el
+         jugador acaba de entrenar y lo que se le queda es una sensación —
+         "hoy me salió mirando la bola un segundo más" — que a la semana se
+         le olvida. Un campo vacío no cuesta nada; el que lo necesita, lo usa. */
+      '<div class="et">¿Algo que quieras recordar?<i>opcional</i></div>' +
+      '<textarea class="mgs-nota" id="mgsNota" rows="2" ' +
+        'placeholder="Lo que te funcionó, lo que sentiste, lo que quieres probar la próxima."></textarea>' +
       '<button class="mgs-ok" id="mgsIr">Guardar y cerrar</button>' +
       '<button class="mgs-sec" id="mgsNo">Seguir entrenando</button>' +
       '<div class="mgs-mal"></div>' +
@@ -388,6 +498,7 @@
         : '<div class="mgs-nota">Puedes dejar la sensación de control en blanco; la sesión se guarda igual.</div>'),
       function (raiz) {
         var leerSSC = cablearSSC(raiz);
+        var leerDrills = cablearBuscador(raiz, areas);
         var leerHoyos = esVuelta
           ? chips(raiz.querySelector('#mgsHoyos'),
               [{ id: '18', nombre: '18 hoyos' }, { id: '9', nombre: '9 hoyos' }], '18')
@@ -426,8 +537,14 @@
           }
           var b = this; b.disabled = true; b.textContent = 'Guardando…';
           var d = leerDur();
+          var nota = (raiz.querySelector('#mgsNota') || {}).value || '';
+          var elegidos = leerDrills();
           var c = await M.cerrar({ duracion_min: d ? Number(d) : null, ssc: ssc,
-                                   vuelta: extra });
+                                   vuelta: extra,
+                                   notas: nota.trim() || null });
+          /* Los drills se anotan DESPUÉS de cerrar: si el cierre falla no
+             queremos dejar drills colgando de una sesión que sigue abierta. */
+          if (c && elegidos.length) { try { await M.anotarDrills(s.id, elegidos); } catch (x) {} }
           if (!c) { mostrarMal(raiz, M.error() || 'No se pudo cerrar.');
                     b.disabled = false; b.textContent = 'Guardar y cerrar'; return; }
           cerrarHoja();
