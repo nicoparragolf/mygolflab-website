@@ -207,9 +207,14 @@
     sw.appendChild(link('MyGolfLab',
       loggedIn ? '/es/dashboard.html' : '/es/index.html',
       PRODUCT === 'mgl' ? 'on-mgl' : ''));
-    sw.appendChild(link('CoachYard',
-      hubHref || (loggedIn ? '/es/coachhub/dashboard.html' : '/es/coaches/'),
-      PRODUCT === 'hub' ? 'on-hub' : 'go-hub'));
+    /* 2026-12-03 · el nombre sigue al destino.
+       Para un coach, o para quien ya tiene coach, esto lleva a su ficha en
+       CoachYard y decir "CoachYard" es correcto. Para un jugador común lleva
+       a la vitrina /es/coaches/, y ahí "CoachYard" nombra un producto que no
+       conoce: lo que le ofrece el botón es encontrar un coach. */
+    var destino = hubHref || (loggedIn ? '/es/coachhub/dashboard.html' : '/es/coaches/');
+    var nombre = /\/es\/coaches\/?$/.test(destino) ? 'Coaches' : 'CoachYard';
+    sw.appendChild(link(nombre, destino, PRODUCT === 'hub' ? 'on-hub' : 'go-hub'));
     return sw;
   }
 

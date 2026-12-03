@@ -137,14 +137,17 @@ console.log('\n── 5 · la escala de la pista ──');
 
 console.log('\n── 6 · tu primera semana ──');
 {
-  const cero = D._primeraSemana({ perfil_completo: false, n_analisis: 0, foco: null, n_sesiones: 0, n_ssc: 0 });
+  /* perfil_completo vive en datos.usuario, no en el nivel de arriba: estas
+     pruebas lo pasaban plano y por eso no delataron que el bloque nunca se
+     completaba. */
+  const cero = D._primeraSemana({ usuario: { perfil_completo: false }, n_analisis: 0, foco: null, n_sesiones: 0, n_ssc: 0 });
   ok('día 1: 0 de 5', cero.hechos === 0 && cero.total === 5);
   ok('cinco pasos, en orden', cero.pasos.length === 5 && /perfil/i.test(cero.pasos[0].t));
 
-  const medio = D._primeraSemana({ perfil_completo: true, n_analisis: 1, foco: { falla: 'x' }, n_sesiones: 0, n_ssc: 0 });
+  const medio = D._primeraSemana({ usuario: { perfil_completo: true }, n_analisis: 1, foco: { falla: 'x' }, n_sesiones: 0, n_ssc: 0 });
   ok('con perfil, swing y foco: 3 de 5', medio.hechos === 3, String(medio.hechos));
 
-  const todo = D._primeraSemana({ perfil_completo: true, n_analisis: 2, foco: { falla: 'x' }, n_sesiones: 1, n_ssc: 3 });
+  const todo = D._primeraSemana({ usuario: { perfil_completo: true }, n_analisis: 2, foco: { falla: 'x' }, n_sesiones: 1, n_ssc: 3 });
   ok('completada: el bloque desaparece', todo === null);
 }
 
@@ -247,6 +250,22 @@ console.log('\n── 9 · estados de madurez ──');
   ]);
   ok('con 3 mediciones queda firme', tres.firme === true);
   ok('y no falta ninguna', tres.faltan === 0);
+}
+
+/* ── la forma del dato, atada a la realidad ──
+   Si alguien mueve perfil_completo de sitio, esto falla acá en vez de fallar
+   en silencio en la pantalla, que es lo que pasó. */
+{
+  console.log('\n── primeraSemana lee el dato donde de verdad vive ──');
+  const plano = D._primeraSemana({ perfil_completo: true, n_analisis: 2, foco: { falla: 'x' }, n_sesiones: 1, n_ssc: 3 });
+  ok('con el dato plano NO se completa: ese nivel no existe en cargar()',
+     plano !== null && plano.hechos === 4, plano ? String(plano.hechos) : 'null');
+  const anidado = D._primeraSemana({ usuario: { perfil_completo: true }, n_analisis: 2, foco: { falla: 'x' }, n_sesiones: 1, n_ssc: 3 });
+  ok('con el dato en usuario sí se completa y desaparece', anidado === null);
+
+  const fuente = require('fs').readFileSync(require('path').join(__dirname,'..','js','mgl-dash-datos.js'),'utf8');
+  ok('y cargar() lo sigue poniendo en usuario',
+     /usuario:\s*\{[^}]*perfil_completo/.test(fuente.replace(/\n/g,' ')));
 }
 
 console.log('\n════════════════════════════════════════');

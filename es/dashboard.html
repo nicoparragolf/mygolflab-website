@@ -432,7 +432,20 @@
     body { padding-bottom: 0; padding-top: var(--site-h); }
     nav.tabs { display: none; }
     .fab { bottom: 24px; }
-    .app { max-width: 480px; padding-bottom: 40px; }
+    /* 2026-12-03 · estaba en 480px: en un computador quedaba una columna de
+       teléfono con la pantalla vacía a los lados. 880px es el ancho que usan
+       Mi swing, Mi historial y el Perfil, así que las páginas dejan de verse
+       como productos distintos.
+       Los bloques nacieron de un mockup de teléfono y acá se estiran: es la
+       opción (a) del documento del header. La versión de dos columnas queda
+       para cuando el contenido de Hoy deje de moverse. */
+    .app { max-width: 880px; padding-bottom: 40px; }
+
+    /* A 880px los botones de acción quedaban de 800px de ancho: un botón
+       así no se lee como un botón, se lee como una barra. Se limitan y se
+       centran; el bloque conserva el ancho de la página. */
+    .hoy .btn, .hoy .btn2 { max-width: 460px; margin-left: auto; margin-right: auto; }
+    .hoy .yaentrene { text-align: center; }
     .apph { background: none; border-bottom: 1px solid var(--line); }
     .apph .hrow { display: none; }     /* la marca ya está en la cabecera del sitio */
 
@@ -486,10 +499,12 @@
 <header id="siteHeader">
   <a href="/es/index.html" class="logo">MY<span>GOLF</span>LAB</a>
   <ul class="nav-links">
+    <!-- Las llena /js/mgl-marco-app.js, igual que en las otras cinco páginas.
+         Lo de acá es solo lo que se ve mientras carga. -->
     <li><a href="/es/dashboard.html" class="active">Hoy</a></li>
-    <li><a href="/es/training.html">Entrenar</a></li>
+    <li><a href="/es/training.html">MyLab</a></li>
+    <li><a href="/es/coach-ai.html">MySwing</a></li>
     <li><a href="/es/library.html">Biblioteca</a></li>
-    <li><a href="/es/coach-ai.html">Mi swing</a></li>
   </ul>
   <div class="nav-auth">
     <a href="/es/profile.html" class="avatar" id="avatarEscritorio">·</a>
@@ -563,6 +578,7 @@
 <script src="/js/mgl-focos.js"></script>
 <script src="/js/mgl-sesiones.js"></script>
 <script src="/js/mgl-sesion-ui.js"></script>
+<script src="/js/mgl-marco-app.js"></script>
 <script src="/js/mgl-dash-datos.js"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════════════
