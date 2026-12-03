@@ -1,0 +1,382 @@
+/* ───────────────────────────────────────────────────────────────────────────
+   MGL · MARCO DE LA APLICACIÓN
+   Versión: 1.0 · 2026-12-03
+
+   QUÉ ES
+   El header, la barra de pestañas y el menú del perfil, en un solo lugar, para
+   las seis páginas con sesión. Antes cada página llevaba su propia copia del
+   header y por eso se desviaron: el dashboard tenía la navegación que
+   decidimos y las otras cinco seguían con el menú viejo del sitio web.
+
+   OJO CON EL NOMBRE: /js/mgl-marco.js es de CoachYard y no se toca. Este es
+   otro archivo, para MyGolfLab.
+
+   LAS CUATRO PESTAÑAS
+   Hoy · MyLab · MySwing · Biblioteca. Son los nombres de la familia de marca
+   que se eligió el 3 de diciembre: MyLab y MySwing van en inglés los dos,
+   porque mezclar "MyLab" con "Mi swing" es la misma construcción en dos
+   idiomas y se lee como descuido.
+
+   QUÉ HACE, EN CONCRETO
+   · Reescribe el contenido de #siteHeader: logo, las cuatro pestañas con la
+     activa marcada, la píldora de Coaches y la inicial del usuario.
+   · El logo lleva a Hoy cuando hay sesión, y a la portada cuando no.
+   · La inicial abre el menú del perfil, con el correo con el que entraste y
+     "Cerrar sesión" abajo y separado.
+   · En teléfono agrega la barra de pestañas abajo, igual en las seis páginas.
+     Hasta hoy solo el dashboard la tenía: al tocar "Entrenar" desde ahí
+     llegabas a una página sin barra, y la navegación desaparecía.
+
+   POR QUÉ NO REESCRIBE EL HEADER ENTERO
+   Reemplaza el CONTENIDO de #siteHeader y reutiliza las clases que cada
+   página ya tiene (.logo, .nav-links, .nav-auth). Así cada página conserva su
+   propio CSS y este archivo no tiene que traer una hoja de estilos que pelee
+   con seis. Lo único que trae de estilo es lo que no existe en ninguna: el
+   menú del perfil y la barra de abajo.
+
+   LA SESIÓN SE LEE DOS VECES, A PROPÓSITO
+   Primero del token en localStorage, que es inmediato y evita que el header
+   parpadee del estado "visitante" al estado "con sesión". Después se confirma
+   contra Supabase, que es la verdad. Si no coinciden, manda la segunda.
+   ─────────────────────────────────────────────────────────────────────────── */
+(function () {
+  'use strict';
+
+  var VERSION = '1.0';
+  var SB_KEY  = 'sb-yulpqupmftdjbepqiscs-auth-token';
+  var SB_URL  = 'https://yulpqupmftdjbepqiscs.supabase.co';
+  var SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl1bHBxdXBtZnRkamJlcHFpc2NzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQxNDA0NjYsImV4cCI6MjA4OTcxNjQ2Nn0.e-8SEni5uxUoigXCkVM2VYm7UrHYxxVl7hPsUrZvYao';
+
+  /* Las cuatro, en orden. `ruta` es la página; `coincide` dice qué direcciones
+     marcan esa pestaña como activa (el historial cuelga del perfil, no de una
+     pestaña, así que no marca ninguna). */
+  var PESTANAS = [
+    { id: 'hoy',    nombre: 'Hoy',        ruta: '/es/dashboard.html', coincide: ['/es/dashboard.html'] },
+    { id: 'mylab',  nombre: 'MyLab',      ruta: '/es/training.html',  coincide: ['/es/training.html'] },
+    { id: 'myswing',nombre: 'MySwing',    ruta: '/es/coach-ai.html',  coincide: ['/es/coach-ai.html'] },
+    { id: 'biblio', nombre: 'Biblioteca', ruta: '/es/library.html',   coincide: ['/es/library.html'] }
+  ];
+
+  /* El menú del perfil. `url` manda a otra página; sin `url`, es una sección
+     del propio perfil (mgl-perfil-vitrina.js rutea por hash). */
+  var MENU = [
+    { t: 'Mi historial',          url: '/es/logbook.html' },
+    { t: 'Mi plan y facturación', url: '/es/profile.html#plan' },
+    { t: 'Mis datos de jugador',  url: '/es/profile.html#datos' },
+    { t: 'Cómo grabar tus swings',url: '/es/profile.html#grabar' },
+    { t: 'Ayuda y contacto',      url: '/es/profile.html#ayuda' },
+    { t: 'Apariencia',            url: '/es/profile.html#apariencia' },
+    { t: 'Borrar mi cuenta',      url: '/es/profile.html#cuenta' }
+  ];
+
+  var ICONOS = {
+    hoy: '<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 8.5L10 3l7 5.5V16a1 1 0 0 1-1 1h-3.5v-5h-5v5H4a1 1 0 0 1-1-1z"/></svg>',
+    mylab: '<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18V2.5"/><path d="M6 3.2h8.2l-2.4 3 2.4 3H6"/><path d="M3.5 18h5"/></svg>',
+    myswing: '<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 6.5a1.5 1.5 0 0 1 1.5-1.5h2l1.2-1.6h4.6L13 5h3a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z"/><circle cx="10" cy="10.3" r="2.9"/></svg>',
+    biblio: '<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M8.6 7.9l4 2.1-4 2.1z" fill="currentColor" stroke="none"/></svg>'
+  };
+
+  var S = { sesion: null, perfil: null, pintado: false };
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function esc(t) {
+    return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  function ruta() {
+    var p = location.pathname;
+    return p.replace(/\/index\.html$/, '/');
+  }
+
+  function activa() {
+    var p = ruta();
+    for (var i = 0; i < PESTANAS.length; i++) {
+      if (PESTANAS[i].coincide.indexOf(p) > -1) return PESTANAS[i].id;
+    }
+    return null;
+  }
+
+  /* Hay sesión según el token guardado. Inmediato y sin red: sirve para
+     pintar sin parpadeo. No es la verdad; la verdad llega después. */
+  function haySesionRapido() {
+    try { return !!localStorage.getItem(SB_KEY); } catch (e) { return false; }
+  }
+
+  function iniciales(n) {
+    var p = String(n || '').trim().split(/\s+/).filter(Boolean);
+    if (!p.length) return 'MG';
+    if (p.length === 1) return p[0][0].toUpperCase();
+    return (p[0][0] + p[1][0]).toUpperCase();
+  }
+
+  function nombreDe(u) {
+    var m = (u && u.user_metadata) || {};
+    return (S.perfil && S.perfil.full_name) || m.full_name ||
+           [m.first_name, m.last_name].filter(Boolean).join(' ') ||
+           ((u && u.email) || '').split('@')[0] || 'Jugador';
+  }
+
+  function planDe() {
+    var p = String((S.perfil && S.perfil.plan) || '').toLowerCase();
+    if (p === 'pro' || p === 'elite') return 'Plan Pro';
+    if (p === 'base' || p === 'basico' || p === 'free') return 'Plan Base';
+    return null;
+  }
+
+  /* ── El CSS que ninguna página tiene ────────────────────────────────────── */
+  var CSS = ''
+    /* el menú del perfil */
+    + '.mgm-av{position:relative}'
+    + '.mgm-av button{width:36px;height:36px;border-radius:50%;cursor:pointer;'
+    + 'background:var(--teal-dim,#15211f);border:1px solid var(--border-mid,#2a5f58);'
+    + 'display:grid;place-items:center;padding:0;overflow:hidden;'
+    + 'font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:13px;'
+    + 'color:var(--teal,#2dd4bf)}'
+    + '.mgm-av button img{width:100%;height:100%;object-fit:cover;display:block}'
+    + '.mgm-menu{position:absolute;right:0;top:46px;width:286px;z-index:2000;'
+    + 'background:var(--bg-card,#111);border:1px solid var(--border-mid,#2e2e2e);'
+    + 'border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);'
+    + 'display:none;text-align:left}'
+    + '.mgm-menu.on{display:block}'
+    + '.mgm-cab{padding:15px 16px 13px;border-bottom:1px solid var(--border,#242424)}'
+    + '.mgm-cab .nm{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:16px;'
+    + 'line-height:1.15;color:var(--text,#f4f4f4)}'
+    + '.mgm-cab .ml{font-size:11.5px;color:var(--text-muted,#8a8a8a);margin-top:2px;'
+    + 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.mgm-cab .pl{display:inline-block;margin-top:6px;font-family:"Barlow Condensed",sans-serif;'
+    + 'font-weight:600;font-size:9px;letter-spacing:.12em;text-transform:uppercase;'
+    + 'color:var(--gold,#D4C5A9);border:1px solid rgba(212,197,169,.3);border-radius:20px;padding:2px 8px}'
+    + '.mgm-menu a{display:flex;align-items:center;gap:10px;padding:11px 16px;font-size:13.5px;'
+    + 'color:var(--text,#f4f4f4);text-decoration:none;border-top:1px solid rgba(255,255,255,.04)}'
+    + '.mgm-menu a:first-of-type{border-top:none}'
+    + '.mgm-menu a:hover{background:var(--bg-elevated,#171717)}'
+    + '.mgm-menu a .d{color:var(--text-muted,#5e5e5e);font-size:10px;flex:none}'
+    + '.mgm-menu a .ch{margin-left:auto;color:var(--text-muted,#5e5e5e);opacity:.6;font-size:15px}'
+    + '.mgm-salir{border-top:1px solid var(--border-mid,#2e2e2e)!important;'
+    + 'color:var(--text-muted,#8a8a8a)!important}'
+    + '.mgm-salir .d{color:#C85A4A!important}'
+
+    /* la barra de abajo, en teléfono */
+    + '#mglTabs{position:fixed;left:0;right:0;bottom:0;height:62px;z-index:1500;'
+    + 'background:var(--bg-elevated,#0d0d0d);border-top:1px solid var(--border,#242424);'
+    + 'display:none;grid-template-columns:repeat(4,1fr);align-items:center;padding-bottom:7px}'
+    + '#mglTabs a{text-align:center;text-decoration:none;'
+    + 'font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:9.5px;'
+    + 'letter-spacing:.09em;text-transform:uppercase;color:var(--text-muted,#5e5e5e)}'
+    + '#mglTabs a.on{color:var(--teal,#2dd4bf)}'
+    + '#mglTabs a span{display:block;margin-bottom:3px;line-height:0}'
+    + '@media(max-width:899px){'
+    +   '#mglTabs{display:grid}'
+    +   'body{padding-bottom:62px}'
+    /* en teléfono las pestañas están abajo: el menú plegable de arriba sobra */
+    +   '#siteHeader .nav-links{display:none!important}'
+    +   '#siteHeader .hamburger{display:none!important}'
+    +   '#siteHeader .nav-collapse{display:contents!important;position:static!important;'
+    +     'max-height:none!important;background:none!important;border:none!important;padding:0!important}'
+    +   '#siteHeader .nav-auth{grid-column:3!important;justify-self:end!important;'
+    +     'flex-direction:row!important;align-items:center!important;gap:10px!important;padding-top:0!important}'
+    +   '#siteHeader .prod-switch{display:none}'  /* en teléfono no cabe el puente a Coaches */
+    + '}';
+
+  function inyectarCSS() {
+    if ($('#mgmCSS')) return;
+    var st = document.createElement('style');
+    st.id = 'mgmCSS';
+    st.textContent = CSS;
+    document.head.appendChild(st);
+  }
+
+  /* ── El dibujo ──────────────────────────────────────────────────────────── */
+
+  function pintarHeader() {
+    var h = $('#siteHeader');
+    if (!h) return;
+
+    var con = !!S.sesion;
+    var act = activa();
+
+    /* El logo: a Hoy con sesión, a la portada sin ella. Hasta hoy llevaba
+       siempre a la portada, así que un jugador con plan se salía de la
+       aplicación sin darse cuenta. */
+    var logo = $('.logo', h);
+    if (logo) logo.setAttribute('href', con ? '/es/dashboard.html' : '/es/index.html');
+
+    var ul = $('.nav-links', h);
+    if (ul) {
+      ul.innerHTML = con
+        ? PESTANAS.map(function (p) {
+            return '<li><a href="' + p.ruta + '"' + (p.id === act ? ' class="active"' : '') +
+                   '>' + esc(p.nombre) + '</a></li>';
+          }).join('')
+        : '<li><a href="/es/index.html">Inicio</a></li>' +
+          '<li><a href="/es/pricing.html">Planes</a></li>' +
+          '<li><a href="/es/about.html">Quiénes Somos</a></li>';
+    }
+
+    var auth = $('.nav-auth', h) || $('#header-auth', h);
+    if (!auth) return;
+
+    if (!con) {
+      auth.innerHTML =
+        '<a href="/es/login.html" class="btn-outline">Iniciar Sesión</a>' +
+        '<a href="/es/login.html" class="btn-primary">Únete</a>';
+      return;
+    }
+
+    var u = S.sesion.user || {};
+    var nombre = nombreDe(u);
+    var avatar = (S.perfil && S.perfil.avatar_url) ||
+                 ((u.user_metadata || {}).avatar_url) || '';
+    var plan = planDe();
+
+    /* La píldora de Coaches NO se dibuja acá: ya la inyecta
+       js/mgl-products.js, que además sabe si el usuario es coach y a dónde
+       mandarlo. Poner otra era duplicarla, y así se vio: salían las dos. */
+    auth.innerHTML =
+      '<div class="mgm-av">' +
+        '<button id="mgmAvatar" aria-haspopup="true" aria-expanded="false" title="' + esc(nombre) + '">' +
+          (avatar ? '<img src="' + esc(avatar) + '" alt="">' : esc(iniciales(nombre))) +
+        '</button>' +
+        '<div class="mgm-menu" id="mgmMenu" role="menu">' +
+          '<div class="mgm-cab">' +
+            '<div class="nm">' + esc(nombre) + '</div>' +
+            (u.email ? '<div class="ml">' + esc(u.email) + '</div>' : '') +
+            (plan ? '<span class="pl">' + esc(plan) + '</span>' : '') +
+          '</div>' +
+          MENU.map(function (m) {
+            return '<a href="' + m.url + '"><span class="d">&#9671;</span>' +
+                   esc(m.t) + '<span class="ch">&rsaquo;</span></a>';
+          }).join('') +
+          '<a href="#" class="mgm-salir" data-logout><span class="d">&#9671;</span>Cerrar sesión</a>' +
+        '</div>' +
+      '</div>';
+
+    cablearMenu();
+  }
+
+  function cablearMenu() {
+    var b = $('#mgmAvatar'), m = $('#mgmMenu');
+    if (!b || !m) return;
+
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var abierto = m.classList.toggle('on');
+      b.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!m.classList.contains('on')) return;
+      if (m.contains(e.target) || b.contains(e.target)) return;
+      m.classList.remove('on');
+      b.setAttribute('aria-expanded', 'false');
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && m.classList.contains('on')) {
+        m.classList.remove('on');
+        b.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+
+  function pintarTabs() {
+    if (!S.sesion) return;
+    if ($('#mglTabs')) return;
+
+    var act = activa();
+    var n = document.createElement('nav');
+    n.id = 'mglTabs';
+    n.innerHTML = PESTANAS.map(function (p) {
+      return '<a href="' + p.ruta + '"' + (p.id === act ? ' class="on"' : '') + '>' +
+             '<span>' + ICONOS[p.id] + '</span>' + esc(p.nombre) + '</a>';
+    }).join('');
+    document.body.appendChild(n);
+  }
+
+  /* El dashboard trae su propia barra de abajo en el HTML. Con la del marco
+     quedarían dos, así que la suya se retira: el marco es el único dueño. */
+  function retirarBarraVieja() {
+    var vieja = document.querySelector('nav.tabs');
+    if (vieja && vieja.id !== 'mglTabs') vieja.remove();
+  }
+
+  /* ── La sesión ──────────────────────────────────────────────────────────── */
+
+  /* Mismo criterio que mgl-dash-datos.js: se reutiliza el cliente que la
+     página ya tenga y, si no hay ninguno, se crea uno y se deja en window.sb
+     para que el siguiente módulo no abra un tercero.
+
+     Hacía falta: solo profile.html expone su cliente, así que en las otras
+     cinco el marco se quedaba sin confirmar la sesión y el menú salía sin
+     nombre, sin correo y sin plan. */
+  function cliente() {
+    var cand = [window.MGL_SB, window.sb, window.supabaseClient, window._sb];
+    for (var i = 0; i < cand.length; i++) {
+      if (cand[i] && typeof cand[i].from === 'function' && cand[i].auth) return cand[i];
+    }
+    if (window.supabase && typeof window.supabase.createClient === 'function') {
+      window.sb = window.supabase.createClient(SB_URL, SB_ANON);
+      return window.sb;
+    }
+    return null;
+  }
+
+  async function confirmar() {
+    var c = cliente();
+    if (!c) return;
+    try {
+      var r = await c.auth.getSession();
+      var ses = r && r.data ? r.data.session : null;
+      if (!ses) { S.sesion = null; pintarHeader(); return; }
+
+      S.sesion = ses;
+      try {
+        var p = await c.from('profiles')
+          .select('plan, full_name, avatar_url')
+          .eq('id', ses.user.id).maybeSingle();
+        if (!p.error && p.data) S.perfil = p.data;
+      } catch (e) {}
+
+      pintarHeader();
+      pintarTabs();
+      retirarBarraVieja();
+    } catch (e) { /* se queda lo pintado rápido */ }
+  }
+
+  function arrancar() {
+    inyectarCSS();
+
+    /* Pintado rápido: con el token basta para no parpadear. El nombre y el
+       plan llegan con la confirmación. */
+    if (haySesionRapido()) {
+      S.sesion = { user: {} };
+      pintarHeader();
+      pintarTabs();
+      retirarBarraVieja();
+    } else {
+      pintarHeader();
+    }
+    S.pintado = true;
+
+    confirmar();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', arrancar);
+  } else {
+    arrancar();
+  }
+
+  window.MGL_MARCO_APP = {
+    version: VERSION,
+    pestanas: PESTANAS,
+    menu: MENU,
+    _activa: activa,
+    _iniciales: iniciales,
+    _estado: S,
+    _pintar: pintarHeader
+  };
+})();

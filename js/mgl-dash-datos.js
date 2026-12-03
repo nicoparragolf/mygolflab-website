@@ -316,7 +316,12 @@
      Reemplaza lo que todavía no existe y se va solo al completarse. */
   function primeraSemana(d) {
     var pasos = [
-      { t: 'Completar tu perfil de jugador', ok: !!d.perfil_completo, ir: '/es/profile.html' },
+      /* 2026-12-03 · leía d.perfil_completo y el dato vive en
+         datos.usuario.perfil_completo, así que daba siempre falso: el bloque
+         "Tu primera semana" nunca llegaba a 5/5 y nunca desaparecía, para
+         ningún jugador. */
+      { t: 'Completar tu perfil de jugador',
+        ok: !!(d.usuario && d.usuario.perfil_completo), ir: '/es/profile.html' },
       { t: 'Grabar tu primer swing',         ok: d.n_analisis > 0,    ir: '/es/coach-ai.html' },
       { t: 'Elegir tu foco',                 ok: !!d.foco,            ir: null },
       { t: 'Hacer tu primer drill',          ok: d.n_sesiones > 0,    ir: '/es/training.html' },
