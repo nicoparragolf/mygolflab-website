@@ -545,7 +545,13 @@
     };
   }
 
-  /* Los tres que muestra el perfil: los dos últimos ganados y el que viene. */
+  /* Los tres que muestra el perfil: los dos últimos ganados y el que viene.
+
+     2026-12-03 · Tres logros DISTINTOS, nunca tres escalones del mismo.
+     El respaldo recorría la lista en orden y los tres primeros son
+     analista 10, analista 25 y analista 50, así que el día 1 el perfil
+     mostraba ANALISTA, ANALISTA, ANALISTA. Un muro de ceros con el mismo
+     nombre repetido no es una promesa, parece un error. */
   function vitrina(lista) {
     var g = lista.filter(function (b) { return b.ganado; })
                  .sort(function (a, b) {
@@ -555,11 +561,30 @@
     var sig = lista.filter(function (b) { return b.en_curso; })
                    .sort(function (a, b) { return b.avance - a.avance; });
 
-    var out = g.slice(0, 2).concat(sig.slice(0, 1));
+    var out = [], familias = {};
+    function sumar(b) {
+      if (!b || out.length >= 3) return;
+      if (familias[b.familia_id]) return;
+      familias[b.familia_id] = true;
+      out.push(b);
+    }
+
+    g.forEach(function (b) { if (out.length < 2) sumar(b); });
+    sig.forEach(sumar);
+
+    /* Si todavía faltan, se completa con bloqueados de familias nuevas, del
+       umbral más bajo al más alto: lo más cerca de ganarse va primero. */
+    if (out.length < 3) {
+      lista.filter(function (b) { return !b.ganado && !b.secreto; })
+           .slice()
+           .sort(function (a, b) { return (a.umbral || 0) - (b.umbral || 0); })
+           .forEach(sumar);
+    }
+
+    /* Último recurso: una familia repetida es mejor que una casilla vacía. */
     if (out.length < 3) {
       lista.forEach(function (b) {
-        /* un secreto sin ganar no se puede mostrar en la vitrina */
-        if (out.length < 3 && out.indexOf(b) === -1 && !b.ganado && !b.secreto) out.push(b);
+        if (out.length < 3 && out.indexOf(b) === -1 && !b.secreto) out.push(b);
       });
     }
     return out.slice(0, 3);
