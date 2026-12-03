@@ -123,6 +123,10 @@
     font-size: 15px; letter-spacing: .06em; text-transform: uppercase;
     transition: border-color .18s ease, background .18s ease;
   }
+  .verprog[hidden] { display: none; }
+  /* Con encabezado arriba, el bloque de swing respeta el mismo aire que
+     el de SSC: el .bhead ya deja 9px, no hacen falta 14 más. */
+  .block > .swing { margin-top: 0; }
   .verprog:hover { border-color: var(--border-mid); background: var(--bg-elevated); }
   .verprog .vp-d { font-size: 12px; color: var(--teal); flex: none; }
   .verprog .vp-ch { margin-left: auto; color: var(--text-muted); font-size: 18px; }
@@ -886,9 +890,20 @@ function pintarSSC(d) {
 
 
 /* ═══ LA LÍNEA DEL SWING ═══ */
+/* Muestra u oculta la fila "Ver todo mi progreso" del final de Hoy. Parte
+   visible en el HTML: si los datos no cargan, es mejor que la puerta esté. */
+function filaProgreso(ver) {
+  var f = document.querySelector('.verprog');
+  if (f) f.hidden = !ver;
+}
+
 function pintarSwing(d) {
   var l = d.linea;
-  if (!l) { $('bloqueSwing').innerHTML = ''; return; }
+  /* Sin swing analizado el bloque entero desaparece, y con él su enlace a
+     Mi progreso. Pero el jugador igual puede tener sesiones anotadas, así que
+     quedaría con cosas registradas y ninguna puerta para verlas: ahí la fila
+     de cierre del final de Hoy vuelve a aparecer. Nunca las dos a la vez. */
+  if (!l) { $('bloqueSwing').innerHTML = ''; filaProgreso(true); return; }
 
   /* Con menos de 3 mediciones la flecha se queda neutra: dos mediciones
      pueden ser dos ángulos de cámara distintos, y afirmar una dirección con
@@ -924,16 +939,29 @@ function pintarSwing(d) {
            fechaCorta(l.fecha_anterior);
   }
 
+  /* 2026-12-03 · Era el único bloque de Hoy sin encabezado: el de SSC tenía
+     el suyo y éste no. Y la puerta a Mi progreso va acá, no colgada del SSC:
+     Mi progreso abre en orden cronológico inverso, así que lo primero que se
+     ve al entrar es justo este swing. Dice "todo" para que se entienda que
+     adentro está el resto, no sólo los swings. */
   $('bloqueSwing').innerHTML =
-    '<a class="swing' + (l.firme ? '' : ' pausa') + '" href="/es/logbook.html">' +
-      '<div class="swh">' +
-        '<div class="fl ' + fl + '">' + ic + '</div>' +
-        '<div class="nm">' + esc(l.simple || l.tecnico) + '</div>' +
-        '<div class="chev">›</div>' +
+    '<div class="block">' +
+      '<div class="bhead">' +
+        '<div class="h2">Mi swing</div>' +
+        '<a class="link" href="/es/logbook.html">Todo mi progreso →</a>' +
       '</div>' +
-      pista +
-      '<div class="zlab">' + esc(nota) + '</div>' +
-    '</a>';
+      '<a class="swing' + (l.firme ? '' : ' pausa') + '" href="/es/logbook.html">' +
+        '<div class="swh">' +
+          '<div class="fl ' + fl + '">' + ic + '</div>' +
+          '<div class="nm">' + esc(l.simple || l.tecnico) + '</div>' +
+          '<div class="chev">›</div>' +
+        '</div>' +
+        pista +
+        '<div class="zlab">' + esc(nota) + '</div>' +
+      '</a>' +
+    '</div>';
+
+  filaProgreso(false);
 }
 
 /* "Driving", "Driving y putt", "Driving, corto y putt" */

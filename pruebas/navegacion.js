@@ -199,6 +199,39 @@ const ok = (n, c, d) => {
     await p.close();
   }
 
+  /* 2026-12-03 · La puerta a Mi progreso. Vive en el encabezado del bloque de
+     swing, porque Mi progreso abre en orden cronológico inverso y lo primero
+     que se ve es ese mismo swing. Sin swing el bloque no existe, así que la
+     fila del final de Hoy toma su lugar: una puerta siempre, nunca dos. */
+  console.log('\n── 6 · la puerta a Mi progreso, en Hoy ──');
+  {
+    const p = await abrir('dashboard');
+
+    const vacio = await p.evaluate(() => {
+      const f = document.querySelector('.verprog');
+      return { fila: !!f && !f.hidden, bloque: !!document.querySelector('#bloqueSwing .bhead') };
+    });
+    ok('sin swing, el bloque no está', !vacio.bloque);
+    ok('sin swing, la fila del final sí', vacio.fila);
+
+    const con = await p.evaluate(() => {
+      pintarSwing({ linea: { firme: true, mejoro: true, simple: 'Falla de prueba',
+        fecha_anterior: '2026-11-20', mediciones: 5, minimo: 3 } });
+      const h = document.querySelector('#bloqueSwing .h2');
+      const a = document.querySelector('#bloqueSwing .bhead .link');
+      const f = document.querySelector('.verprog');
+      return { enc: h && h.textContent.trim(), txt: a && a.textContent.trim(),
+               href: a && a.getAttribute('href'), fila: !!f && !f.hidden };
+    });
+    ok('con swing, el bloque dice "Mi swing"', con.enc === 'Mi swing', con.enc);
+    ok('y lleva a Mi progreso', con.href === '/es/logbook.html', con.href);
+    ok('diciendo "todo", para que se entienda el alcance',
+       /todo mi progreso/i.test(con.txt || ''), con.txt);
+    ok('y entonces la fila del final se esconde: nunca dos puertas', !con.fila);
+
+    await p.close();
+  }
+
   console.log('\n════════════════════════════════════════');
   console.log(ok_ + ' pasaron · ' + mal + ' fallaron');
   await b.close();
