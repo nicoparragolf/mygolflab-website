@@ -80,6 +80,11 @@
     .nav-links a { font-family: var(--font-heading); font-size: 15px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); text-decoration: none; transition: color 0.2s; position: relative; }
     .nav-links a:hover { color: var(--text); }
     .nav-links a.active { color: var(--teal); }
+    /* La guía de grabar, al momento de subir el video. */
+    .como-grabar { text-align: center; margin: 14px 0 0; font-size: 14px; }
+    .como-grabar a { color: var(--teal, #2dd4bf); text-decoration: none;
+      border-bottom: 1px solid rgba(45,212,191,.3); padding-bottom: 1px; }
+    .como-grabar a:hover { border-bottom-color: var(--teal, #2dd4bf); }
     .nav-auth { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
     .nav-avatar { width: 36px; height: 36px; border-radius: 50%; overflow: hidden; flex-shrink: 0; border: 1px solid var(--border-mid); display: flex; align-items: center; justify-content: center; background: var(--accent-dim); transition: border-color 0.2s; }
     .nav-avatar:hover { border-color: var(--teal); }
@@ -472,6 +477,14 @@
             <h3>Arrastra tu video aquí</h3>
             <p>o haz click para seleccionar — MP4, MOV, WebM (hasta 3 min, después recortas el swing)<br>Un solo swing · cuerpo completo en cuadro · cámara fija · ideal 60 fps</p>
           </button>
+          <!-- 2026-12-03 · La guía de grabar salió del menú del perfil: ahí se
+               leía cuando el jugador NO estaba grabando, o sea nunca servía.
+               Va acá, en el momento de subir, que es cuando importa: un video
+               mal filmado da un diagnóstico equivocado. -->
+          <p class="como-grabar">
+            <a href="/es/profile.html#grabar">¿Cómo grabo bien mi swing? →</a>
+          </p>
+
           <!-- El input va FUERA del botón: en Safari del iPhone, un input dentro de un
                <button> abre Fotos pero nunca entrega el video a la página. -->
           <input type="file" id="videoInput" accept="video/*" style="display:none">
@@ -764,39 +777,12 @@
     b.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
-  /* ===== AUTH — swap de botones con el cliente oficial de Supabase (getSession()) ===== */
-  (async function initHeaderAuth() {
-    try {
-      var SUPABASE_URL = 'https://yulpqupmftdjbepqiscs.supabase.co';
-      var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl1bHBxdXBtZnRkamJlcHFpc2NzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQxNDA0NjYsImV4cCI6MjA4OTcxNjQ2Nn0.e-8SEni5uxUoigXCkVM2VYm7UrHYxxVl7hPsUrZvYao';
-      var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      var sess = await client.auth.getSession();
-      var session = sess.data.session;
-      if (!session) return;
-
-      var name = (session.user.user_metadata && session.user.user_metadata.full_name) || session.user.email.split('@')[0];
-      var avatarUrl = (session.user.user_metadata && (session.user.user_metadata.avatar_url || session.user.user_metadata.picture)) || '';
-      var initials = name.trim().split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase();
-      var avatarInner = avatarUrl
-        ? '<img src="' + avatarUrl + '" alt="' + name + '">'
-        : '<span class="nav-avatar-initials">' + initials + '</span>';
-
-      $('header-auth').innerHTML =
-        '<a href="/es/dashboard.html" class="nav-avatar" title="' + name + '">' + avatarInner + '</a>' +
-        '<a href="/es/dashboard.html" class="btn-outline">Mi Dashboard</a>' +
-        '<a href="#" class="btn-nav-primary" data-logout>Cerrar Sesión</a>';
-
-      document.querySelectorAll('[data-logout]').forEach(function (btn) {
-        btn.addEventListener('click', async function (e) {
-          e.preventDefault();
-          await client.auth.signOut();
-          window.location.href = '/es/index.html';
-        });
-      });
-    } catch (e) {
-      console.error('Header auth error:', e);
-    }
-  })();
+  /* ===== AUTH HEADER · RETIRADO 2026-12-03 =====
+     El header lo pinta js/mgl-marco-app.js, que es su único dueño.
+     Mientras este bloque y el marco escribían los dos en #header-auth
+     ganaba el que terminara último: en el perfil y en el historial ganaba
+     el viejo, y salía la navegación anterior con un menú distinto al del
+     resto de las pestañas. */
 
   /* ===== Mensajes de estado (reemplazan alert) ===== */
   function showStatus(elId, msg, type) {

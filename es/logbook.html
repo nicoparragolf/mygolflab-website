@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <script src="/js/mgl-tema.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mi Logbook — MyGolfLab</title>
+<title>Mi progreso — MyGolfLab</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/mgl-products.js" data-product="mgl"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -272,8 +272,8 @@
 </header>
 
 <div class="page-hero">
-  <div class="page-eyebrow">Mi perfil</div>
-  <h1 class="page-title">Mi <span>historial</span></h1>
+  <div class="page-eyebrow">Hoy</div>
+  <h1 class="page-title">Mi <span>progreso</span></h1>
   <p class="page-sub">Todo en orden de fecha: cada swing analizado con sus frames y su diagnóstico, cada sesión que entrenaste, cada foco que se abrió y se cerró, y tus conversaciones con el coach.</p>
 </div>
 
@@ -382,7 +382,6 @@ function iniciales(n){ return String(n||'').trim().split(/\s+/).filter(Boolean).
 function normPlan(p){ var x=String(p||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   if(x==='pro'||x==='elite') return 'pro';
   return 'base'; }
-function etiquetaPlan(p){ return p==='pro'?'Pro':'Base'; }
 function drillNombre(id){ return DRILLS[id] || id; }
 function drillURL(id){ return CONFIG.RUTAS.biblioteca+'?drill='+encodeURIComponent(String(id).replace(/^drill-/,'')); }
 function sev(s){ return s==='alta'?'Prioridad alta':s==='baja'?'Prioridad baja':'Prioridad media'; }
@@ -589,7 +588,7 @@ function render(){
   var h = barraFiltros(lista.length);
 
   if(!S.analisis.length && !S.chat.length && !S.sesiones.length && !S.focos.length){
-    h += '<div class="vacio"><div class="t">Tu historial está vacío</div><div class="d">' +
+    h += '<div class="vacio"><div class="t">Todavía no hay progreso que mostrar</div><div class="d">' +
       'Acá queda todo en orden de fecha: cada swing analizado con sus frames y su diagnóstico, ' +
       'cada sesión que entrenes, cada foco que se abra y se cierre, y lo que converses con el ' +
       'coach. Empieza por un swing y el resto se va llenando solo.</div>' +
@@ -767,39 +766,14 @@ function toggleMenu(){
 }
 window.toggleMenu = toggleMenu;
 
-function pintarBarra(){
-  var inner = S.avatar
-    ? '<img src="' + esc(S.avatar) + '" alt="' + esc(S.nombre) + '">'
-    : '<span class="nav-avatar-initials">' + iniciales(S.nombre) + '</span>';
-
-  $('header-auth').innerHTML =
-    '<button class="nav-avatar" id="bAvatar" title="' + esc(S.nombre) + '">' + inner + '</button>' +
-    '<a href="' + CONFIG.RUTAS.dashboard + '" class="btn-outline">Mi Dashboard</a>' +
-    '<a href="#" class="btn-primary" data-logout>Cerrar Sesión</a>' +
-    '<div class="pop" id="popCuenta">' +
-      '<div class="pop-titulo"><span>' + esc(S.nombre) + '</span><em>' + etiquetaPlan(S.plan) + '</em></div>' +
-      '<a href="' + CONFIG.RUTAS.dashboard + '">Mi Dashboard</a>' +
-      '<a href="' + CONFIG.RUTAS.coach + '">Analizar un swing</a>' +
-      '<a href="' + CONFIG.RUTAS.perfil + '">Mi perfil</a>' +
-      '<a href="' + CONFIG.RUTAS.planes + '">Mi plan</a><hr>' +
-      '<button id="bSalir">Cerrar sesión</button></div>';
-
-  $('bAvatar').addEventListener('click', function(e){
-    e.stopPropagation();
-    $('popCuenta').classList.toggle('abierto');
-  });
-  document.addEventListener('click', function(){ $('popCuenta').classList.remove('abierto'); });
-  document.addEventListener('keydown', function(e){
-    if(e.key === 'Escape') $('popCuenta').classList.remove('abierto');
-  });
-
-  async function salir(e){
-    if(e) e.preventDefault();
-    if(S.sb){ try{ await S.sb.auth.signOut(); }catch(x){} }
-    window.location.href = CONFIG.RUTAS.inicio;
-  }
-  document.querySelectorAll('[data-logout]').forEach(function(b){ b.addEventListener('click', salir); });
-  var bs = $('bSalir'); if(bs) bs.addEventListener('click', salir);
+/* RETIRADO 2026-12-03 · El header lo pinta js/mgl-marco-app.js, que es
+   su único dueño. Mientras esta función y el marco escribían los dos en
+   #header-auth ganaba el que terminara último: en el perfil y en el
+   historial ganaba la vieja, y salía la navegación anterior con un menú
+   distinto al del resto de las pestañas. Se deja vacía, no borrada,
+   porque hay llamadas repartidas por la página. */
+function pintarBarra() {
+  return;
 }
 
 /* ── Demo ── */

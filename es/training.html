@@ -1060,22 +1060,13 @@ function buildPrintDOM(){
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   HEADER AUTH (original — Supabase getSession)
+   HEADER AUTH · RETIRADO 2026-12-03
+   El header lo pinta js/mgl-marco-app.js, que es su único dueño.
+   Mientras este bloque y el marco escribían los dos en #header-auth
+   ganaba el que terminara último: en el perfil y en el historial ganaba
+   el viejo y salía la navegación anterior, con Mi Dashboard y un menú
+   distinto al del resto de las pestañas.
    ═══════════════════════════════════════════════════════════════════ */
-(async function initHeaderAuth(){
-  try {
-    const { createClient } = window.supabase;
-    const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    const { data:{ session } } = await client.auth.getSession();
-    if(!session) return;
-    const name = session.user.user_metadata?.full_name || session.user.email.split('@')[0];
-    const avatarUrl = session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture || '';
-    const initials = name.trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
-    const inner = avatarUrl ? '<img src="'+avatarUrl+'" alt="'+name+'">' : '<span class="nav-avatar-initials">'+initials+'</span>';
-    document.getElementById('header-auth').innerHTML='<a href="/es/dashboard.html" class="nav-avatar" title="'+name+'">'+inner+'</a><a href="/es/dashboard.html" class="btn-outline">Mi Dashboard</a><a href="#" class="btn-primary" data-logout>Cerrar Sesión</a>';
-    document.querySelectorAll('[data-logout]').forEach(b=>b.addEventListener('click',async e=>{ e.preventDefault(); await client.auth.signOut(); window.location.href='/es/index.html'; }));
-  } catch(e){ console.error('Header auth error:',e); }
-})();
 
 /* ═══════════════════════════════════════════════════════════════════
    MISC + INIT
