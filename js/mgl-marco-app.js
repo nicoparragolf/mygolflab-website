@@ -248,7 +248,13 @@
     + 'letter-spacing:.09em;text-transform:uppercase;color:var(--text-muted,#5e5e5e)}'
     + '#mglTabs a.on{color:var(--teal,#2dd4bf)}'
     + '#mglTabs a span{display:block;margin-bottom:3px;line-height:0}'
-    + '@media(max-width:899px){'
+    /* 2026-12-03 · La barra de abajo aparecía por ANCHO, así que una ventana
+       de computador angosta se quedaba sin las pestañas arriba y con una
+       barra abajo, donde no hay pulgar que la alcance. Ahora depende del
+       puntero: `pointer:coarse` es un dedo, `fine` es un ratón o un trackpad.
+       En el teléfono sigue abajo, que es lo que hace una app; en el Safari
+       angosto las pestañas se quedan arriba, en el header. */
+    + '@media(max-width:899px) and (pointer:coarse){'
     +   '#mglTabs{display:grid}'
     +   'body{padding-bottom:62px}'
     /* en teléfono las pestañas están abajo: el menú plegable de arriba sobra */
@@ -259,6 +265,18 @@
     +   '#siteHeader .nav-auth{grid-column:3!important;justify-self:end!important;'
     +     'flex-direction:row!important;align-items:center!important;gap:10px!important;padding-top:0!important}'
     +   '#siteHeader .prod-switch{display:none}'  /* en teléfono no cabe el puente a Coaches */
+    + '}'
+
+    /* Con ratón y poco ancho las cuatro pestañas se quedan arriba, pero a
+       18px no caben junto al logo y la inicial: se achican y se juntan. */
+    + '@media(max-width:1100px) and (pointer:fine){'
+    +   '#siteHeader .nav-links{gap:20px!important}'
+    +   '#siteHeader .nav-links a{font-size:15px!important}'
+    +   '#siteHeader .prod-switch{display:none}'
+    + '}'
+    + '@media(max-width:820px) and (pointer:fine){'
+    +   '#siteHeader .nav-links{gap:13px!important}'
+    +   '#siteHeader .nav-links a{font-size:13px!important;letter-spacing:.04em!important}'
     + '}';
 
   function inyectarCSS() {

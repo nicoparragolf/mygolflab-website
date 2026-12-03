@@ -735,8 +735,10 @@ function pintarHoy(d) {
   }
 
   if (d.sesion_abierta) {
-    /* Con una sesión abierta, lo primero que el jugador quiere es cerrarla */
-    h += '<button class="btn" id="btnCerrarSesion">Cerrar mi sesión</button>' +
+    /* Con una sesión abierta, lo primero que el jugador quiere es cerrarla.
+       2026-12-03 · Decía "Cerrar mi sesión" y se confundía con salir de la
+       cuenta, que es lo que ese nombre significa en todo el resto del sitio. */
+    h += '<button class="btn" id="btnCerrarSesion">Terminar entrenamiento</button>' +
          '<a class="btn2" href="/es/training.html?desde=hoy">Seguir entrenando</a>';
   } else {
     h += '<button class="btn" id="btnEntrenar">Entrenar ahora</button>' +
@@ -1013,18 +1015,16 @@ function pintarPrimera(d) {
 
 /* ═══ LA HOJA DEL ÍCONO "i" ═══ */
 var HOJAS = {
+  /* 2026-12-03 · El texto ya no se escribe acá: vive en MGL_SESIONES, que es
+     el mismo módulo que lee la hoja de cierre. Así el jugador no puede leer
+     una definición en Hoy y otra distinta al cerrar su sesión. */
   ssc: {
     titulo: 'Cómo te sientes',
-    cuerpo:
-      '<p><b>SSC</b> es tu sensación subjetiva de control: del 1 al 10, qué tan ' +
-      'en control te sentiste en cada área.</p>' +
-      '<p>El <b>7 es el umbral de ejecución</b>. De ahí para arriba el golpe te sale ' +
-      'cuando lo necesitas; de ahí para abajo todavía no es confiable bajo presión. ' +
-      'Por eso la marquita gris está en el 7.</p>' +
-      '<p>El número no es el promedio de todo: <b>pesa más lo último</b>. Mira las ' +
-      'últimas 6 semanas y cada registro vale la mitad cada 10 días que pasan. Así la ' +
-      'última vez que jugaste pesa más que la de hace un mes.</p>' +
-      '<p>La flecha compara con tu promedio de hace 30 días.</p>'
+    get cuerpo() {
+      return (window.MGL_SESIONES && window.MGL_SESIONES.SSC_QUE_ES) ||
+             '<p>La sensación subjetiva de control va del 1 al 10. ' +
+             'El 7 es el umbral de ejecución.</p>';
+    }
   }
 };
 
@@ -1219,7 +1219,7 @@ function datosDeEjemplo(caso) {
         titulo: 'Llevas 12 sesiones con este foco. ¿Vemos si la falla cambió?',
         texto: 'Sube un swing y el Coach lo compara con el del 2 de nov.',
         acciones: [{ t: 'Grabar swing', ir: '/es/coach-ai.html', principal: true },
-                   { t: 'Dame otro drill', ir: '/es/training.html', principal: false }],
+                   { t: 'Dame otro drill', ir: '/es/library.html', principal: false }],
         clave: 'demo:chequeo' },
       { tipo: 'informativa', color: 'dorado', etiqueta: 'Tu Coach',
         titulo: 'Tus caderas se mantienen más atrás que en tu video anterior.',

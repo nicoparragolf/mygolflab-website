@@ -69,12 +69,45 @@
       '.mgs-ssc .nm{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:13.5px;',
       '  margin-bottom:7px;display:flex;align-items:baseline;gap:7px}',
       '.mgs-ssc .nm i{font-style:normal;font-size:11px;color:#5e5e5e;font-weight:400}',
-      '.mgs-nums{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}',
-      '.mgs-num{aspect-ratio:1;border-radius:7px;background:#1a1a1a;border:1px solid #242424;',
-      '  color:#8a8a8a;font-family:"Bebas Neue",sans-serif;font-size:15px;line-height:1;',
-      '  display:grid;place-items:center;cursor:pointer;padding:0}',
-      '.mgs-num.umbral{border-color:#3d3d3d;color:#b9b9b9}',
-      '.mgs-num.on{background:#2dd4bf;border-color:#2dd4bf;color:#07201d;font-weight:700}',
+      /* 2026-12-03 · la barra deslizable */
+      '.mgs-ssc .nm .mgs-val{margin-left:auto;font-family:"Bebas Neue",sans-serif;',
+      '  font-size:19px;color:#3d3d3d;line-height:1}',
+      '.mgs-ssc .nm .mgs-val.puesto{color:#2dd4bf}',
+      '.mgs-barra{position:relative;padding:3px 0}',
+      '.mgs-rango{-webkit-appearance:none;appearance:none;width:100%;height:28px;',
+      '  background:none;cursor:pointer;display:block;margin:0}',
+      '.mgs-rango:focus{outline:none}',
+      '.mgs-rango:focus-visible{outline:2px solid #2dd4bf;outline-offset:3px;border-radius:6px}',
+      '.mgs-rango::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:#242424}',
+      '.mgs-rango::-moz-range-track{height:6px;border-radius:6px;background:#242424}',
+      /* el pulgar: 28px, para que se agarre con el dedo */
+      '.mgs-rango::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;',
+      '  width:28px;height:28px;border-radius:50%;background:#3d3d3d;border:2px solid #0f0f0f;',
+      '  margin-top:-11px;box-shadow:0 2px 6px rgba(0,0,0,.5)}',
+      '.mgs-rango::-moz-range-thumb{width:28px;height:28px;border-radius:50%;',
+      '  background:#3d3d3d;border:2px solid #0f0f0f;box-shadow:0 2px 6px rgba(0,0,0,.5)}',
+      /* sin tocar se ve apagado; al tocarlo toma color, y rojo bajo el umbral */
+      '.mgs-rango.tocado::-webkit-slider-thumb{background:#2dd4bf}',
+      '.mgs-rango.tocado::-moz-range-thumb{background:#2dd4bf}',
+      '.mgs-rango.tocado.bajo::-webkit-slider-thumb{background:#C85A4A}',
+      '.mgs-rango.tocado.bajo::-moz-range-thumb{background:#C85A4A}',
+      /* la marca del umbral, en la posición exacta del 7 de una escala 1-10 */
+      '.mgs-umb{position:absolute;top:7px;left:66.666%;width:2px;height:18px;',
+      '  background:#5e5e5e;border-radius:2px;pointer-events:none;transform:translateX(-1px)}',
+      /* el título y su i */
+      '.mgs-tit{display:flex;align-items:center;gap:9px;font-family:"Barlow Condensed",sans-serif;',
+      '  font-weight:600;font-size:15px;letter-spacing:.04em;text-transform:uppercase;',
+      '  color:#f0f0f0;margin-bottom:14px}',
+      '.mgs-i{width:17px;height:17px;border-radius:50%;border:1px solid #3d3d3d;',
+      '  background:none;color:#8a8a8a;font-size:10.5px;font-weight:700;line-height:1;',
+      '  display:grid;place-items:center;cursor:pointer;padding:0;flex:none;font-family:inherit}',
+      '.mgs-i:hover{border-color:#2dd4bf;color:#2dd4bf}',
+      '.mgs-queEs{display:none;background:#141414;border:1px solid #242424;border-radius:11px;',
+      '  padding:14px 16px;margin:-6px 0 16px;font-size:13.5px;line-height:1.6;color:#b9b9b9}',
+      '.mgs-queEs.on{display:block}',
+      '.mgs-queEs p{margin:0 0 9px}',
+      '.mgs-queEs p:last-child{margin-bottom:0}',
+      '.mgs-queEs b{color:#f0f0f0}',
       '.mgs-esc{display:flex;justify-content:space-between;font-size:10px;color:#5e5e5e;',
       '  margin-top:5px;font-family:"Barlow Condensed",sans-serif;letter-spacing:.05em;',
       '  text-transform:uppercase}',
@@ -155,32 +188,60 @@
     return function () { return Object.keys(sel).filter(function (k) { return sel[k]; }); };
   }
 
-  /* Los diez botones de la SSC de un área */
+  /* 2026-12-03 · Antes eran diez botones. Ahora es una barra que se arrastra:
+     el valor es continuo en la cabeza del jugador, no diez casillas sueltas, y
+     una barra se mueve con el pulgar sin apuntar a un cuadradito de 30px.
+     La marca del 7 se dibuja encima, en su posición exacta. */
   function filaSSC(area, nombre) {
-    var nums = '';
-    for (var i = 1; i <= 10; i++) {
-      nums += '<button type="button" class="mgs-num' + (i === 7 ? ' umbral' : '') +
-              '" data-a="' + area + '" data-n="' + i + '">' + i + '</button>';
-    }
     return '<div class="mgs-ssc" data-area="' + area + '">' +
-             '<div class="nm">' + esc(nombre) + '<i>del 1 al 10</i></div>' +
-             '<div class="mgs-nums">' + nums + '</div>' +
+             '<div class="nm">' + esc(nombre) +
+               '<b class="mgs-val" data-v="' + area + '">\u2014</b></div>' +
+             '<div class="mgs-barra">' +
+               '<input type="range" min="1" max="10" step="1" value="7" ' +
+                 'class="mgs-rango" data-a="' + area + '" ' +
+                 'aria-label="Sensaci\u00f3n subjetiva de control en ' + esc(nombre) + '">' +
+               '<span class="mgs-umb" aria-hidden="true"></span>' +
+             '</div>' +
              '<div class="mgs-esc"><span>sin control</span><span>umbral 7</span>' +
              '<span>total control</span></div>' +
            '</div>';
   }
 
+  /* El área entra en el resultado sólo si el jugador TOCó su barra. Si no,
+     queda fuera: una barra que arranca en 7 no significa que haya dicho 7. */
   function cablearSSC(raiz) {
     var valores = {};
-    raiz.addEventListener('click', function (e) {
-      var b = e.target.closest('.mgs-num'); if (!b) return;
-      var a = b.getAttribute('data-a');
-      valores[a] = Number(b.getAttribute('data-n'));
-      var grupo = b.closest('.mgs-ssc');
-      Array.prototype.forEach.call(grupo.querySelectorAll('.mgs-num'), function (x) {
-        x.classList.toggle('on', x === b);
-      });
+
+    function pintar(r) {
+      var a = r.getAttribute('data-a'), v = Number(r.value);
+      valores[a] = v;
+      var et = raiz.querySelector('.mgs-val[data-v="' + a + '"]');
+      if (et) { et.textContent = v; et.classList.add('puesto'); }
+      r.classList.add('tocado');
+      r.classList.toggle('bajo', v < 7);
+      r.setAttribute('aria-valuetext', v + ' de 10');
+    }
+
+    raiz.addEventListener('input', function (e) {
+      var r = e.target.closest('.mgs-rango'); if (!r) return;
+      pintar(r);
     });
+    /* El teclado y el lector de pantalla disparan change, no siempre input. */
+    raiz.addEventListener('change', function (e) {
+      var r = e.target.closest('.mgs-rango'); if (!r) return;
+      pintar(r);
+    });
+
+    /* La i con la definición, la misma que se lee en Hoy. */
+    var i = raiz.querySelector('#mgsQueEs');
+    if (i) i.addEventListener('click', function (e) {
+      e.preventDefault();
+      var caja = raiz.querySelector('#mgsQueEsCaja');
+      if (!caja) return;
+      var abierta = caja.classList.toggle('on');
+      i.setAttribute('aria-expanded', abierta ? 'true' : 'false');
+    });
+
     return function () { return valores; };
   }
 
@@ -267,9 +328,17 @@
     var filas = areas.map(function (a) { return filaSSC(a, M._nombreDeArea(a)); }).join('');
 
     abrirHoja(
-      '<h3>' + (esVuelta ? 'Cerrar la vuelta' : 'Cerrar la sesión') + '</h3>' +
-      '<div class="sub">¿Cuánto control sentiste en lo que trabajaste? ' +
-        'Sobre 7 es que el golpe te sale cuando lo necesitas.</div>' +
+      /* 2026-12-03 · "Cerrar la sesión" se confunde con salir de la cuenta,
+         que es lo que esas palabras significan en todo el resto del sitio. */
+      '<h3>' + (esVuelta ? 'Terminar la vuelta' : 'Terminar entrenamiento') + '</h3>' +
+      /* 2026-12-03 · La pregunta larga se fue. Queda el nombre de lo que se
+         mide y una i que abre la definición, que vive en MGL_SESIONES para
+         que sea la misma acá y en Hoy. */
+      '<div class="mgs-tit">Sensación subjetiva de control' +
+        '<button type="button" class="mgs-i" id="mgsQueEs" ' +
+        'aria-label="Qué es la sensación subjetiva de control">i</button></div>' +
+      '<div class="mgs-queEs" id="mgsQueEsCaja">' +
+        ((window.MGL_SESIONES && window.MGL_SESIONES.SSC_QUE_ES) || '') + '</div>' +
       (esVuelta ? bloqueVuelta() : '') +
       filas +
       '<div class="et">¿Cuánto duró?</div><div class="mgs-chips" id="mgsDur"></div>' +

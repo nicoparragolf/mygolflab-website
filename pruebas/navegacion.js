@@ -66,8 +66,14 @@ const ok = (n, c, d) => {
 (async () => {
   const b = await chromium.launch();
 
-  async function abrir(f, ancho, conSesion) {
-    const p = await b.newPage({ viewport: { width: ancho || 1360, height: 900 } });
+  /* 2026-12-03 · `dedo` simula una pantalla táctil. La barra de abajo ya no
+     depende del ancho sino del puntero: con ratón las pestañas se quedan
+     arriba aunque la ventana sea angosta, porque abajo no hay pulgar. */
+  async function abrir(f, ancho, conSesion, dedo) {
+    const p = await b.newPage({
+      viewport: { width: ancho || 1360, height: 900 },
+      hasTouch: !!dedo, isMobile: !!dedo
+    });
     await p.route('**/*', r => {
       const u = r.request().url();
       if (/\/rest\/v1\/drills/.test(u)) {
@@ -192,7 +198,7 @@ const ok = (n, c, d) => {
 
   console.log('\n── 4 · en teléfono, la barra va abajo ──');
   for (const f of ['dashboard', 'training', 'library']) {
-    const p = await abrir(f, 420);
+    const p = await abrir(f, 420, true, true);
     const r = await p.evaluate(() => {
       const n = document.getElementById('mglTabs');
       const cs = n ? getComputedStyle(n) : null;
@@ -207,6 +213,25 @@ const ok = (n, c, d) => {
     ok(f.padEnd(10) + ' con las cuatro', r.textos === CUATRO, r.textos);
     ok(f.padEnd(10) + ' y una sola barra, no dos', r.dobles === 1, String(r.dobles));
     ok(f.padEnd(10) + ' las pestañas de arriba se esconden', r.arriba === 0, String(r.arriba));
+    await p.close();
+  }
+
+  /* El caso que lo motivó: Safari achicado en un computador. Ahí no hay
+     pulgar que alcance una barra abajo, así que las pestañas se quedan
+     arriba, en el header, por angosta que esté la ventana. */
+  console.log('\n── 4b · ventana angosta con ratón: las pestañas se quedan arriba ──');
+  for (const f of ['dashboard', 'library']) {
+    const p = await abrir(f, 760, true, false);
+    const r = await p.evaluate(() => {
+      const t = document.getElementById('mglTabs');
+      const ul = document.querySelector('#siteHeader .nav-links');
+      return { abajo: !!t && getComputedStyle(t).display !== 'none',
+               arriba: !!ul && getComputedStyle(ul).display !== 'none',
+               textos: ul ? Array.from(ul.querySelectorAll('a')).map(a => a.textContent.trim()).join('\u00b7') : '' };
+    });
+    ok(f.padEnd(10) + ' sin barra abajo', !r.abajo);
+    ok(f.padEnd(10) + ' con las pestañas arriba', r.arriba);
+    ok(f.padEnd(10) + ' y con las cuatro', r.textos === CUATRO, r.textos);
     await p.close();
   }
 
