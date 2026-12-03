@@ -188,7 +188,9 @@
   /* "Ya entrené" · entrada para anotar una sesión que ya pasó. No está en el
      mockup, pero sin ella no hay forma de registrar que fuiste a la cancha de
      práctica si no abriste un drill del catálogo. Va discreta, como enlace. */
-  .yaentrene { margin-top: 11px; text-align: center; position: relative; }
+  .yaentrene { margin-top: 11px; display: flex; align-items: center;
+    justify-content: center; gap: 2px; flex-wrap: wrap; position: relative; }
+  .yaentrene .sep { color: var(--border-mid); font-size: 11px; }
   .yaentrene button {
     background: none; border: none; cursor: pointer; padding: 4px 8px;
     font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 11.5px;
@@ -703,7 +705,16 @@ function pintarHoy(d) {
            '<div class="meta">Un video de frente, de unos 10 segundos. El Coach lo mide ' +
              'y te dice qué trabajar primero.</div>' +
            '<a class="btn" href="/es/coach-ai.html">Grabar mi primer swing</a>' +
-           '<div class="yaentrene"><button id="btnYaEntrene">Ya entrené · anotarlo</button></div>' +
+           /* 2026-12-03 · Tres botones en vez de uno. El jugador dice QUÉ hizo
+              antes de entrar, que es como lo tiene en la cabeza; antes entraba
+              por "Ya entrené" y recién adentro elegía el tipo entre cinco. */
+           '<div class="yaentrene">' +
+             '<button id="btnYaEntrene">Ya entrené</button>' +
+             '<span class="sep">·</span>' +
+             '<button id="btnYaJugue">Ya jugué</button>' +
+             '<span class="sep">·</span>' +
+             '<button id="btnCombine">Combine</button>' +
+           '</div>' +
          '</div>';
     $('bloqueHoy').innerHTML = h;
     return;
@@ -744,7 +755,16 @@ function pintarHoy(d) {
     h += '<button class="btn" id="btnEntrenar">Entrenar ahora</button>' +
          '<a class="btn2" href="/es/coach-ai.html">Grabar un swing nuevo</a>';
   }
-  h += '<div class="yaentrene"><button id="btnYaEntrene">Ya entrené · anotarlo</button></div>' +
+  h += /* 2026-12-03 · Tres botones en vez de uno. El jugador dice QUÉ hizo
+              antes de entrar, que es como lo tiene en la cabeza; antes entraba
+              por "Ya entrené" y recién adentro elegía el tipo entre cinco. */
+           '<div class="yaentrene">' +
+             '<button id="btnYaEntrene">Ya entrené</button>' +
+             '<span class="sep">·</span>' +
+             '<button id="btnYaJugue">Ya jugué</button>' +
+             '<span class="sep">·</span>' +
+             '<button id="btnCombine">Combine</button>' +
+           '</div>' +
      '</div>';
 
   $('bloqueHoy').innerHTML = h;
@@ -1075,7 +1095,11 @@ function cablearSesion() {
   var cer = $('btnCerrarSesion');
   if (cer) cer.onclick = function () { UI.cierre(); };
   var ya = $('btnYaEntrene');
-  if (ya) ya.onclick = function () { UI.registro(); };
+  if (ya) ya.onclick = function () { UI.registro({ modo: 'entrenamiento' }); };
+  var jug = $('btnYaJugue');
+  if (jug) jug.onclick = function () { UI.registro({ modo: 'vuelta' }); };
+  var comb = $('btnCombine');
+  if (comb) comb.onclick = function () { UI.registro({ modo: 'combine' }); };
   var rssc = $('btnRegistrarSSC');
   if (rssc) rssc.onclick = function () { UI.registro(); };
 }
