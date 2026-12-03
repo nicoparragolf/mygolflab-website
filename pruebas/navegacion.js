@@ -105,12 +105,17 @@ const ok = (n, c, d) => {
     await p.close();
   }
 
-  console.log('\n── 2 · lo que ya no está en el header ──');
-  {
-    const p = await abrir('library');
+  /* 2026-12-03 · Esto se comprobaba en UNA página, library, y por eso no se
+     vio que cinco páginas seguían teniendo su propio pintor del header: en
+     library ganaba el marco, en el perfil y el historial ganaba el viejo.
+     Ahora se comprueban las seis. */
+  console.log('\n── 2 · lo que ya no está en el header, en las seis ──');
+  for (const pg of PRIVADAS) {
+    const p = await abrir(pg.f);
     const t = (await leer(p)).textoHeader;
     for (const fuera of ['Planes', 'Quiénes Somos', 'Coach IA', 'Training Lab', 'Mi Dashboard', 'Cerrar Sesión']) {
-      ok('ya no dice "' + fuera + '"', !new RegExp(fuera, 'i').test(t));
+      ok(pg.f.padEnd(10) + ' ya no dice "' + fuera + '"', !new RegExp(fuera, 'i').test(t),
+         t.replace(/\s+/g, ' ').slice(0, 70));
     }
     await p.close();
   }
@@ -120,25 +125,42 @@ const ok = (n, c, d) => {
     const p = await abrir('library');
     await p.click('#mgmAvatar');
     await p.waitForTimeout(300);
-    const m = await p.evaluate(() => ({
-      abierto: !!document.querySelector('#mgmMenu.on'),
-      correo: (document.querySelector('#mgmMenu .ml') || {}).textContent || '',
-      plan: (document.querySelector('#mgmMenu .pl') || {}).textContent || '',
-      entradas: Array.from(document.querySelectorAll('#mgmMenu a'))
-                  .map(a => a.textContent.replace(/[◇›]/g, '').trim()),
-      salirUltimo: (() => {
-        const a = document.querySelectorAll('#mgmMenu a');
-        return a.length ? /Cerrar sesión/.test(a[a.length - 1].textContent) : false;
-      })()
-    }));
+    const m = await p.evaluate(() => {
+      const filas = Array.from(document.querySelectorAll('#mgmMenu a:not(.mgm-cab)'));
+      const cab = document.querySelector('#mgmMenu a.mgm-cab');
+      return {
+        abierto: !!document.querySelector('#mgmMenu.on'),
+        correo: (document.querySelector('#mgmMenu .ml') || {}).textContent || '',
+        plan: (document.querySelector('#mgmMenu .pl') || {}).textContent || '',
+        cabHref: cab ? cab.getAttribute('href') : null,
+        cabIr: (document.querySelector('#mgmMenu .ir') || {}).textContent || '',
+        entradas: filas.map(a => a.textContent.replace(/[◇›]/g, '').trim()),
+        salirUltimo: filas.length
+          ? /Cerrar sesión/.test(filas[filas.length - 1].textContent) : false,
+        tema: !!document.querySelector('#mgmTema')
+      };
+    });
     ok('se abre al tocar la inicial', m.abierto);
     ok('muestra el correo con el que entraste', /gabriel@mygolflab\.golf/.test(m.correo), m.correo);
     ok('y el plan', m.plan === 'Plan Pro', m.plan);
-    ok('ocho entradas', m.entradas.length === 8, String(m.entradas.length));
+
+    /* La cabecera es la puerta al perfil, que es la versión completa de esto.
+       Lleva el texto escrito porque un nombre no se ve como un enlace. */
+    ok('el nombre lleva al perfil', m.cabHref === '/es/profile.html', m.cabHref);
+    ok('y lo dice: "ver mi perfil y mis logros"',
+       /ver mi perfil y mis logros/i.test(m.cabIr), m.cabIr);
+
+    ok('tres entradas más "Cerrar sesión"', m.entradas.length === 4, m.entradas.join(' | '));
+    ok('"Mis datos de jugador" va primera, antes que el plan',
+       m.entradas[0] === 'Mis datos de jugador', m.entradas[0]);
+    ok('tiene el interruptor de apariencia', m.tema);
     ok('"Cerrar sesión" va al final, separada', m.salirUltimo, m.entradas.join(' | '));
-    ok('"Mi historial" va primera', m.entradas[0] === 'Mi historial', m.entradas[0]);
-    ok('dice "Borrar mi cuenta", no "Mi cuenta"',
-       m.entradas.indexOf('Borrar mi cuenta') > -1, m.entradas.join(' | '));
+
+    /* Lo que salió del menú: historial, cómo grabar y borrar la cuenta. */
+    for (const fuera of ['Mi historial', 'Cómo grabar', 'Borrar mi cuenta']) {
+      ok('ya no está "' + fuera + '"',
+         !m.entradas.some(e => e.indexOf(fuera) > -1), m.entradas.join(' | '));
+    }
     /* se cierra al tocar fuera */
     await p.click('body', { position: { x: 20, y: 400 } }).catch(() => {});
     await p.waitForTimeout(250);

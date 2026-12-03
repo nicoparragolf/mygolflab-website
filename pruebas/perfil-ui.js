@@ -355,18 +355,25 @@ const ok = (n, c, d) => {
   {
     const p = await pagina('');
     const m = await p.$$eval('.mgv-men .mgv-mi', ns => ns.map(n => n.textContent.replace(/\s+/g,' ').trim()));
-    ok('siete entradas', m.length === 7, m.join(' | '));
-    ok('empieza por el historial', /Mi historial/.test(m[0]), m[0]);
-    ok('y el historial lleva al logbook',
-       await p.evaluate(() => {
-         var a = document.querySelector('.mgv-men .mgv-mi');
-         return a && a.getAttribute('href') === '/es/logbook.html';
-       }));
+    /* 2026-12-03 · De siete entradas a cinco. Salieron el historial (pasó a
+       ser Mi progreso, con su puerta en Hoy) y cómo grabar (vive donde el
+       jugador graba, y se llega desde Ayuda). La cuenta dice lo que hace. */
+    ok('cinco entradas', m.length === 5, m.join(' | '));
+    ok('empieza por los datos de jugador', /Mis datos de jugador/.test(m[0]), m[0]);
     ok('está el plan', m.some(x => /Mi plan y facturación/.test(x)));
-    ok('están los datos de jugador', m.some(x => /Mis datos de jugador/.test(x)));
-    ok('está cómo grabar', m.some(x => /Cómo grabar/.test(x)));
     ok('está ayuda', m.some(x => /Ayuda y contacto/.test(x)));
-    ok('está la cuenta', m.some(x => /Mi cuenta/.test(x)));
+    ok('está la apariencia', m.some(x => /Apariencia/.test(x)));
+    ok('dice "Borrar mi cuenta", que es lo único que hace',
+       m.some(x => /Borrar mi cuenta/.test(x)), m.join(' | '));
+    ok('ya no está el historial', !m.some(x => /Mi historial/.test(x)), m.join(' | '));
+    ok('ya no está cómo grabar', !m.some(x => /Cómo grabar/.test(x)), m.join(' | '));
+    /* pero la guía no se perdió: sigue viva en #grabar */
+    ok('la guía de grabar sigue existiendo en #grabar',
+       await p.evaluate(async () => {
+         location.hash = '#grabar';
+         await new Promise(r => setTimeout(r, 450));
+         return /Cómo grabar tus swings/.test(document.body.textContent);
+       }));
     await p.close();
   }
 

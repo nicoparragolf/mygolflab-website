@@ -104,7 +104,10 @@ const ok = (n, c, d) => {
   {
     const p = await pagina();
     const t = (await p.textContent('.page-title').catch(() => '') || '').trim();
-    ok('el título habla de historial', /historial/i.test(t), t);
+    /* 2026-12-03 · "historial" sonaba a ficha médica y no decía para qué
+       sirve. Además el dashboard ya la llamaba "progreso". */
+    ok('el título habla de progreso', /progreso/i.test(t), t);
+    ok('y ya no de historial', !/historial/i.test(t), t);
     ok('ya no dice Logbook en el título', !/logbook/i.test(t), t);
     const sub = (await p.textContent('.page-sub').catch(() => '') || '');
     ok('el subtítulo nombra las cuatro fuentes',

@@ -59,14 +59,19 @@
 
   /* El menú del perfil. `url` manda a otra página; sin `url`, es una sección
      del propio perfil (mgl-perfil-vitrina.js rutea por hash). */
+  /* 2026-12-03 · De ocho entradas a tres. El criterio: acá va lo que es de
+     tu CUENTA y se mira poco. Lo que es de tu golf vive en el producto.
+       · Mi historial         → pasó a ser "Mi progreso", con su puerta en Hoy.
+       · Cómo grabar          → sólo sirve al momento de grabar: vive en
+                                MySwing y MyLab, y queda como artículo en Ayuda.
+       · Apariencia           → es un interruptor, no una sección: va abajo.
+       · Borrar mi cuenta     → una acción destructiva no va en la navegación:
+                                vive al fondo de la página del perfil.
+     Datos va primero a propósito: es la única que mejora el producto. */
   var MENU = [
-    { t: 'Mi historial',          url: '/es/logbook.html' },
-    { t: 'Mi plan y facturación', url: '/es/profile.html#plan' },
     { t: 'Mis datos de jugador',  url: '/es/profile.html#datos' },
-    { t: 'Cómo grabar tus swings',url: '/es/profile.html#grabar' },
-    { t: 'Ayuda y contacto',      url: '/es/profile.html#ayuda' },
-    { t: 'Apariencia',            url: '/es/profile.html#apariencia' },
-    { t: 'Borrar mi cuenta',      url: '/es/profile.html#cuenta' }
+    { t: 'Mi plan y facturación', url: '/es/profile.html#plan' },
+    { t: 'Ayuda y contacto',      url: '/es/profile.html#ayuda' }
   ];
 
   var ICONOS = {
@@ -127,20 +132,40 @@
 
   /* ── El CSS que ninguna página tiene ────────────────────────────────────── */
   var CSS = ''
+    /* 2026-12-03 · Las pestañas las dimensionaba cada página por su cuenta:
+       13px en el dashboard, 15px en cuatro, 20px en la Biblioteca. Quedaban
+       chicas y apretadas en un header de 1360px, ocupando apenas un cuarto.
+       Como el marco es el dueño de las pestañas, también les pone el tamaño,
+       y así son iguales en las seis. */
+    + '#siteHeader .nav-links{gap:38px!important}'
+    + '#siteHeader .nav-links a{font-size:18px!important;letter-spacing:.085em!important;'
+    + 'font-family:"Barlow Condensed",sans-serif!important;font-weight:600!important}'
+
     /* el menú del perfil */
     + '.mgm-av{position:relative}'
-    + '.mgm-av button{width:36px;height:36px;border-radius:50%;cursor:pointer;'
+    /* El ">" importa: sin él esta regla también agarraba al interruptor de
+       apariencia, que es un <button> dentro del menú, y lo dejaba redondo
+       de 36px con el texto cortado. */
+    + '.mgm-av > button{width:36px;height:36px;border-radius:50%;cursor:pointer;'
     + 'background:var(--teal-dim,#15211f);border:1px solid var(--border-mid,#2a5f58);'
     + 'display:grid;place-items:center;padding:0;overflow:hidden;'
     + 'font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:13px;'
     + 'color:var(--teal,#2dd4bf)}'
-    + '.mgm-av button img{width:100%;height:100%;object-fit:cover;display:block}'
+    + '.mgm-av > button img{width:100%;height:100%;object-fit:cover;display:block}'
     + '.mgm-menu{position:absolute;right:0;top:46px;width:286px;z-index:2000;'
     + 'background:var(--bg-card,#111);border:1px solid var(--border-mid,#2e2e2e);'
     + 'border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55);'
     + 'display:none;text-align:left}'
     + '.mgm-menu.on{display:block}'
-    + '.mgm-cab{padding:15px 16px 13px;border-bottom:1px solid var(--border,#242424)}'
+    + '.mgm-menu a{display:flex;align-items:center;gap:10px;padding:11px 16px;font-size:13.5px;'
+    + 'color:var(--text,#f4f4f4);text-decoration:none;border-top:1px solid rgba(255,255,255,.04)}'
+    + '.mgm-menu a:hover{background:var(--bg-elevated,#171717)}'
+    + '.mgm-menu a .d{color:var(--text-muted,#5e5e5e);font-size:10px;flex:none}'
+    + '.mgm-menu a .ch{margin-left:auto;color:var(--text-muted,#5e5e5e);opacity:.6;font-size:15px}'
+    /* La cabecera también es <a>, así que gana a .mgm-menu a por especificidad
+       y vuelve a ser un bloque en vez de una fila. */
+    + '.mgm-menu a.mgm-cab{display:block;padding:15px 16px 13px;border-top:none;'
+    + 'border-bottom:1px solid var(--border,#242424)}'
     + '.mgm-cab .nm{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:16px;'
     + 'line-height:1.15;color:var(--text,#f4f4f4)}'
     + '.mgm-cab .ml{font-size:11.5px;color:var(--text-muted,#8a8a8a);margin-top:2px;'
@@ -148,12 +173,20 @@
     + '.mgm-cab .pl{display:inline-block;margin-top:6px;font-family:"Barlow Condensed",sans-serif;'
     + 'font-weight:600;font-size:9px;letter-spacing:.12em;text-transform:uppercase;'
     + 'color:var(--gold,#D4C5A9);border:1px solid rgba(212,197,169,.3);border-radius:20px;padding:2px 8px}'
-    + '.mgm-menu a{display:flex;align-items:center;gap:10px;padding:11px 16px;font-size:13.5px;'
-    + 'color:var(--text,#f4f4f4);text-decoration:none;border-top:1px solid rgba(255,255,255,.04)}'
-    + '.mgm-menu a:first-of-type{border-top:none}'
-    + '.mgm-menu a:hover{background:var(--bg-elevated,#171717)}'
-    + '.mgm-menu a .d{color:var(--text-muted,#5e5e5e);font-size:10px;flex:none}'
-    + '.mgm-menu a .ch{margin-left:auto;color:var(--text-muted,#5e5e5e);opacity:.6;font-size:15px}'
+    + '.mgm-cab .ir{margin-top:9px;font-size:12px;color:var(--teal,#2ED3B7)}'
+    + '.mgm-cab .ir span{margin-left:3px}'
+    /* Apariencia es un interruptor, no una sección: un toque en vez de tres. */
+    + '.mgm-tema{display:flex;align-items:center;gap:10px;width:100%;padding:11px 16px;'
+    + 'font-size:13.5px;font-family:inherit;color:var(--text,#f4f4f4);background:none;'
+    + 'border:none;border-top:1px solid rgba(255,255,255,.04);cursor:pointer;text-align:left}'
+    + '.mgm-tema:hover{background:var(--bg-elevated,#171717)}'
+    + '.mgm-tema .d{color:var(--text-muted,#5e5e5e);font-size:10px;flex:none}'
+    + '.mgm-tema .sw{margin-left:auto;width:34px;height:19px;border-radius:19px;flex:none;'
+    + 'background:var(--border-mid,#2e2e2e);position:relative;transition:background .18s ease}'
+    + '.mgm-tema .sw i{position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;'
+    + 'background:var(--text-muted,#8a8a8a);transition:transform .18s ease,background .18s ease}'
+    + '.mgm-tema.claro .sw{background:var(--teal,#2ED3B7)}'
+    + '.mgm-tema.claro .sw i{transform:translateX(15px);background:#0a0a0a}'
     + '.mgm-salir{border-top:1px solid var(--border-mid,#2e2e2e)!important;'
     + 'color:var(--text-muted,#8a8a8a)!important}'
     + '.mgm-salir .d{color:#C85A4A!important}'
@@ -240,15 +273,23 @@
           (avatar ? '<img src="' + esc(avatar) + '" alt="">' : esc(iniciales(nombre))) +
         '</button>' +
         '<div class="mgm-menu" id="mgmMenu" role="menu">' +
-          '<div class="mgm-cab">' +
+          /* La cabecera es un enlace al perfil, que es la versión completa de
+             esto y donde están los logros. Lleva el "ver mi perfil" escrito
+             porque un nombre no se ve como un enlace y nadie lo descubre. */
+          '<a class="mgm-cab" href="/es/profile.html">' +
             '<div class="nm">' + esc(nombre) + '</div>' +
             (u.email ? '<div class="ml">' + esc(u.email) + '</div>' : '') +
             (plan ? '<span class="pl">' + esc(plan) + '</span>' : '') +
-          '</div>' +
+            '<div class="ir">Ver mi perfil y mis logros <span>&rsaquo;</span></div>' +
+          '</a>' +
           MENU.map(function (m) {
             return '<a href="' + m.url + '"><span class="d">&#9671;</span>' +
                    esc(m.t) + '<span class="ch">&rsaquo;</span></a>';
           }).join('') +
+          '<button type="button" class="mgm-tema" id="mgmTema" role="menuitem">' +
+            '<span class="d">&#9671;</span><span class="tx">Apariencia</span>' +
+            '<span class="sw"><i></i></span>' +
+          '</button>' +
           '<a href="#" class="mgm-salir" data-logout><span class="d">&#9671;</span>Cerrar sesión</a>' +
         '</div>' +
       '</div>';
@@ -280,6 +321,63 @@
         b.setAttribute('aria-expanded', 'false');
       }
     });
+
+    /* 2026-12-03 · El marco escribía "Cerrar sesión" pero no la cableaba:
+       se apoyaba sin saberlo en el pintor viejo de cada página, que hacía
+       un querySelectorAll('[data-logout]'). Al retirar esos pintores la
+       salida habría dejado de funcionar, así que el marco se hace cargo. */
+    var salir = $('[data-logout]', m);
+    if (salir) salir.addEventListener('click', cerrarSesion);
+
+    cablearTema();
+  }
+
+  /* El interruptor claro/oscuro. Se apoya en window.MGLTema, que es quien
+     guarda la preferencia y la aplica; acá sólo se refleja y se alterna. */
+  function cablearTema() {
+    var b = $('#mgmTema');
+    if (!b) return;
+
+    function pintar() {
+      var T = window.MGLTema;
+      var claro = T ? T.efectivo() === 'claro'
+                    : document.documentElement.getAttribute('data-theme') === 'light';
+      b.classList.toggle('claro', claro);
+      b.setAttribute('aria-pressed', claro ? 'true' : 'false');
+      var tx = $('.tx', b);
+      if (tx) tx.textContent = claro ? 'Modo claro' : 'Modo oscuro';
+    }
+
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var T = window.MGLTema;
+      if (!T) return;
+      T.set(T.efectivo() === 'claro' ? 'oscuro' : 'claro');
+      pintar();
+    });
+
+    /* Si el tema cambia desde otra parte (otra pestaña del navegador, o el
+       sistema con la preferencia en automático), el interruptor se entera. */
+    window.addEventListener('mgl-tema', pintar);
+    pintar();
+  }
+
+  async function cerrarSesion(e) {
+    if (e) e.preventDefault();
+    var c = cliente();
+    if (c) { try { await c.auth.signOut(); } catch (x) {} }
+    /* Se limpia a mano por si el cliente no estaba: así el pintado rápido
+       de la próxima página no cree que todavía hay sesión. */
+    try {
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('sb-') === 0 && k.indexOf('-auth-token') > 0) {
+          localStorage.removeItem(k);
+        }
+      }
+    } catch (x) {}
+    window.location.href = '/es/index.html';
   }
 
   function pintarTabs() {

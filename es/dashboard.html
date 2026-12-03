@@ -110,6 +110,23 @@
      flotante del chat sin quedar tapado. */
   .wrap { padding: 0 16px 76px; }
 
+  /* ═══ VER TODO MI PROGRESO ═══
+     La fila de cierre de Hoy. Es la puerta al archivo completo, así que no
+     cuelga de ningún bloque: va al final y ocupa el ancho entero, como un
+     "ver más". Antes esto era un enlace chico dentro del bloque de SSC y se
+     leía como si fuera el progreso del SSC, no el de todo. */
+  .verprog {
+    display: flex; align-items: center; gap: 10px; margin-top: 18px;
+    padding: 16px 18px; border: 1px solid var(--border); border-radius: 14px;
+    background: var(--bg-card); color: var(--text); text-decoration: none;
+    font-family: 'Barlow Condensed', sans-serif; font-weight: 600;
+    font-size: 15px; letter-spacing: .06em; text-transform: uppercase;
+    transition: border-color .18s ease, background .18s ease;
+  }
+  .verprog:hover { border-color: var(--border-mid); background: var(--bg-elevated); }
+  .verprog .vp-d { font-size: 12px; color: var(--teal); flex: none; }
+  .verprog .vp-ch { margin-left: auto; color: var(--text-muted); font-size: 18px; }
+
   /* ═══ BLOQUE HOY ═══ */
   .hoy {
     margin-top: 14px;
@@ -434,7 +451,7 @@
     .fab { bottom: 24px; }
     /* 2026-12-03 · estaba en 480px: en un computador quedaba una columna de
        teléfono con la pantalla vacía a los lados. 880px es el ancho que usan
-       Mi swing, Mi historial y el Perfil, así que las páginas dejan de verse
+       Mi swing, Mi progreso y el Perfil, así que las páginas dejan de verse
        como productos distintos.
        Los bloques nacieron de un mockup de teléfono y acá se estiran: es la
        opción (a) del documento del header. La versión de dos columnas queda
@@ -530,6 +547,10 @@
     <div id="bloqueSSC"></div>
     <div id="bloqueSwing"></div>
     <div id="bloquePrimera"></div>
+
+    <a class="verprog" href="/es/logbook.html">
+      <span class="vp-d">&#9671;</span>Ver todo mi progreso<span class="vp-ch">&rsaquo;</span>
+    </a>
   </div>
 
 </div>
@@ -793,8 +814,12 @@ function pintarSSC(d) {
   var h = '<div class="block">' +
             '<div class="bhead">' +
               '<div class="h2">Cómo te sientes</div>' +
+              /* 2026-12-03 · Acá colgaba un "Progreso →" que abría TODO el
+                 historial, no el progreso del SSC: colgado de este bloque se
+                 leía como si fuera suyo, y su ancla #progreso ni siquiera
+                 existía en esa página. La puerta al progreso completo pasó al
+                 final de Hoy, que es donde pertenece. */
               '<button class="q-ic" onclick="abrirHoja(\'ssc\')" aria-label="Qué es esto">i</button>' +
-              '<a class="link" href="/es/logbook.html#progreso">Progreso →</a>' +
             '</div><div class="ssc">';
 
   AREAS.forEach(function (a) {

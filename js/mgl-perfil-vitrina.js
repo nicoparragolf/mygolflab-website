@@ -55,7 +55,9 @@
      Usa las variables del sitio (--teal, --gold, --bg-card…) para que el modo
      claro de mgl-tema.js lo siga sin tocar nada acá. */
   var CSS = ''
-    + '#vitrina{max-width:620px;margin:0 auto;padding:0 16px 64px}'
+    /* 2026-12-03 · 620px era un ancho de teléfono estirado: en un monitor
+       la columna quedaba flaca al lado del dashboard, que está a 880. */
+    + '#vitrina{max-width:880px;margin:0 auto;padding:0 16px 64px}'
     + '.mgv-hide{display:none!important}'
 
     /* cabecera */
@@ -162,7 +164,7 @@
     + '.mgv-mi .ch{margin-left:auto;color:var(--text-muted);opacity:.55;font-size:17px}'
 
     /* secciones internas */
-    + '.mgv-sec{max-width:620px;margin:0 auto;padding:0 16px 64px}'
+    + '.mgv-sec{max-width:880px;margin:0 auto;padding:0 16px 64px}'
     + '.mgv-volver{display:inline-flex;align-items:center;gap:7px;margin:18px 0 6px;'
     + 'font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:12px;letter-spacing:.08em;'
     + 'text-transform:uppercase;color:var(--text-muted);background:none;border:none;cursor:pointer;padding:0}'
@@ -345,16 +347,16 @@
   }
 
   /* `url` manda a otra página; sin `url`, es una sección de este mismo perfil.
-     El historial es la línea de tiempo (es/logbook.html): va primero porque es
+     Mi progreso es la línea de tiempo (es/logbook.html). Salió de esta lista:
      contenido, no configuración. */
   var MENU = [
-    { id: 'historial',  t: 'Mi historial', url: '/es/logbook.html' },
-    { id: 'plan',       t: 'Mi plan y facturación' },
+    /* 2026-12-03 · Mismo orden que el menú de la GM, para que las dos
+       listas de lo mismo no se contradigan. Borrar va al fondo. */
     { id: 'datos',      t: 'Mis datos de jugador' },
-    { id: 'apariencia', t: 'Apariencia' },
-    { id: 'grabar',     t: 'Cómo grabar tus swings' },
+    { id: 'plan',       t: 'Mi plan y facturación' },
     { id: 'ayuda',      t: 'Ayuda y contacto' },
-    { id: 'cuenta',     t: 'Mi cuenta' }
+    { id: 'apariencia', t: 'Apariencia' },
+    { id: 'cuenta',     t: 'Borrar mi cuenta' }
   ];
 
   function menu() {

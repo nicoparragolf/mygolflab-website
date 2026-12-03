@@ -461,21 +461,14 @@ function toggleMenu(){
 }
 window.toggleMenu = toggleMenu;
 
-function pintarBarra(){
-  var inner = S.avatar
-    ? '<img src="' + esc(S.avatar) + '" alt="' + esc(S.nombre) + '">'
-    : '<span class="nav-avatar-initials">' + iniciales(S.nombre) + '</span>';
-  $('header-auth').innerHTML =
-    '<span class="nav-avatar" title="' + esc(S.nombre) + '">' + inner + '</span>' +
-    '<a href="' + CONFIG.RUTAS.dashboard + '" class="btn-outline">Mi Dashboard</a>' +
-    '<a href="#" class="btn-primary" data-logout>Cerrar Sesión</a>';
-  document.querySelectorAll('[data-logout]').forEach(function(b){
-    b.addEventListener('click', async function(e){
-      e.preventDefault();
-      if(S.sb){ try{ await S.sb.auth.signOut(); }catch(x){} }
-      window.location.href = CONFIG.RUTAS.inicio;
-    });
-  });
+/* RETIRADO 2026-12-03 · El header lo pinta js/mgl-marco-app.js, que es
+   su único dueño. Mientras esta función y el marco escribían los dos en
+   #header-auth ganaba el que terminara último: en el perfil y en el
+   historial ganaba la vieja, y salía la navegación anterior con un menú
+   distinto al del resto de las pestañas. Se deja vacía, no borrada,
+   porque hay llamadas repartidas por la página. */
+function pintarBarra() {
+  return;
 }
 
 /* ── Demo ── */

@@ -1617,29 +1617,15 @@ handleDeepLink();
        la lea después. */
   });
 
-  function updateHeaderAuth(session, client) {
-    var name = (session.user.user_metadata && session.user.user_metadata.full_name) || session.user.email.split('@')[0];
-    var avatarUrl = (session.user.user_metadata && (session.user.user_metadata.avatar_url || session.user.user_metadata.picture)) || '';
-    var initials = name.trim().split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase();
-    var avatarInner = avatarUrl
-      ? '<img src="' + avatarUrl + '" alt="' + name + '">'
-      : '<span class="nav-avatar-initials">' + initials + '</span>';
-
-    var headerAuth = document.getElementById('header-auth');
-    if (!headerAuth) return;
-    headerAuth.innerHTML =
-      '<a href="/es/dashboard.html" class="nav-avatar" title="' + name + '">' + avatarInner + '</a>' +
-      '<a href="/es/dashboard.html" class="btn-outline">Mi Dashboard</a>' +
-      '<a href="#" class="btn-primary" data-logout>Cerrar Sesión</a>';
-
-    document.querySelectorAll('[data-logout]').forEach(function (btn) {
-      btn.addEventListener('click', async function (e) {
-        e.preventDefault();
-        await client.auth.signOut();
-        window.location.href = '/es/index.html';
-      });
-    });
-  }
+  /* RETIRADO 2026-12-03 · El header lo pinta js/mgl-marco-app.js, que es
+   su único dueño. Mientras esta función y el marco escribían los dos en
+   #header-auth ganaba el que terminara último: en el perfil y en el
+   historial ganaba la vieja, y salía la navegación anterior con un menú
+   distinto al del resto de las pestañas. Se deja vacía, no borrada,
+   porque hay llamadas repartidas por la página. */
+function updateHeaderAuth(session, client) {
+  return;
+}
 
   function applyPaywall(isLoggedIn) {
     var buttonUrl = isLoggedIn ? '/es/upgrade.html' : '/es/login.html';
