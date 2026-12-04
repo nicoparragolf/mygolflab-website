@@ -278,18 +278,32 @@ const ok = (n, c, d) => {
     await p.close();
   }
 
-  /* 2026-12-03 · El recuadro de Hoy ofrece las tres cosas que un jugador
-     pudo haber hecho. Antes entraba por "Ya entrené" y recién adentro
-     elegía el tipo entre cinco opciones. */
-  console.log('\n── 7 · las tres cosas que pudiste haber hecho ──');
+  /* 2026-12-03 · El recuadro de Hoy ofrece lo que un jugador pudo haber
+     hecho. Antes entraba por "Ya entrené" y recién adentro elegía el tipo
+     entre cinco opciones.
+
+     2026-12-04 · "Combine" salió de acá. Un Lab Test no se anota de pasada
+     como una sesión que ya pasó: es una medición, con su propia pantalla, y
+     tiene su línea bajo la SSC. */
+  console.log('\n── 7 · las dos cosas que pudiste haber hecho ──');
   {
     const p = await abrir('dashboard');
     const bs = await p.$$eval('.yaentrene button', ns => ns.map(b => b.textContent.trim()));
-    ok('ofrece las tres', bs.join(' | ') === 'Ya entrené | Ya jugué | Combine', bs.join(' | '));
+    ok('ofrece las dos', bs.join(' | ') === 'Ya entren\u00e9 | Ya jugu\u00e9', bs.join(' | '));
+    ok('y ya no ofrece Combine', !(await p.$('#btnCombine')));
 
-    for (const [id, titulo] of [['btnYaEntrene', 'Ya entrené'],
-                                ['btnYaJugue', 'Ya jugué'],
-                                ['btnCombine', 'Combine']]) {
+    /* la puerta al Lab Test vive bajo la SSC */
+    const lt = await p.$('.labtest');
+    ok('hay una l\u00ednea del Lab Test', !!lt);
+    ok('y lleva a su pantalla',
+       (await p.getAttribute('.labtest', 'href')) === '/es/metrica.html?m=labtest',
+       await p.getAttribute('.labtest', 'href'));
+    ok('sin ning\u00fan test dice qu\u00e9 es, no un cero',
+       /mide tu juego largo/i.test(await p.textContent('.labtest')),
+       await p.textContent('.labtest'));
+
+    for (const [id, titulo] of [['btnYaEntrene', 'Ya entren\u00e9'],
+                                ['btnYaJugue', 'Ya jugu\u00e9']]) {
       await p.click('#' + id);
       await p.waitForTimeout(350);
       const t = (await p.textContent('.mgs h3').catch(() => '')).trim();

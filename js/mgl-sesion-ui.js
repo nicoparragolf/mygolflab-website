@@ -763,7 +763,7 @@
      El camino corto. "Hoy" y "Entrenamiento" vienen elegidos: con tocar la
      duración y Guardar alcanza. */
   /* 2026-12-03 · Esta hoja la abren TRES botones distintos del recuadro de
-     Hoy: "Ya entrené", "Ya jugué" y "Combine". El tipo llega desde el botón,
+     Hoy: "Ya entrené" y "Ya jugué". El tipo llega desde el botón,
      así que ya no se pregunta adentro: el jugador dice qué hizo antes de
      entrar, que es como lo tiene en la cabeza.
 
@@ -776,12 +776,12 @@
     var M = S(); if (!M) return;
     var modo = opts.modo || 'entrenamiento';
 
-    var TITULOS = { entrenamiento: 'Ya entren\u00e9', vuelta: 'Ya jugu\u00e9', combine: 'Combine' };
+    var TITULOS = { entrenamiento: 'Ya entren\u00e9', vuelta: 'Ya jugu\u00e9', lab_test: 'Lab Test' };
     var SUBS = {
       entrenamiento: 'Para dejar anotada una sesi\u00f3n que ya hiciste. ' +
         'No hace falta que haya sido con drills del cat\u00e1logo.',
       vuelta: 'Para anotar una vuelta que ya jugaste, con su score y sus putts.',
-      combine: 'Para anotar un combine que ya hiciste.'
+      lab_test: 'Para anotar un Lab Test que ya hiciste.'
     };
 
     var hoy = new Date();
@@ -891,7 +891,7 @@
           fecha: cFecha.value + 'T' + (cIni.value || '12:00') + ':00',
           duracion_min: m,
           areas: leerAreas ? leerAreas() : [],
-          tipo: modo === 'vuelta' ? leerTipoV() : (modo === 'combine' ? 'combine' : 'entrenamiento')
+          tipo: modo === 'vuelta' ? leerTipoV() : (modo === 'lab_test' ? 'lab_test' : 'entrenamiento')
         };
         if (modo === 'vuelta') {
           var sc = leerNumero(raiz, 'mgsScore', 40, 200);

@@ -49,7 +49,7 @@ console.log('\n── 1 · el catálogo, contra la tabla del chat ──');
     trabajador:    '10,25,50,100,250',
     perseverante:  '4,12,26,52,104',
     en_cancha:     '10,25,50,100,250',
-    combine:       '1,5,10,20,50,100,150',
+    lab_test:      '1,5,10,20,50,100,150',
     bibliotecario: '5,10,25,50,75,100,150'
   };
   Object.keys(esperados).forEach(id => {
@@ -117,8 +117,8 @@ console.log('\n── 3 · sin fuente de datos no se otorga nunca ──');
 {
   const l = ev();
   const sinF = l.filter(b => b.sin_fuente).map(b => b.familia_id);
-  ok('combine y bibliotecario completos, más cinco únicos',
-     sinF.filter(x => x === 'combine').length === 7 &&
+  ok('Lab Test y bibliotecario completos, más cinco únicos',
+     sinF.filter(x => x === 'lab_test').length === 7 &&
      sinF.filter(x => x === 'bibliotecario').length === 7,
      sinF.join(','));
   ['record_propio','tres_al_hilo','sobre_el_promedio','analista_cancha',
