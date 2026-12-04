@@ -313,6 +313,20 @@
   .lb-title{color:var(--muted);font-size:14px}
   .lb-close{position:absolute;top:16px;right:22px;background:none;border:none;color:#fff;font-size:34px;line-height:1;cursor:pointer;opacity:.7}
   .lb-close:hover{opacity:1}
+  /* Carrusel del lightbox: deslizar entre videos y fotos sin cerrar */
+  #lbBody{width:100%;max-width:1100px;position:relative}
+  .lb-track{display:flex;width:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain}
+  .lb-track::-webkit-scrollbar{display:none}
+  .lb-slide{flex:0 0 100%;width:100%;height:76vh;scroll-snap-align:center;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center}
+  .lb-slide video,.lb-slide img{max-width:100%;max-height:76vh}
+  .lb-arrow{position:absolute;top:calc(50% - 22px);width:44px;height:44px;border-radius:50%;background:rgba(var(--r12_12_12,12,12,12),.8);border:1px solid var(--border2);color:#fff;font-size:18px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:3}
+  .lb-arrow:hover{border-color:var(--teal-dim);color:var(--teal)}
+  .lb-arrow.prev{left:-8px}
+  .lb-arrow.next{right:-8px}
+  .lb-arrow.hide{display:none}
+  .lb-count{color:var(--text);font-family:'Barlow Condensed';font-weight:600;font-size:14px;letter-spacing:.5px}
+  .lb-count:empty{display:none}
+  @media (max-width:760px),(hover:none){ .lb-arrow{display:none} }
   .btn-danger{background:none;border:1px solid rgba(var(--r224_106_106,224,106,106),.45);color:var(--red);border-radius:8px;padding:6px 13px;font-family:'Barlow Condensed';font-weight:600;font-size:14px;text-transform:uppercase;letter-spacing:.4px;cursor:pointer}
   .btn-danger:hover{background:rgba(var(--r224_106_106,224,106,106),.12)}
   .btn-danger.hide{display:none}
@@ -923,6 +937,7 @@
   <button class="lb-close" onclick="closeLightbox()">&times;</button>
   <div id="lbBody"></div>
   <div class="lb-bar">
+    <span class="lb-count" id="lbCount"></span>
     <span class="lb-title" id="lbTitle"></span>
     <select class="lb-area hide" id="lbArea" title="Área del juego"></select>
     <button class="btn-dl hide" id="lbAna">Analizar</button>
@@ -2158,21 +2173,106 @@ function railScroll(btn,dir){
 }
 window.addEventListener('resize',refreshRails);
 
-async function openLightbox(id){
+// ------------------------------------------------------------
+// LIGHTBOX EN CARRUSEL — se puede deslizar (o usar flechas/teclado)
+// entre todos los videos y fotos visibles en la vista actual, sin
+// cerrar el visor. Solo se carga el archivo actual y sus vecinos.
+// ------------------------------------------------------------
+var LB = { ids:[], idx:0, scrollT:null };
+
+// Lista de archivos en el orden en que se ven en pantalla (timeline,
+// galería o "Últimos videos" del dashboard). Sin duplicados.
+function lbVisibleIds(){
+  var out=[], seen={};
+  Array.prototype.forEach.call(document.querySelectorAll('.mthumb[onclick^="openLightbox"]'),function(el){
+    if(el.offsetParent===null) return; // vista oculta
+    var mt=/openLightbox\('([^']+)'\)/.exec(el.getAttribute('onclick')||'');
+    if(!mt) return;
+    var id=mt[1];
+    if(seen[id] || !MEDIA_BY_ID[id]) return;
+    seen[id]=1; out.push(id);
+  });
+  return out;
+}
+
+function openLightbox(id){
   var m=MEDIA_BY_ID[id]; if(!m) return;
+  var ids=lbVisibleIds();
+  if(ids.indexOf(id)<0) ids=[id];
+  LB.ids=ids;
+  LB.idx=ids.indexOf(id);
   var body=document.getElementById('lbBody');
-  body.innerHTML='<div class="loading" style="color:var(--c888888,#888)">Cargando...</div>';
+  var h='<div class="lb-track" id="lbTrack">';
+  ids.forEach(function(mid,i){ h+='<div class="lb-slide" data-i="'+i+'"></div>'; });
+  h+='</div>'
+    + '<button class="lb-arrow prev" id="lbPrev" onclick="lbGo(-1)" aria-label="Anterior">&#10094;</button>'
+    + '<button class="lb-arrow next" id="lbNext" onclick="lbGo(1)" aria-label="Siguiente">&#10095;</button>';
+  body.innerHTML=h;
   document.getElementById('lightbox').classList.add('show');
+  var track=document.getElementById('lbTrack');
+  // ir directo al archivo tocado, sin animación
+  track.scrollLeft = LB.idx * track.clientWidth;
+  track.addEventListener('scroll',function(){
+    clearTimeout(LB.scrollT);
+    LB.scrollT=setTimeout(function(){
+      var i=Math.round(track.scrollLeft / Math.max(1,track.clientWidth));
+      if(i!==LB.idx) lbSetCurrent(i);
+    },90);
+  },{passive:true});
+  lbSetCurrent(LB.idx, true);
+}
+
+function lbGo(dir){
+  var i=LB.idx+dir;
+  if(i<0 || i>=LB.ids.length) return;
+  var track=document.getElementById('lbTrack'); if(!track) return;
+  track.scrollTo({left:i*track.clientWidth,behavior:'smooth'});
+  lbSetCurrent(i);
+}
+
+// Carga el contenido de una diapositiva (si aún no está cargada).
+async function lbLoadSlide(i){
+  var slide=document.querySelector('.lb-slide[data-i="'+i+'"]');
+  if(!slide || slide.getAttribute('data-loaded')) return;
+  slide.setAttribute('data-loaded','1');
+  var m=MEDIA_BY_ID[LB.ids[i]]; if(!m) return;
+  slide.innerHTML='<div class="loading" style="color:var(--c888888,#888)">Cargando...</div>';
   var u=await signUrl(m.storage_path);
-  if(!u){ body.innerHTML='<div class="loading" style="color:var(--c888888,#888)">No se pudo abrir el archivo.</div>'; return; }
+  if(!u){ slide.innerHTML='<div class="loading" style="color:var(--c888888,#888)">No se pudo abrir el archivo.</div>'; return; }
   if(m.media_type==='video'){
-    body.innerHTML='<video id="lbVideo" src="'+u+'" controls autoplay playsinline preload="metadata"></video>';
-    document.getElementById('lbVideo').addEventListener('error',function(){
-      document.getElementById('lbTitle').textContent='Este navegador no puede reproducir el formato (probablemente HEVC). Pruébalo en Safari.';
+    var poster = m.thumb_path && m.thumb_path!==m.storage_path ? await signUrl(m.thumb_path) : null;
+    slide.innerHTML='<video src="'+u+'"'+(poster?' poster="'+poster+'"':'')+' controls playsinline preload="metadata"></video>';
+    var v=slide.querySelector('video');
+    v.addEventListener('error',function(){
+      if(LB.idx===i) document.getElementById('lbTitle').textContent='Este navegador no puede reproducir el formato (probablemente HEVC). Pruébalo en Safari.';
     });
+    if(LB.idx===i){ var pr=v.play(); if(pr && pr.catch) pr.catch(function(){}); }
   } else {
-    body.innerHTML='<img src="'+u+'" alt="">';
+    slide.innerHTML='<img src="'+u+'" alt="">';
   }
+}
+
+// Marca la diapositiva actual: pausa las otras, reproduce la actual,
+// precarga vecinas y actualiza título, contador y botones.
+function lbSetCurrent(i, first){
+  if(i<0 || i>=LB.ids.length) return;
+  LB.idx=i;
+  var m=MEDIA_BY_ID[LB.ids[i]]; if(!m) return;
+  Array.prototype.forEach.call(document.querySelectorAll('.lb-slide'),function(sl){
+    var v=sl.querySelector('video'); if(!v) return;
+    if(+sl.getAttribute('data-i')===i){ if(!first){ var pr=v.play(); if(pr && pr.catch) pr.catch(function(){}); } }
+    else if(!v.paused) v.pause();
+  });
+  lbLoadSlide(i);
+  if(i+1<LB.ids.length) lbLoadSlide(i+1);
+  if(i-1>=0) lbLoadSlide(i-1);
+
+  var n=LB.ids.length;
+  document.getElementById('lbCount').textContent = n>1 ? (i+1)+' / '+n : '';
+  var pv=document.getElementById('lbPrev'), nx=document.getElementById('lbNext');
+  if(pv) pv.className='lb-arrow prev'+(i>0?'':' hide');
+  if(nx) nx.className='lb-arrow next'+(i<n-1?'':' hide');
+
   document.getElementById('lbTitle').textContent = (m.file_name||'') + (m.size_bytes?' · '+fmtSize(m.size_bytes):'');
   setupLbArea(m);
   // herramienta de análisis: solo coach, solo videos
@@ -2242,11 +2342,24 @@ function setupLbArea(m){
 }
 
 function closeLightbox(){
+  clearTimeout(LB.scrollT);
+  LB.ids=[]; LB.idx=0;
+  document.getElementById('lbCount').textContent='';
   document.getElementById('lbBody').innerHTML='';
   document.getElementById('lightbox').classList.remove('show');
 }
 document.getElementById('lightbox').addEventListener('click',function(e){ if(e.target===this) closeLightbox(); });
-document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeLightbox(); });
+document.addEventListener('keydown',function(e){
+  if(!document.getElementById('lightbox').classList.contains('show')) return;
+  if(e.key==='Escape') closeLightbox();
+  else if(e.key==='ArrowRight' && e.target.tagName!=='SELECT') lbGo(1);
+  else if(e.key==='ArrowLeft' && e.target.tagName!=='SELECT') lbGo(-1);
+});
+// si cambia el tamaño (girar el teléfono), mantener el archivo actual centrado
+window.addEventListener('resize',function(){
+  var t=document.getElementById('lbTrack');
+  if(t && LB.ids.length) t.scrollLeft = LB.idx * t.clientWidth;
+});
 
 async function deleteMedia(m){
   if(!confirm('¿Eliminar este archivo del perfil? No se puede recuperar.')) return;
