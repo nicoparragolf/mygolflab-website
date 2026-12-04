@@ -268,6 +268,57 @@ console.log('\n── 9 · estados de madurez ──');
      /usuario:\s*\{[^}]*perfil_completo/.test(fuente.replace(/\n/g,' ')));
 }
 
+/* 2026-12-04 · La flecha compara REGISTROS, no días. El caso que lo motivó:
+   18 registros en cuatro días y ninguna flecha, porque hace 30 días no había
+   nada contra qué comparar. Nada de fechas fijas: todo relativo a hoy. */
+{
+  console.log('\n── la flecha, con historial corto ──');
+
+  const reg = (area, valor, diasAtras) => ({
+    area, valor,
+    fecha: new Date(Date.now() - diasAtras * 86400000).toISOString()
+  });
+
+  /* Seis registros de driving en cuatro días, subiendo. */
+  const corto = [
+    reg('driving', 5, 4), reg('driving', 5, 4), reg('driving', 6, 3),
+    reg('driving', 7, 2), reg('driving', 8, 1), reg('driving', 8, 0)
+  ];
+  const s1 = D._construirSSC(corto);
+  ok('con 6 registros en 4 días ya hay flecha',
+     s1.areas.driving.tendencia === 'sube', String(s1.areas.driving.tendencia));
+  ok('y compara contra los 3 anteriores, no contra hace 30 días',
+     s1.areas.driving.anterior === 5.3, String(s1.areas.driving.anterior));
+
+  /* Con cinco no alcanza: hacen falta 3 a cada lado. */
+  const s2 = D._construirSSC(corto.slice(0, 5));
+  ok('con 5 todavía no hay flecha', s2.areas.driving.tendencia === null,
+     String(s2.areas.driving.tendencia));
+  ok('y no dice que esté plano: dice nada', s2.areas.driving.anterior === null);
+
+  /* Bajar también se ve. */
+  const baja = [
+    reg('putt', 9, 5), reg('putt', 9, 4), reg('putt', 8, 3),
+    reg('putt', 6, 2), reg('putt', 5, 1), reg('putt', 5, 0)
+  ];
+  ok('si baja, la flecha baja',
+     D._construirSSC(baja).areas.putt.tendencia === 'baja');
+
+  /* Cada área a su ritmo: el putt con pocos no apaga al driving. */
+  const mixto = corto.concat([reg('putt', 7, 1)]);
+  const s3 = D._construirSSC(mixto);
+  ok('un área sin flecha no le quita la flecha a otra',
+     s3.areas.driving.tendencia === 'sube' && s3.areas.putt.tendencia === null);
+
+  /* El número grande no cambia: sigue siendo el ponderado de siempre. */
+  ok('el número grande sigue siendo el promedio ponderado',
+     s1.areas.driving.valor === D._sscDeArea(corto, 'driving', Date.now()).valor);
+
+  const t = D._tramosDeArea(corto, 'driving');
+  ok('los tramos son los 3 últimos contra los 3 previos',
+     t.ahora === 7.7 && t.antes === 5.3, JSON.stringify(t));
+}
+
 console.log('\n════════════════════════════════════════');
 console.log(pasaron + ' pasaron · ' + fallaron + ' fallaron');
 process.exit(fallaron ? 1 : 0);

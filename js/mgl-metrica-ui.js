@@ -74,7 +74,9 @@
       var signo = r.delta > 0 ? '▲ ' : (r.delta < 0 ? '▼ ' : '— ');
       var clase = r.delta === 0 ? '' : (r.mejora ? ' sube' : ' baja');
       chip = '<div class="chip' + clase + '">' + signo +
-             Math.abs(r.delta).toFixed(1) + ' vs. período anterior</div>';
+             Math.abs(r.delta).toFixed(1) +
+             (r.por_registros ? ' vs. tus anteriores' : ' vs. período anterior') +
+             '</div>';
     } else if (r.valor != null) {
       chip = '<div class="chip">Sin comparación todavía</div>';
     }

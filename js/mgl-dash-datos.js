@@ -187,27 +187,68 @@
     return 'bajo_umbral';
   }
 
+  /* 2026-12-04 · La flecha compara REGISTROS, no días.
+
+     Antes miraba el promedio de hace 30 días, y eso tiene un problema que no
+     se ve hasta que lo vives: un jugador con 18 registros en cuatro días no
+     tiene flecha, porque hace 30 días no existía. Quien más usa la app es
+     justo el que más tarda en ver movimiento, que es exactamente al revés de
+     lo que uno quiere.
+
+     Ahora compara los últimos N registros del área contra los N anteriores.
+     Así el movimiento aparece al sexto registro de esa área y el ritmo lo pone
+     el jugador: el que entrena cuatro veces por semana ve la flecha en dos
+     semanas, y el que entrena una vez al mes la ve igual, sólo que más tarde.
+
+     Dos reglas que la mantienen honesta:
+       · Se necesitan VENTANA registros a cada lado. Con menos, no hay flecha:
+         no es que esté plano, es que no sabemos.
+       · Se comparan promedios simples de cada tramo, no el promedio ponderado.
+         El ponderado ya pesa más lo reciente, así que usarlo en los dos lados
+         haría que el tramo viejo se compare consigo mismo descontado. */
+  var VENTANA_FLECHA = 3;
+
+  function promedioDeTramo(lista) {
+    if (!lista.length) return null;
+    var s = 0;
+    lista.forEach(function (r) { s += Number(r.valor); });
+    return Math.round((s / lista.length) * 10) / 10;
+  }
+
+  function tramosDeArea(registros, area) {
+    var del = registros.filter(function (r) { return r.area === area; })
+      .sort(function (x, y) { return new Date(x.fecha) - new Date(y.fecha); });
+    if (del.length < VENTANA_FLECHA * 2) return null;
+    var ultimos = del.slice(-VENTANA_FLECHA);
+    var previos = del.slice(-VENTANA_FLECHA * 2, -VENTANA_FLECHA);
+    return { ahora: promedioDeTramo(ultimos), antes: promedioDeTramo(previos) };
+  }
+
   function construirSSC(registros) {
     var hoy = Date.now();
-    var hace30 = hoy - 30 * 86400000;
-    var out = { hay_datos: false, umbral: UMBRAL_SSC, areas: {} };
+    var out = { hay_datos: false, umbral: UMBRAL_SSC, areas: {},
+                ventana_flecha: VENTANA_FLECHA };
 
     AREAS.forEach(function (a) {
       var ahora = sscDeArea(registros, a, hoy);
-      var antes = sscDeArea(registros, a, hace30);
       var v = ahora ? ahora.valor : null;
-      var p = antes ? antes.valor : null;
+
+      /* El número grande sigue siendo el promedio ponderado de siempre: es el
+         que dice cómo estás. La flecha sale de los tramos, que dicen hacia
+         dónde vas. Son dos preguntas distintas y por eso dos cálculos. */
+      var t = tramosDeArea(registros, a);
+      var p = t ? t.antes : null;
+      var vFlecha = t ? t.ahora : null;
 
       var n = ahora ? ahora.registros : 0;
 
       out.areas[a] = {
         valor: v,
-        /* El promedio de hace 30 días, para la flecha. Si no hay con qué
-           comparar, no se muestra flecha: no es que esté plano, es que no
-           sabemos. */
+        /* El promedio de los VENTANA registros anteriores a los últimos
+           VENTANA, que es contra lo que se compara la flecha. */
         anterior: p,
-        tendencia: (v == null || p == null) ? null
-                 : (v > p ? 'sube' : (v < p ? 'baja' : 'plano')),
+        tendencia: (vFlecha == null || p == null) ? null
+                 : (vFlecha > p ? 'sube' : (vFlecha < p ? 'baja' : 'plano')),
         estado: estadoSSC(v, p),
         registros: n,
 
@@ -518,6 +559,7 @@
     _rachaSemanas: rachaSemanas,
     _construirSSC: construirSSC,
     _sscDeArea: sscDeArea,
+    _tramosDeArea: tramosDeArea,
     _lineaDelSwing: lineaDelSwing,
     _escalaDePista: escalaDePista,
     _primeraSemana: primeraSemana,
