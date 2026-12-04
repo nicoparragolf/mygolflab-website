@@ -28,6 +28,11 @@
   }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Barlow',sans-serif;overflow:hidden;overscroll-behavior:none}
+  /* El analizador es una herramienta táctil: sin selección de texto, lupa ni menú
+     Copiar/Consultar/Traducir al presionar fuerte o mantener el dedo (iOS). */
+  html,body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  input,textarea,select,[contenteditable="true"],input *,textarea *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+  canvas,video,img{-webkit-user-drag:none}
   html{scrollbar-width:thin;scrollbar-color:rgba(var(--r255_255_255,255,255,255),.09) var(--c0a0a0a,#0a0a0a)}
   ::-webkit-scrollbar{width:10px;height:10px}
   ::-webkit-scrollbar-track{background:var(--c0a0a0a,#0a0a0a)}
@@ -384,6 +389,23 @@
 <div class="toast" id="toast"></div>
 
 <script>
+// ============================================================
+// SIN SELECCIÓN DE TEXTO (iOS: presión fuerte / mantener el dedo)
+// ============================================================
+(function () {
+  function esCampo(t) {
+    if (!t || t.nodeType !== 1) t = t && t.parentElement;
+    return !!(t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]'));
+  }
+  document.addEventListener('selectstart', function (e) { if (!esCampo(e.target)) e.preventDefault(); });
+  document.addEventListener('contextmenu', function (e) { if (!esCampo(e.target)) e.preventDefault(); });
+  // Si igual quedó algo seleccionado fuera de un campo, se limpia.
+  document.addEventListener('selectionchange', function () {
+    var s = window.getSelection && window.getSelection();
+    if (s && s.rangeCount && !s.isCollapsed && !esCampo(document.activeElement) && !esCampo(s.anchorNode)) s.removeAllRanges();
+  });
+})();
+
 // ============================================================
 // CONFIG
 // ============================================================
