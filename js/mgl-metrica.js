@@ -65,8 +65,51 @@
     { id: 'putts',        grupo: 'Vuelta', sub: 'Putts',        fuente: 'vuelta',
       campo: 'putts',       mejor: 'abajo', unidad: 'putts' },
     { id: 'penalidades',  grupo: 'Vuelta', sub: 'Penalidades',  fuente: 'vuelta',
-      campo: 'penalidades', mejor: 'abajo', unidad: 'golpes' }
+      campo: 'penalidades', mejor: 'abajo', unidad: 'golpes' },
+
+    /* El Lab Test. Es un evento como una vuelta, no un promedio: cada test es
+       su propio punto y no se inventa nada entremedio. */
+    { id: 'labtest', grupo: 'Lab Test', sub: 'Juego largo', fuente: 'labtest',
+      mejor: 'arriba', unidad: '/ 144' }
   ];
+
+  /* Las 8 distancias y sus zonas, en pasos. Zona A ≈ 9% de la distancia,
+     Zona B el doble. El Drive mide sólo lateral, porque a esa distancia el
+     largo lo decide el palo y no la puñtería.
+
+     Estos números están pendientes de validar en terreno. Viven acá y no en
+     la base porque son la definición del test, igual para todos: si
+     cambiaran por jugador, dos tests dejarían de ser comparables, que es lo
+     único que el test tiene que garantizar. */
+  var LAB_DISTANCIAS = [
+    { d: '50',    zona_a: 5,  zona_b: 10 },
+    { d: '65',    zona_a: 6,  zona_b: 12 },
+    { d: '80',    zona_a: 7,  zona_b: 14 },
+    { d: '100',   zona_a: 9,  zona_b: 18 },
+    { d: '125',   zona_a: 11, zona_b: 22 },
+    { d: '150',   zona_a: 13, zona_b: 26 },
+    { d: '175',   zona_a: 15, zona_b: 30 },
+    { d: 'Drive', zona_a: 20, zona_b: 40, solo_lateral: true }
+  ];
+
+  /* Las bandas de hándicap del benchmark. El promedio de cada una todavía no
+     existe: sale de Nico o de los primeros usuarios. Hasta entonces la barra
+     muestra al jugador y su mejor marca, sin la raya del grupo. */
+  var LAB_BANDAS = [
+    { id: 'scratch', nombre: 'hcp \u2264 2',   min: -10, max: 2 },
+    { id: 'bajo',    nombre: 'hcp 3\u20139',   min: 3,   max: 9 },
+    { id: 'medio',   nombre: 'hcp 10\u201318', min: 10,  max: 18 },
+    { id: 'alto',    nombre: 'hcp 19\u201328', min: 19,  max: 28 },
+    { id: 'inicio',  nombre: 'hcp 29+',    min: 29,  max: 99 }
+  ];
+
+  function bandaDe(hcp) {
+    if (hcp == null) return null;
+    for (var i = 0; i < LAB_BANDAS.length; i++) {
+      if (hcp >= LAB_BANDAS[i].min && hcp <= LAB_BANDAS[i].max) return LAB_BANDAS[i];
+    }
+    return null;
+  }
 
   /* Los períodos del selector.
 
@@ -118,7 +161,18 @@
                       .eq('user_id', u.id).eq('estado', 'terminada').order('inicio');
       if (r2.error) throw r2.error;
 
-      CACHE = { ssc: r1.data || [], sesiones: r2.data || [] };
+      var r3 = await c.from('lab_tests')
+                      .select('fecha, total, maximo, circuitos, bloques, lugar, temperatura, viento_dir, viento_kmh')
+                      .eq('user_id', u.id).order('fecha');
+      /* Si la tabla todav\u00eda no existe en este entorno, el resto de la pantalla
+         tiene que seguir funcionando: el Lab Test queda vac\u00edo y nada m\u00e1s. */
+      var tests = (r3 && !r3.error && r3.data) ? r3.data : [];
+
+      var r4 = await c.from('profiles').select('handicap').eq('id', u.id).limit(1);
+      var hcp = (r4 && !r4.error && r4.data && r4.data[0]) ? r4.data[0].handicap : null;
+
+      CACHE = { ssc: r1.data || [], sesiones: r2.data || [],
+                labtests: tests, handicap: hcp };
       return CACHE;
     } catch (e) {
       ULTIMO_ERROR = e.message || String(e);
@@ -141,6 +195,19 @@
      los registros; para una vuelta, el campo de cada vuelta terminada. */
   function crudos(datos, m, desde, hasta) {
     var out = [];
+    if (m.fuente === 'labtest') {
+      (datos.labtests || []).forEach(function (t) {
+        var f = new Date(t.fecha);
+        if (f < desde || f > hasta) return;
+        /* S\u00f3lo los completos. Un mini lab test son 24 bolas y un m\u00e1ximo
+           distinto: meterlo en la misma l\u00ednea ser\u00eda comparar una foto con una
+           radiograf\u00eda. Se mira aparte. */
+        if (Number(t.circuitos) !== 2) return;
+        out.push({ fecha: f, valor: Number(t.total), test: t });
+      });
+      out.sort(function (a, b) { return a.fecha - b.fecha; });
+      return out;
+    }
     if (m.fuente === 'ssc') {
       datos.ssc.forEach(function (r) {
         if (r.area !== m.area) return;
@@ -205,7 +272,12 @@
     var p = periodoPorId(periodo);
     var hasta = new Date(corte || Date.now());
     var desde = new Date(hasta.getTime() - p.dias * 86400000);
-    return porDia(crudos(datos, m, desde, hasta));
+    /* La SSC se junta por d\u00eda; un test es un evento y ya es uno por d\u00eda. */
+    var lista = crudos(datos, m, desde, hasta);
+    return m.fuente === 'ssc' ? porDia(lista)
+         : lista.map(function (x) {
+             return { fecha: x.fecha, valor: x.valor, test: x.test };
+           });
   }
 
   /* ═══ EL RESUMEN ═══
@@ -224,6 +296,28 @@
       var s = 0;
       lista.forEach(function (x) { s += x.valor; });
       return Math.round((s / lista.length) * 10) / 10;
+    }
+
+    /* 2026-12-04 · Un test no se promedia: se compara con el anterior.
+       Haces uno al mes, así que "el promedio de tus tests del año" no es una
+       pregunta que nadie se haga; la pregunta es "¿mejoré desde la última
+       vez?". Con una vuelta es distinto: juegas muchas y el promedio del
+       período sí dice algo. */
+    if (m.fuente === 'labtest') {
+      var ult = ahora.length ? ahora[ahora.length - 1] : null;
+      var prv = ahora.length > 1 ? ahora[ahora.length - 2]
+              : (antes.length ? antes[antes.length - 1] : null);
+      return {
+        valor: ult ? ult.valor : null,
+        anterior: prv ? prv.valor : null,
+        n: ahora.length, n_antes: antes.length,
+        comparable: !!(ult && prv),
+        delta: (ult && prv) ? Math.round((ult.valor - prv.valor) * 10) / 10 : null,
+        mejora: (ult && prv) ? ult.valor > prv.valor : null,
+        por_registros: false,
+        es_evento: true,
+        desde: desde, hasta: hasta, min_comparar: 1
+      };
     }
 
     var v = prom(ahora), a = prom(antes);
@@ -337,6 +431,9 @@
     MIN_COMPARAR: MIN_COMPARAR,
     cargar: cargar,
     error: function () { return ULTIMO_ERROR; },
+    LAB_DISTANCIAS: LAB_DISTANCIAS,
+    LAB_BANDAS: LAB_BANDAS,
+    bandaDe: bandaDe,
     metricaPorId: metricaPorId,
     periodoPorId: periodoPorId,
     serie: serie,

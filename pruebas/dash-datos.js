@@ -425,6 +425,57 @@ console.log('\n── 9 · estados de madurez ──');
      Math.abs(area.valor - todos) < 0.06, area.valor + ' vs ' + todos.toFixed(2));
 }
 
+/* 2026-12-04 · El Lab Test. Lo acordado en el chat: 8 distancias, 3 bolas
+   cada una, 2 circuitos, 48 bolas, zona A 3 puntos y zona B 1, máximo 144. */
+{
+  console.log('\n── el Lab Test ──');
+  const M = MET;
+
+  const DIST = M.LAB_DISTANCIAS;
+  ok('son 8 distancias', DIST.length === 8, String(DIST.length));
+  ok('y son las acordadas',
+     DIST.map(d => d.d).join(' ') === '50 65 80 100 125 150 175 Drive',
+     DIST.map(d => d.d).join(' '));
+  ok('la zona B es el doble de la A en todas',
+     DIST.every(d => d.zona_b === d.zona_a * 2));
+  ok('la zona A ronda el 9% de la distancia',
+     DIST.slice(0, 7).every(d => Math.abs(d.zona_a / Number(d.d) - 0.09) < 0.015));
+  ok('el Drive mide sólo lateral', DIST[7].solo_lateral === true);
+
+  /* las bandas de hándicap */
+  ok('scratch es hcp menor o igual a 2', M.bandaDe(2).id === 'scratch');
+  ok('un 14 cae en la banda 10-18', M.bandaDe(14).id === 'medio');
+  ok('sin hándicap no hay banda', M.bandaDe(null) === null);
+
+  const test = (total, dias) => ({
+    fecha: new Date(Date.now() - dias * 86400000).toISOString(),
+    total, maximo: 144, circuitos: 2,
+    bloques: DIST.map(d => ({ d: d.d, zona_a: d.zona_a, zona_b: d.zona_b, puntos: 10 }))
+  });
+  const datos = { ssc: [], sesiones: [],
+                  labtests: [test(81, 60), test(94, 40), test(87, 10)], handicap: 14 };
+  const m = M.metricaPorId('labtest');
+
+  const r = M.resumen(datos, m, 'ano');
+  ok('el número es el ÚLTIMO test, no el promedio', r.valor === 87, String(r.valor));
+  ok('se compara con el anterior', r.anterior === 94, String(r.anterior));
+  ok('y la diferencia es contra ese', r.delta === -7, String(r.delta));
+  ok('bajar es empeorar', r.mejora === false);
+  ok('se marca como evento, no como promedio', r.es_evento === true);
+
+  ok('un punto por test', M.serie(datos, m, 'ano').length === 3);
+  ok('cada punto trae su test, para el desglose',
+     !!M.serie(datos, m, 'ano')[0].test);
+
+  /* el mini lab test es un circuito y no entra en la misma línea */
+  const mini = { fecha: new Date().toISOString(), total: 40, maximo: 72,
+                 circuitos: 1, bloques: [] };
+  const conMini = { ssc: [], sesiones: [], labtests: datos.labtests.concat([mini]) };
+  ok('el mini lab test no se mezcla con el completo',
+     M.serie(conMini, m, 'ano').length === 3,
+     String(M.serie(conMini, m, 'ano').length));
+}
+
 console.log('\n════════════════════════════════════════');
 console.log(pasaron + ' pasaron · ' + fallaron + ' fallaron');
 process.exit(fallaron ? 1 : 0);
