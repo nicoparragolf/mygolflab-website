@@ -186,6 +186,43 @@
   .dr b { color:var(--text); font-family:'Barlow Condensed',sans-serif; font-size:13.5px;
     margin-left:auto; }
 
+  /* ── EL LAB TEST ── */
+  .bench { background:var(--bg-card); border:1px solid var(--border);
+    border-radius:13px; padding:15px 13px 11px; }
+  .bench svg { display:block; width:100%; height:auto; }
+  .bl { display:flex; justify-content:space-between;
+    font-family:'Barlow Condensed',sans-serif; font-size:9.5px; letter-spacing:.1em;
+    text-transform:uppercase; color:var(--text-muted); margin-bottom:8px; }
+  .leg { display:flex; gap:13px; margin-top:10px; font-size:10.5px;
+    color:var(--text-muted); align-items:center; flex-wrap:wrap; }
+  .leg i { font-style:normal; }
+  .leg .pt { color:var(--teal); }
+  .leg .st { color:var(--gold); }
+  .leg .falta { color:var(--c4a4a4a,#4a4a4a); }
+
+  .tabla { background:var(--bg-card); border:1px solid var(--border);
+    border-radius:13px; overflow:hidden; }
+  .tabla .tr { display:grid; grid-template-columns:52px 1fr 34px; align-items:center;
+    padding:8px 13px; gap:10px;
+    border-bottom:1px solid rgba(var(--r255_255_255,255,255,255),.04); }
+  .tabla .tr:last-child { border-bottom:none; }
+  .tabla .d { font-family:'Barlow Condensed',sans-serif; font-weight:700;
+    font-size:12.5px; color:var(--text-muted); }
+  .tabla .tr.mejor .d, .tabla .tr.peor .d { color:var(--text); }
+  .barra { height:7px; border-radius:4px; background:var(--c1a1a1a,#1a1a1a); overflow:hidden; }
+  .barra i { display:block; height:100%; background:var(--c3f3f3f,#3f3f3f); border-radius:4px; }
+  /* La mejor distancia en teal y la peor en dorado: lo fuerte y lo flojo son
+     el color de su propia barra, no dos recuadros de texto aparte. */
+  .tabla .tr.mejor .barra i { background:var(--teal); }
+  .tabla .tr.peor  .barra i { background:var(--gold); }
+  .tabla .n { font-family:'Bebas Neue',sans-serif; font-size:16px; text-align:right;
+    color:var(--text-muted); }
+  .tabla .tr.mejor .n { color:var(--teal); }
+  .tabla .tr.peor  .n { color:var(--gold); }
+  .sh em { font-style:normal; font-size:10px; letter-spacing:.06em;
+    color:var(--text-muted); font-weight:600; }
+  .sh { display:flex; align-items:baseline; justify-content:space-between; }
+
   .exp { background:var(--bg-card); border:1px solid var(--border); border-radius:13px; padding:15px; }
   .exp h3 { font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:15px;
     letter-spacing:.01em; margin-bottom:9px; }

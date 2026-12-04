@@ -41,6 +41,11 @@
      y el jugador leería como caída lo que es azar. */
   var MIN_COMPARAR = 4;
 
+  /* La misma ventana que usa la flecha de Hoy (VENTANA_FLECHA en
+     mgl-dash-datos.js). Las dos pantallas tienen que responder lo mismo a
+     "¿hacia dónde voy?", así que comparan los mismos tramos. */
+  var VENTANA = 3;
+
   /* ═══ EL CATÁLOGO DE MÉTRICAS ═══
      `mejor` dice hacia dónde es mejorar: en la SSC subir, en el score bajar.
      Sin esto la flecha verde apuntaría hacia arriba en los putts, que es
@@ -60,8 +65,51 @@
     { id: 'putts',        grupo: 'Vuelta', sub: 'Putts',        fuente: 'vuelta',
       campo: 'putts',       mejor: 'abajo', unidad: 'putts' },
     { id: 'penalidades',  grupo: 'Vuelta', sub: 'Penalidades',  fuente: 'vuelta',
-      campo: 'penalidades', mejor: 'abajo', unidad: 'golpes' }
+      campo: 'penalidades', mejor: 'abajo', unidad: 'golpes' },
+
+    /* El Lab Test. Es un evento como una vuelta, no un promedio: cada test es
+       su propio punto y no se inventa nada entremedio. */
+    { id: 'labtest', grupo: 'Lab Test', sub: 'Juego largo', fuente: 'labtest',
+      mejor: 'arriba', unidad: '/ 144' }
   ];
+
+  /* Las 8 distancias y sus zonas, en pasos. Zona A ≈ 9% de la distancia,
+     Zona B el doble. El Drive mide sólo lateral, porque a esa distancia el
+     largo lo decide el palo y no la puñtería.
+
+     Estos números están pendientes de validar en terreno. Viven acá y no en
+     la base porque son la definición del test, igual para todos: si
+     cambiaran por jugador, dos tests dejarían de ser comparables, que es lo
+     único que el test tiene que garantizar. */
+  var LAB_DISTANCIAS = [
+    { d: '50',    zona_a: 5,  zona_b: 10 },
+    { d: '65',    zona_a: 6,  zona_b: 12 },
+    { d: '80',    zona_a: 7,  zona_b: 14 },
+    { d: '100',   zona_a: 9,  zona_b: 18 },
+    { d: '125',   zona_a: 11, zona_b: 22 },
+    { d: '150',   zona_a: 13, zona_b: 26 },
+    { d: '175',   zona_a: 15, zona_b: 30 },
+    { d: 'Drive', zona_a: 20, zona_b: 40, solo_lateral: true }
+  ];
+
+  /* Las bandas de hándicap del benchmark. El promedio de cada una todavía no
+     existe: sale de Nico o de los primeros usuarios. Hasta entonces la barra
+     muestra al jugador y su mejor marca, sin la raya del grupo. */
+  var LAB_BANDAS = [
+    { id: 'scratch', nombre: 'hcp \u2264 2',   min: -10, max: 2 },
+    { id: 'bajo',    nombre: 'hcp 3\u20139',   min: 3,   max: 9 },
+    { id: 'medio',   nombre: 'hcp 10\u201318', min: 10,  max: 18 },
+    { id: 'alto',    nombre: 'hcp 19\u201328', min: 19,  max: 28 },
+    { id: 'inicio',  nombre: 'hcp 29+',    min: 29,  max: 99 }
+  ];
+
+  function bandaDe(hcp) {
+    if (hcp == null) return null;
+    for (var i = 0; i < LAB_BANDAS.length; i++) {
+      if (hcp >= LAB_BANDAS[i].min && hcp <= LAB_BANDAS[i].max) return LAB_BANDAS[i];
+    }
+    return null;
+  }
 
   /* Los períodos del selector.
 
@@ -113,7 +161,18 @@
                       .eq('user_id', u.id).eq('estado', 'terminada').order('inicio');
       if (r2.error) throw r2.error;
 
-      CACHE = { ssc: r1.data || [], sesiones: r2.data || [] };
+      var r3 = await c.from('lab_tests')
+                      .select('fecha, total, maximo, circuitos, bloques, lugar, temperatura, viento_dir, viento_kmh')
+                      .eq('user_id', u.id).order('fecha');
+      /* Si la tabla todav\u00eda no existe en este entorno, el resto de la pantalla
+         tiene que seguir funcionando: el Lab Test queda vac\u00edo y nada m\u00e1s. */
+      var tests = (r3 && !r3.error && r3.data) ? r3.data : [];
+
+      var r4 = await c.from('profiles').select('handicap').eq('id', u.id).limit(1);
+      var hcp = (r4 && !r4.error && r4.data && r4.data[0]) ? r4.data[0].handicap : null;
+
+      CACHE = { ssc: r1.data || [], sesiones: r2.data || [],
+                labtests: tests, handicap: hcp };
       return CACHE;
     } catch (e) {
       ULTIMO_ERROR = e.message || String(e);
@@ -136,6 +195,19 @@
      los registros; para una vuelta, el campo de cada vuelta terminada. */
   function crudos(datos, m, desde, hasta) {
     var out = [];
+    if (m.fuente === 'labtest') {
+      (datos.labtests || []).forEach(function (t) {
+        var f = new Date(t.fecha);
+        if (f < desde || f > hasta) return;
+        /* S\u00f3lo los completos. Un mini lab test son 24 bolas y un m\u00e1ximo
+           distinto: meterlo en la misma l\u00ednea ser\u00eda comparar una foto con una
+           radiograf\u00eda. Se mira aparte. */
+        if (Number(t.circuitos) !== 2) return;
+        out.push({ fecha: f, valor: Number(t.total), test: t });
+      });
+      out.sort(function (a, b) { return a.fecha - b.fecha; });
+      return out;
+    }
     if (m.fuente === 'ssc') {
       datos.ssc.forEach(function (r) {
         if (r.area !== m.area) return;
@@ -156,28 +228,56 @@
     return out;
   }
 
-  /* La serie que se dibuja: UN PUNTO POR REGISTRO.
+  /* Junta los registros de un mismo día en uno solo, con su promedio.
+
+     2026-12-04 · Un jugador puede entrenar dos veces el mismo día, o anotar
+     la sesión y después la vuelta. Dibujar cada registro por separado ponía
+     varios puntos en la misma vertical: el gráfico se veía como una reja y la
+     línea daba saltos que no son movimiento en el tiempo, sino dos lecturas
+     del mismo día. Un día, un punto. */
+  function porDia(lista) {
+    var dias = {}, orden = [];
+    lista.forEach(function (x) {
+      var d = x.fecha;
+      var k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+      if (!dias[k]) { dias[k] = { suma: 0, n: 0, fecha: d }; orden.push(k); }
+      dias[k].suma += x.valor;
+      dias[k].n++;
+      /* La fecha del punto es la del último registro del día, no la del
+         primero: así el punto de hoy queda donde está el jugador ahora. */
+      if (d > dias[k].fecha) dias[k].fecha = d;
+    });
+    return orden.map(function (k) {
+      return { fecha: dias[k].fecha,
+               valor: Math.round((dias[k].suma / dias[k].n) * 10) / 10,
+               cuantos: dias[k].n };
+    }).sort(function (a, b) { return a.fecha - b.fecha; });
+  }
+
+  /* La serie que se dibuja: UN PUNTO POR DÍA.
 
      2026-12-04 · Antes la SSC se muestreaba como promedio móvil. Se fue por
      dos razones.
 
      La primera es que el promedio móvil no es lo que el jugador quiere ver
      acá. El número de Hoy responde "cómo estoy" y para eso el promedio es lo
-     correcto; el gráfico responde "qué me ha pasado", y eso son las sesiones,
-     una por una. Dos preguntas, dos formas.
+     correcto; el gráfico responde "qué me ha pasado", y eso son los días que
+     entrenó, uno por uno.
 
-     La segunda es que el promedio aplanaba la línea. Pesa media vida 10 días
-     sobre una ventana de 6 semanas, así que en una semana de datos los pesos
-     son casi iguales y la línea sale quieta aunque el jugador haya pasado de
-     9 a 5. Y la flecha de Hoy compara registros, así que las dos cosas se
-     contradecían en la misma pantalla. */
+     La segunda es que el promedio aplanaba la línea. Pesaba media vida 10
+     días sobre una ventana de 6 semanas, así que en una semana de datos los
+     pesos son casi iguales y la línea salía quieta aunque el jugador hubiera
+     pasado de 9 a 5. */
   function serie(datos, m, periodo, corte) {
     var p = periodoPorId(periodo);
     var hasta = new Date(corte || Date.now());
     var desde = new Date(hasta.getTime() - p.dias * 86400000);
-    return crudos(datos, m, desde, hasta).map(function (x) {
-      return { fecha: x.fecha, valor: x.valor };
-    });
+    /* La SSC se junta por d\u00eda; un test es un evento y ya es uno por d\u00eda. */
+    var lista = crudos(datos, m, desde, hasta);
+    return m.fuente === 'ssc' ? porDia(lista)
+         : lista.map(function (x) {
+             return { fecha: x.fecha, valor: x.valor, test: x.test };
+           });
   }
 
   /* ═══ EL RESUMEN ═══
@@ -198,6 +298,28 @@
       return Math.round((s / lista.length) * 10) / 10;
     }
 
+    /* 2026-12-04 · Un test no se promedia: se compara con el anterior.
+       Haces uno al mes, así que "el promedio de tus tests del año" no es una
+       pregunta que nadie se haga; la pregunta es "¿mejoré desde la última
+       vez?". Con una vuelta es distinto: juegas muchas y el promedio del
+       período sí dice algo. */
+    if (m.fuente === 'labtest') {
+      var ult = ahora.length ? ahora[ahora.length - 1] : null;
+      var prv = ahora.length > 1 ? ahora[ahora.length - 2]
+              : (antes.length ? antes[antes.length - 1] : null);
+      return {
+        valor: ult ? ult.valor : null,
+        anterior: prv ? prv.valor : null,
+        n: ahora.length, n_antes: antes.length,
+        comparable: !!(ult && prv),
+        delta: (ult && prv) ? Math.round((ult.valor - prv.valor) * 10) / 10 : null,
+        mejora: (ult && prv) ? ult.valor > prv.valor : null,
+        por_registros: false,
+        es_evento: true,
+        desde: desde, hasta: hasta, min_comparar: 1
+      };
+    }
+
     var v = prom(ahora), a = prom(antes);
     /* El delta se calla cuando cualquiera de los dos lados es flaco. Mostrar
        "subiste 0.4" comparando contra dos registros es inventar precisión.
@@ -209,13 +331,30 @@
     var comparable = v != null && a != null &&
                      ahora.length >= MIN_COMPARAR && antes.length >= MIN_COMPARAR;
     var porRegistros = false;
+    var delta = comparable ? Math.round((v - a) * 10) / 10 : null;
 
-    if (!comparable && v != null && ahora.length >= MIN_COMPARAR * 2) {
-      var mitad = Math.floor(ahora.length / 2);
-      var viejos = ahora.slice(0, mitad), nuevos = ahora.slice(mitad);
-      var pv = prom(viejos), pn = prom(nuevos);
+    /* 2026-12-04 · Acá se sobrescribía `v` con el promedio de la mitad
+       reciente. Era un error feo: el número grande dice "Promedio" y la frase
+       dice "en este período", pero pasaba a ser el promedio de MEDIO período.
+       Con 18 registros de approach mostraba 7.8 cuando el promedio real era
+       7.3, y ese 7.8 no coincidía con nada en el resto de la app.
+
+       El promedio del período es el promedio del período, siempre. Lo que se
+       calcula aparte es sólo la COMPARACIÓN, cuando no hay período anterior
+       contra el cual medirse.
+
+       Y esa comparación usa LA MISMA REGLA que la flecha de Hoy: los últimos
+       VENTANA registros contra los VENTANA anteriores. Antes partía el período
+       en dos mitades, y con los mismos datos Hoy decía ▲ 0.6 mientras esta
+       pantalla decía ▼ 0.6. Dos respuestas opuestas a la misma pregunta en dos
+       pantallas que el jugador abre una desde la otra. */
+    if (!comparable && v != null && ahora.length >= VENTANA * 2) {
+      var pv = prom(ahora.slice(-VENTANA * 2, -VENTANA));
+      var pn = prom(ahora.slice(-VENTANA));
       if (pv != null && pn != null) {
-        v = pn; a = pv; comparable = true; porRegistros = true;
+        a = pv;
+        delta = Math.round((pn - pv) * 10) / 10;
+        comparable = true; porRegistros = true;
       }
     }
 
@@ -225,14 +364,14 @@
       n: ahora.length,
       n_antes: antes.length,
       comparable: comparable,
+      delta: delta,
       /* true cuando la comparación es contra los registros anteriores del
          mismo período y no contra el período previo: la pantalla lo dice,
          para que el jugador sepa contra qué se está comparando. */
       por_registros: porRegistros,
-      delta: comparable ? Math.round((v - a) * 10) / 10 : null,
       /* "mejora" ya aplica la dirección: en el score, bajar es mejorar. */
-      mejora: !comparable ? null
-            : (m.mejor === 'abajo' ? v < a : v > a),
+      mejora: delta == null ? null
+            : (m.mejor === 'abajo' ? delta < 0 : delta > 0),
       desde: desde, hasta: hasta,
       min_comparar: MIN_COMPARAR
     };
@@ -271,7 +410,10 @@
     var p = periodoPorId(periodo);
     var hasta = new Date(corte || Date.now());
     var desde = new Date(hasta.getTime() - p.dias * 86400000);
-    var vs = crudos(datos, m, desde, hasta).map(function (x) { return x.valor; });
+    /* Por día, igual que la línea: si la banda midiera los registros sueltos
+       y la línea los días, el "rango habitual" sería de otra cosa que lo
+       dibujado encima. */
+    var vs = porDia(crudos(datos, m, desde, hasta)).map(function (x) { return x.valor; });
     if (vs.length < MIN_COMPARAR) return null;
     vs.sort(function (a, b) { return a - b; });
     function cuantil(q) {
@@ -289,6 +431,9 @@
     MIN_COMPARAR: MIN_COMPARAR,
     cargar: cargar,
     error: function () { return ULTIMO_ERROR; },
+    LAB_DISTANCIAS: LAB_DISTANCIAS,
+    LAB_BANDAS: LAB_BANDAS,
+    bandaDe: bandaDe,
     metricaPorId: metricaPorId,
     periodoPorId: periodoPorId,
     serie: serie,
@@ -296,6 +441,7 @@
     distribucion: distribucion,
     banda: banda,
     _crudos: crudos,
+    _porDia: porDia,
     _cache: function (v) { CACHE = v; }
   };
 })();

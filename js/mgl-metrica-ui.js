@@ -31,7 +31,17 @@
 
   var MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
   function dm(d) { return d.getDate() + ' ' + MES[d.getMonth()]; }
-  function dmy(d) { return dm(d) + ', ' + String(d.getFullYear()).slice(2); }
+  function dmy(d) { return dm(d) + ' ' + String(d.getFullYear()).slice(2); }
+
+  /* El rango, escrito para que se entienda de un vistazo. Con el filtro de año
+     las dos puntas caen en el mismo día y mes — "4 dic – 4 dic" — y había que
+     adivinar que una es del año pasado: cuando los años difieren se escriben
+     los dos. Dentro del mismo año basta con el de la derecha. */
+  function rango(a, b) {
+    return a.getFullYear() === b.getFullYear()
+      ? dm(a) + ' – ' + dmy(b)
+      : dmy(a) + ' – ' + dmy(b);
+  }
 
   /* El corte del período, corrido hacia atrás por los botones ‹ ›. */
   function corte() {
@@ -74,16 +84,20 @@
       var signo = r.delta > 0 ? '▲ ' : (r.delta < 0 ? '▼ ' : '— ');
       var clase = r.delta === 0 ? '' : (r.mejora ? ' sube' : ' baja');
       chip = '<div class="chip' + clase + '">' + signo +
-             Math.abs(r.delta).toFixed(1) +
-             (r.por_registros ? ' vs. tus anteriores' : ' vs. período anterior') +
+             (r.es_evento ? String(Math.abs(r.delta)) : Math.abs(r.delta).toFixed(1)) +
+             (r.es_evento ? ' vs. el anterior'
+              : (r.por_registros ? ' vs. tus 3 anteriores' : ' vs. período anterior')) +
              '</div>';
     } else if (r.valor != null) {
       chip = '<div class="chip">Sin comparación todavía</div>';
     }
 
     return '<div class="avg">' +
-             '<div><div class="k">Promedio</div>' +
-               '<div class="v"><b>' + (r.valor == null ? '—' : r.valor.toFixed(1)) + '</b>' +
+             '<div><div class="k">' + (r.es_evento ? 'Tu último' : 'Promedio') + '</div>' +
+               /* Un puntaje de test es entero: "87.0 de 144" sugiere una
+                  precisión decimal que el test no tiene. */
+               '<div class="v"><b>' + (r.valor == null ? '—'
+                 : (r.es_evento ? String(r.valor) : r.valor.toFixed(1))) + '</b>' +
                (r.valor == null ? '' : '<em>' + esc(m.unidad) + '</em>') + '</div>' +
                chip +
              '</div>' +
@@ -91,7 +105,7 @@
            '</div>' +
            '<div class="rango">' +
              '<button type="button" id="mAtras" aria-label="Período anterior">‹</button>' +
-             esc(dm(r.desde) + ' – ' + dmy(r.hasta)) +
+             esc(rango(r.desde, r.hasta)) +
              '<button type="button" id="mAdelante" aria-label="Período siguiente"' +
                (ESTADO.atras === 0 ? ' disabled' : '') + '>›</button>' +
            '</div>';
@@ -108,10 +122,30 @@
       ? 'Tu control en ' + m.sub.toLowerCase()
       : 'Tu ' + m.sub.toLowerCase();
 
-    if (r.comparable) {
+    var cl = r.mejora ? '' : ' class="baja"';
+    if (r.es_evento) {
+      /* Un test no se promedia: se compara con el anterior. */
+      t = 'Tu último Lab Test dio <b' + cl + '>' + r.valor + '</b> de 144.';
+      if (r.comparable) {
+        t += r.delta === 0 ? ' Igual que el anterior.'
+           : (r.delta > 0 ? ' ' + Math.abs(r.delta) + ' más que el anterior.'
+                          : ' ' + Math.abs(r.delta) + ' menos que el anterior.');
+      }
+      t += ' Hiciste ' + r.n + (r.n === 1 ? ' test' : ' tests') + ' en el período.';
+    } else if (r.comparable && r.por_registros) {
+      /* Sin período anterior, la comparación es la misma que hace la flecha de
+         Hoy: tus últimos 3 registros contra los 3 previos. Decir "del período
+         anterior" sería mentir sobre contra qué se está midiendo. */
+      var dir = r.delta === 0 ? 'vienes igual que en los 3 previos'
+              : (r.delta > 0 ? 'tus últimos 3 van ' + Math.abs(r.delta).toFixed(1) +
+                               ' sobre los 3 previos'
+                             : 'tus últimos 3 van ' + Math.abs(r.delta).toFixed(1) +
+                               ' bajo los 3 previos');
+      t = nombre + ' promedia <b' + cl + '>' + r.valor.toFixed(1) +
+          '</b> en este período, y ' + dir + '.';
+    } else if (r.comparable) {
       var verbo = r.delta === 0 ? 'se mantuvo en'
                 : (r.delta > 0 ? 'subió desde' : 'bajó desde');
-      var cl = r.mejora ? '' : ' class="baja"';
       t = nombre + ' en este período (<b' + cl + '>' + r.valor.toFixed(1) + '</b>) ' +
           verbo + ' ' + r.anterior.toFixed(1) + ' del anterior.';
     } else {
@@ -208,12 +242,104 @@
     /* La clave dice qué es cada punto. En la SSC, una sesión; en una métrica
        de vuelta, una vuelta. Sin eso, la línea podría leerse como un promedio
        suavizado, que es justo lo que dejó de ser. */
-    var queEs = m.grupo === 'SSC' ? 'cada punto es una sesión' : 'cada punto es una vuelta';
+    var queEs = m.grupo === 'SSC' ? 'cada punto es un día'
+              : (m.fuente === 'labtest' ? 'cada punto es un test' : 'cada punto es una vuelta');
     var clave = '<div class="clave">' +
       (b ? '<i></i>Tu rango habitual<span class="sep">·</span>' : '') +
       queEs + '</div>';
 
     return '<div class="caja">' + clave + s + '</div>';
+  }
+
+  /* ═══ EL LAB TEST ═══
+     Dos bloques que sólo tienen sentido acá: dónde cae tu puntaje, y cómo se
+     reparte entre las 8 distancias. */
+
+  /* La barra: punto = tú, estrella = personal best, raya = el promedio de tu
+     banda de hándicap. El orden de lectura es ese: primero dónde estás,
+     después que ya estuviste mejor una vez, y recién después el grupo. Si
+     estás bajo el promedio del grupo, la estrella te recuerda que ya lo
+     hiciste mejor; eso es información, no castigo. */
+  function barraLab(actual, mejor, promedioBanda, nombreBanda, maximo) {
+    if (actual == null) return '';
+    var W = 350, H = 44, L = 8, R = 8;
+    function x(v) { return L + (Math.max(0, Math.min(maximo, v)) / maximo) * (W - L - R); }
+
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" ' +
+            'aria-label="Tu puntaje dentro del rango posible">' +
+            '<line x1="' + L + '" y1="20" x2="' + (W - R) + '" y2="20" ' +
+              'stroke="#242424" stroke-width="5" stroke-linecap="round"/>';
+
+    if (promedioBanda != null) {
+      s += '<line x1="' + x(promedioBanda).toFixed(1) + '" y1="10" x2="' +
+             x(promedioBanda).toFixed(1) + '" y2="30" stroke="#5e5e5e" stroke-width="1.5"/>' +
+           '<text x="' + x(promedioBanda).toFixed(1) + '" y="41" text-anchor="middle" ' +
+             'font-family="Barlow Condensed" font-size="9" fill="#5e5e5e">' +
+             esc(nombreBanda || '') + '</text>';
+    }
+    if (mejor != null && mejor !== actual) {
+      var mx = x(mejor);
+      s += '<path d="M' + mx.toFixed(1) + ' 13 l2.6 5.3 5.9.5-4.5 3.9 1.4 5.8-5.4-3.1' +
+           '-5.4 3.1 1.4-5.8-4.5-3.9 5.9-.5z" fill="#D4C5A9"/>';
+    }
+    s += '<circle cx="' + x(actual).toFixed(1) + '" cy="20" r="7.5" fill="#2dd4bf"/>';
+    s += '</svg>';
+
+    var leyenda = '<span><i class="pt">\u25CF</i> t\u00fa ' + actual + '</span>';
+    if (mejor != null && mejor !== actual) {
+      leyenda += '<span><i class="st">\u2605</i> personal best ' + mejor + '</span>';
+    }
+    leyenda += promedioBanda != null
+      ? '<span><i>\u2502</i> tu banda ' + promedioBanda + '</span>'
+      : '<span class="falta">el promedio de tu banda todav\u00eda no existe</span>';
+
+    return '<div class="sec"><div class="sh">D\u00f3nde est\u00e1s</div>' +
+             '<div class="bench">' +
+               '<div class="bl"><span>0</span><span>' + maximo + '</span></div>' +
+               s +
+               '<div class="leg">' + leyenda + '</div>' +
+             '</div></div>';
+  }
+
+  /* El desglose por distancia. Lo más útil del test: es lo que dice qué
+     entrenar. La mejor y la peor se marcan con el color de su propia barra, no
+     con dos recuadros de texto aparte. */
+  function bloquesLab(test) {
+    if (!test || !test.bloques || !test.bloques.length) return '';
+    var porBloque = (Number(test.circuitos) || 2) * 3 * 3;   // bolas x 3 puntos
+
+    var vals = test.bloques.map(function (b) { return Number(b.puntos) || 0; });
+    var alto = Math.max.apply(null, vals), bajo = Math.min.apply(null, vals);
+    /* Si todos empatan no hay mejor ni peor que marcar: pintar uno al azar
+       sería inventar una diferencia. */
+    var marcar = alto !== bajo;
+    var yaMejor = false, yaPeor = false;
+
+    var filas = test.bloques.map(function (b) {
+      var v = Number(b.puntos) || 0;
+      var cls = '';
+      if (marcar && v === alto && !yaMejor) { cls = ' mejor'; yaMejor = true; }
+      else if (marcar && v === bajo && !yaPeor) { cls = ' peor'; yaPeor = true; }
+      return '<div class="tr' + cls + '">' +
+               '<div class="d">' + esc(b.d) + (b.d === 'Drive' ? '' : ' y') + '</div>' +
+               '<div class="barra"><i style="width:' +
+                 ((v / porBloque) * 100).toFixed(0) + '%"></i></div>' +
+               '<div class="n">' + v + '</div>' +
+             '</div>';
+    }).join('');
+
+    var cond = [];
+    if (test.lugar) cond.push(esc(test.lugar));
+    if (test.temperatura != null) cond.push(test.temperatura + ' \u00b0C');
+    if (test.viento_kmh != null) {
+      cond.push(test.viento_kmh + ' km/h' + (test.viento_dir ? ' ' + esc(test.viento_dir) : ''));
+    }
+
+    return '<div class="sec">' +
+             '<div class="sh">Por distancia <em>' + porBloque + ' m\u00e1ximo cada una</em></div>' +
+             '<div class="tabla">' + filas + '</div>' +
+             (cond.length ? '<div class="aviso">' + cond.join(' \u00b7 ') + '</div>' : '') +
+           '</div>';
   }
 
   /* ═══ LA DISTRIBUCIÓN ═══ */
@@ -251,6 +377,18 @@
                '<h3>¿Qué es la SSC?</h3>' +
                (area ? '<p><b>' + esc(m.sub) + '</b>: ' + area + '</p>' : '') +
                txt + '</div></div>';
+    }
+    if (m.fuente === 'labtest') {
+      return '<div class="sec"><div class="exp">' +
+               '<h3>\u00bfQu\u00e9 es el Lab Test?</h3>' +
+               '<p><b>Juego largo</b>: desde el tee y tus tiros a green. El juego ' +
+               'corto y el putt no entran.</p>' +
+               '<p>8 distancias, <b>3 bolas cada una, dos vueltas</b>: 48 bolas. ' +
+               'Zona A vale 3 puntos, zona B vale 1, fuera 0. El m\u00e1ximo es 144.</p>' +
+               '<p>Se completa o no cuenta, y las distancias son <b>siempre las ' +
+               'mismas</b>: lo que importa no es el n\u00famero de un d\u00eda sino c\u00f3mo ' +
+               'cambia.</p>' +
+             '</div></div>';
     }
     return '<div class="sec"><div class="exp">' +
              '<h3>¿De dónde sale?</h3>' +
@@ -317,6 +455,7 @@
 
   /* ═══ EL AVISO ═══ */
   function aviso(r) {
+    if (r.es_evento) return '';   // la frase ya dice cuántos tests hubo
     var t = r.n + (r.n === 1 ? ' registro' : ' registros') + ' en el período';
     if (!r.comparable && r.valor != null) {
       t += ' · bajo ' + r.min_comparar + ' a cada lado no mostramos comparación';
@@ -334,13 +473,32 @@
     var puntos = M.serie(DATOS, m, ESTADO.periodo, c);
     var b = M.banda(DATOS, m, ESTADO.periodo, c);
 
+    var donde = { SSC: 'Se anota al terminar un entrenamiento o una vuelta.',
+                  Vuelta: 'Se anota al terminar una vuelta.',
+                  'Lab Test': 'Son 48 bolas y una hora. Se hace entero o no cuenta.' };
+
     var cuerpo;
     if (r.valor == null && !puntos.length) {
-      cuerpo = '<div class="vacio">Todavía no hay registros de ' +
-               esc(m.grupo + ' · ' + m.sub) + ' en este período.<br>' +
-               (m.grupo === 'SSC'
-                 ? 'Se anota al terminar un entrenamiento o una vuelta.'
-                 : 'Se anota al terminar una vuelta.') + '</div>';
+      cuerpo = '<div class="vacio">Todav\u00eda no hay registros de ' +
+               esc(m.grupo + ' \u00b7 ' + m.sub) + ' en este per\u00edodo.<br>' +
+               (donde[m.grupo] || '') + '</div>';
+    } else if (m.fuente === 'labtest') {
+      /* El Lab Test no tiene "c\u00f3mo se reparten": su desglose es por
+         distancia, que dice mucho m\u00e1s que un histograma de puntajes. */
+      var ultimo = puntos.length ? puntos[puntos.length - 1].test : null;
+      var mejor = null;
+      (DATOS.labtests || []).forEach(function (t) {
+        if (Number(t.circuitos) !== 2) return;
+        if (mejor == null || Number(t.total) > mejor) mejor = Number(t.total);
+      });
+      var banda = M.bandaDe(DATOS.handicap);
+      cuerpo = frase(m, r) + grafico(m, puntos, b) + aviso(r) +
+               barraLab(ultimo ? Number(ultimo.total) : r.valor, mejor,
+                        /* el promedio de la banda todav\u00eda no existe */ null,
+                        banda ? banda.nombre : null,
+                        ultimo ? Number(ultimo.maximo) : 144) +
+               bloquesLab(ultimo) +
+               explicacion(m);
     } else {
       cuerpo = frase(m, r) + grafico(m, puntos, b) + aviso(r) +
                distribucion(M.distribucion(DATOS, m, ESTADO.periodo, c)) +
