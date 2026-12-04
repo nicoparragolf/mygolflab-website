@@ -29,8 +29,9 @@
 
   var AREAS = ['driving', 'approach', 'corto', 'putt'];
   var UMBRAL_SSC = 7;          // el 7 es el umbral de ejecución
-  var SSC_SEMANAS = 6;         // ventana del promedio móvil
-  var SSC_VIDA_MEDIA = 10;     // a los 10 días un registro pesa la mitad
+  /* 2026-12-04 · La misma ventana que abre por defecto la pantalla del área,
+     para que el número de Hoy y el de esa pantalla sean el mismo número. */
+  var SSC_DIAS = 30;
   var SSC_MINIMO = 3;          // registros por área para que el número quede firme
   var LINEA_MINIMO = 3;        // mediciones para afirmar que el foco mejoró
 
@@ -158,26 +159,40 @@
 
 
   /* ═══ LA SSC ═══
-     Promedio móvil ponderado: ventana de 6 semanas y el peso de cada
-     registro se reduce a la mitad cada 10 días. Todos los contextos pesan
-     igual. Devuelve null cuando no hay registros suficientes. */
+
+     2026-12-04 · Promedio SIMPLE de los últimos 30 días. Antes era un promedio
+     móvil ponderado de 6 semanas con media vida de 10 días, y se fue por una
+     razón concreta: había TRES promedios distintos del mismo dato en pantalla
+     y no coincidían.
+
+       · Hoy mostraba el ponderado de 6 semanas:          7.3
+       · La flecha compara los últimos 3 registros:        8.3 contra 8.0
+       · La pantalla del área promediaba 30 días:          7.8
+
+     El jugador veía "7.3" con una flecha hacia arriba y un "8.0" al lado, y la
+     lectura natural era "bajó de 8 a 7.3, ¿por qué sube la flecha?".
+
+     Ahora la ventana es la misma que la que abre por defecto la pantalla del
+     área: 30 días. Tocar el 7.3 de Hoy lleva a una pantalla que dice 7.3.
+
+     Y el ponderado no se extraña: existía para que lo reciente pesara más, y
+     de eso ya se encarga la flecha, que compara los últimos registros contra
+     los anteriores. Dos mecanismos para lo mismo era uno de más. */
   function sscDeArea(registros, area, hasta) {
     var corte = new Date(hasta || Date.now());
-    var desde = new Date(corte.getTime() - SSC_SEMANAS * 7 * 86400000);
-    var suma = 0, pesos = 0, n = 0;
+    var desde = new Date(corte.getTime() - SSC_DIAS * 86400000);
+    var suma = 0, n = 0;
 
     registros.forEach(function (r) {
       if (r.area !== area) return;
       var f = new Date(r.fecha);
       if (f < desde || f > corte) return;
-      var peso = Math.pow(0.5, diasEntre(corte, f) / SSC_VIDA_MEDIA);
-      suma += Number(r.valor) * peso;
-      pesos += peso;
+      suma += Number(r.valor);
       n++;
     });
 
-    if (!n || !(pesos > 0)) return null;
-    return { valor: Math.round((suma / pesos) * 10) / 10, registros: n };
+    if (!n) return null;
+    return { valor: Math.round((suma / n) * 10) / 10, registros: n };
   }
 
   /* El estado de un área según el umbral de ejecución (7) y hacia dónde va. */
@@ -247,6 +262,16 @@
         /* El promedio de los VENTANA registros anteriores a los últimos
            VENTANA, que es contra lo que se compara la flecha. */
         anterior: p,
+
+        /* 2026-12-04 · Cuánto se movió, que es lo que muestra la flecha.
+           Antes se mostraba `anterior` tal cual, y al lado del número grande
+           se leía como una contradicción: "7.3 ▲ 8.0" parece decir que bajó
+           de 8 a 7.3. Son dos ventanas distintas — el número grande son 30
+           días, la flecha son los últimos 3 registros — así que ponerlos lado
+           a lado invitaba a restarlos. Una diferencia no se puede malinterpretar
+           así: "▲ 0.3" dice lo que dice. */
+        delta: (vFlecha == null || p == null) ? null
+             : Math.round((vFlecha - p) * 10) / 10,
         tendencia: (vFlecha == null || p == null) ? null
                  : (vFlecha > p ? 'sube' : (vFlecha < p ? 'baja' : 'plano')),
         estado: estadoSSC(v, p),

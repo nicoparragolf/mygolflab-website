@@ -41,6 +41,11 @@
      y el jugador leería como caída lo que es azar. */
   var MIN_COMPARAR = 4;
 
+  /* La misma ventana que usa la flecha de Hoy (VENTANA_FLECHA en
+     mgl-dash-datos.js). Las dos pantallas tienen que responder lo mismo a
+     "¿hacia dónde voy?", así que comparan los mismos tramos. */
+  var VENTANA = 3;
+
   /* ═══ EL CATÁLOGO DE MÉTRICAS ═══
      `mejor` dice hacia dónde es mejorar: en la SSC subir, en el score bajar.
      Sin esto la flecha verde apuntaría hacia arriba en los putts, que es
@@ -156,28 +161,51 @@
     return out;
   }
 
-  /* La serie que se dibuja: UN PUNTO POR REGISTRO.
+  /* Junta los registros de un mismo día en uno solo, con su promedio.
+
+     2026-12-04 · Un jugador puede entrenar dos veces el mismo día, o anotar
+     la sesión y después la vuelta. Dibujar cada registro por separado ponía
+     varios puntos en la misma vertical: el gráfico se veía como una reja y la
+     línea daba saltos que no son movimiento en el tiempo, sino dos lecturas
+     del mismo día. Un día, un punto. */
+  function porDia(lista) {
+    var dias = {}, orden = [];
+    lista.forEach(function (x) {
+      var d = x.fecha;
+      var k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+      if (!dias[k]) { dias[k] = { suma: 0, n: 0, fecha: d }; orden.push(k); }
+      dias[k].suma += x.valor;
+      dias[k].n++;
+      /* La fecha del punto es la del último registro del día, no la del
+         primero: así el punto de hoy queda donde está el jugador ahora. */
+      if (d > dias[k].fecha) dias[k].fecha = d;
+    });
+    return orden.map(function (k) {
+      return { fecha: dias[k].fecha,
+               valor: Math.round((dias[k].suma / dias[k].n) * 10) / 10,
+               cuantos: dias[k].n };
+    }).sort(function (a, b) { return a.fecha - b.fecha; });
+  }
+
+  /* La serie que se dibuja: UN PUNTO POR DÍA.
 
      2026-12-04 · Antes la SSC se muestreaba como promedio móvil. Se fue por
      dos razones.
 
      La primera es que el promedio móvil no es lo que el jugador quiere ver
      acá. El número de Hoy responde "cómo estoy" y para eso el promedio es lo
-     correcto; el gráfico responde "qué me ha pasado", y eso son las sesiones,
-     una por una. Dos preguntas, dos formas.
+     correcto; el gráfico responde "qué me ha pasado", y eso son los días que
+     entrenó, uno por uno.
 
-     La segunda es que el promedio aplanaba la línea. Pesa media vida 10 días
-     sobre una ventana de 6 semanas, así que en una semana de datos los pesos
-     son casi iguales y la línea sale quieta aunque el jugador haya pasado de
-     9 a 5. Y la flecha de Hoy compara registros, así que las dos cosas se
-     contradecían en la misma pantalla. */
+     La segunda es que el promedio aplanaba la línea. Pesaba media vida 10
+     días sobre una ventana de 6 semanas, así que en una semana de datos los
+     pesos son casi iguales y la línea salía quieta aunque el jugador hubiera
+     pasado de 9 a 5. */
   function serie(datos, m, periodo, corte) {
     var p = periodoPorId(periodo);
     var hasta = new Date(corte || Date.now());
     var desde = new Date(hasta.getTime() - p.dias * 86400000);
-    return crudos(datos, m, desde, hasta).map(function (x) {
-      return { fecha: x.fecha, valor: x.valor };
-    });
+    return porDia(crudos(datos, m, desde, hasta));
   }
 
   /* ═══ EL RESUMEN ═══
@@ -209,13 +237,30 @@
     var comparable = v != null && a != null &&
                      ahora.length >= MIN_COMPARAR && antes.length >= MIN_COMPARAR;
     var porRegistros = false;
+    var delta = comparable ? Math.round((v - a) * 10) / 10 : null;
 
-    if (!comparable && v != null && ahora.length >= MIN_COMPARAR * 2) {
-      var mitad = Math.floor(ahora.length / 2);
-      var viejos = ahora.slice(0, mitad), nuevos = ahora.slice(mitad);
-      var pv = prom(viejos), pn = prom(nuevos);
+    /* 2026-12-04 · Acá se sobrescribía `v` con el promedio de la mitad
+       reciente. Era un error feo: el número grande dice "Promedio" y la frase
+       dice "en este período", pero pasaba a ser el promedio de MEDIO período.
+       Con 18 registros de approach mostraba 7.8 cuando el promedio real era
+       7.3, y ese 7.8 no coincidía con nada en el resto de la app.
+
+       El promedio del período es el promedio del período, siempre. Lo que se
+       calcula aparte es sólo la COMPARACIÓN, cuando no hay período anterior
+       contra el cual medirse.
+
+       Y esa comparación usa LA MISMA REGLA que la flecha de Hoy: los últimos
+       VENTANA registros contra los VENTANA anteriores. Antes partía el período
+       en dos mitades, y con los mismos datos Hoy decía ▲ 0.6 mientras esta
+       pantalla decía ▼ 0.6. Dos respuestas opuestas a la misma pregunta en dos
+       pantallas que el jugador abre una desde la otra. */
+    if (!comparable && v != null && ahora.length >= VENTANA * 2) {
+      var pv = prom(ahora.slice(-VENTANA * 2, -VENTANA));
+      var pn = prom(ahora.slice(-VENTANA));
       if (pv != null && pn != null) {
-        v = pn; a = pv; comparable = true; porRegistros = true;
+        a = pv;
+        delta = Math.round((pn - pv) * 10) / 10;
+        comparable = true; porRegistros = true;
       }
     }
 
@@ -225,14 +270,14 @@
       n: ahora.length,
       n_antes: antes.length,
       comparable: comparable,
+      delta: delta,
       /* true cuando la comparación es contra los registros anteriores del
          mismo período y no contra el período previo: la pantalla lo dice,
          para que el jugador sepa contra qué se está comparando. */
       por_registros: porRegistros,
-      delta: comparable ? Math.round((v - a) * 10) / 10 : null,
       /* "mejora" ya aplica la dirección: en el score, bajar es mejorar. */
-      mejora: !comparable ? null
-            : (m.mejor === 'abajo' ? v < a : v > a),
+      mejora: delta == null ? null
+            : (m.mejor === 'abajo' ? delta < 0 : delta > 0),
       desde: desde, hasta: hasta,
       min_comparar: MIN_COMPARAR
     };
@@ -271,7 +316,10 @@
     var p = periodoPorId(periodo);
     var hasta = new Date(corte || Date.now());
     var desde = new Date(hasta.getTime() - p.dias * 86400000);
-    var vs = crudos(datos, m, desde, hasta).map(function (x) { return x.valor; });
+    /* Por día, igual que la línea: si la banda midiera los registros sueltos
+       y la línea los días, el "rango habitual" sería de otra cosa que lo
+       dibujado encima. */
+    var vs = porDia(crudos(datos, m, desde, hasta)).map(function (x) { return x.valor; });
     if (vs.length < MIN_COMPARAR) return null;
     vs.sort(function (a, b) { return a - b; });
     function cuantil(q) {
@@ -296,6 +344,7 @@
     distribucion: distribucion,
     banda: banda,
     _crudos: crudos,
+    _porDia: porDia,
     _cache: function (v) { CACHE = v; }
   };
 })();

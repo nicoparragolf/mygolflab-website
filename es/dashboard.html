@@ -868,13 +868,17 @@ function pintarSSC(d) {
     /* Por área, no por bloque: cada una acumula a su ritmo. */
     if (!vacia && !x.firme) cls += ' pausa';
 
-    /* La flecha compara con el promedio de hace 30 días. Siempre con un
-       decimal: un "6" al lado de un "6.4" se lee como otra escala. */
-    var prev = x.anterior == null ? '' : Number(x.anterior).toFixed(1);
+    /* 2026-12-04 · La flecha muestra CUÁNTO se movió, no el valor anterior.
+       Antes mostraba el anterior tal cual y al lado del número grande se leía
+       como una contradicción: "7.3 ▲ 8.0" parece decir que bajó de 8 a 7.3.
+       Son dos ventanas distintas —el número son 30 días, la flecha son los
+       últimos 3 registros contra los 3 previos— así que ponerlos lado a lado
+       invitaba a restarlos. Una diferencia no se presta a eso. */
+    var dif = x.delta == null ? '' : Math.abs(x.delta).toFixed(1);
     var flecha = '<div class="bl"></div>';
-    if (!vacia && x.tendencia === 'sube')       flecha = '<div class="bl up">▲ ' + prev + '</div>';
-    else if (!vacia && x.tendencia === 'baja')  flecha = '<div class="bl dn">▼ ' + prev + '</div>';
-    else if (!vacia && x.tendencia === 'plano') flecha = '<div class="bl">— ' + prev + '</div>';
+    if (!vacia && x.tendencia === 'sube')       flecha = '<div class="bl up">▲ ' + dif + '</div>';
+    else if (!vacia && x.tendencia === 'baja')  flecha = '<div class="bl dn">▼ ' + dif + '</div>';
+    else if (!vacia && x.tendencia === 'plano') flecha = '<div class="bl">— sin cambio</div>';
 
     /* 2026-12-03 · Cada área abre su pantalla de profundidad. Antes eran
        <div> muertos: el jugador apretaba Driving esperando ver de dónde salía

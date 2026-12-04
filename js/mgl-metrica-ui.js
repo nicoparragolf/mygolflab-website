@@ -75,7 +75,7 @@
       var clase = r.delta === 0 ? '' : (r.mejora ? ' sube' : ' baja');
       chip = '<div class="chip' + clase + '">' + signo +
              Math.abs(r.delta).toFixed(1) +
-             (r.por_registros ? ' vs. tus anteriores' : ' vs. período anterior') +
+             (r.por_registros ? ' vs. tus 3 anteriores' : ' vs. período anterior') +
              '</div>';
     } else if (r.valor != null) {
       chip = '<div class="chip">Sin comparación todavía</div>';
@@ -108,10 +108,21 @@
       ? 'Tu control en ' + m.sub.toLowerCase()
       : 'Tu ' + m.sub.toLowerCase();
 
-    if (r.comparable) {
+    var cl = r.mejora ? '' : ' class="baja"';
+    if (r.comparable && r.por_registros) {
+      /* Sin período anterior, la comparación es la misma que hace la flecha de
+         Hoy: tus últimos 3 registros contra los 3 previos. Decir "del período
+         anterior" sería mentir sobre contra qué se está midiendo. */
+      var dir = r.delta === 0 ? 'vienes igual que en los 3 previos'
+              : (r.delta > 0 ? 'tus últimos 3 van ' + Math.abs(r.delta).toFixed(1) +
+                               ' sobre los 3 previos'
+                             : 'tus últimos 3 van ' + Math.abs(r.delta).toFixed(1) +
+                               ' bajo los 3 previos');
+      t = nombre + ' promedia <b' + cl + '>' + r.valor.toFixed(1) +
+          '</b> en este período, y ' + dir + '.';
+    } else if (r.comparable) {
       var verbo = r.delta === 0 ? 'se mantuvo en'
                 : (r.delta > 0 ? 'subió desde' : 'bajó desde');
-      var cl = r.mejora ? '' : ' class="baja"';
       t = nombre + ' en este período (<b' + cl + '>' + r.valor.toFixed(1) + '</b>) ' +
           verbo + ' ' + r.anterior.toFixed(1) + ' del anterior.';
     } else {

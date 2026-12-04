@@ -45,19 +45,28 @@ console.log('\n── 1 · la racha de semanas ──');
   ok('dos sesiones la misma semana cuentan como una', D._rachaSemanas([sesion(1), sesion(2)]) === 1);
 }
 
-console.log('\n── 2 · la SSC y su ponderación ──');
+/* 2026-12-04 · Acá se probaba el promedio PONDERADO de 6 semanas. Se fue:
+   había tres promedios distintos del mismo dato en pantalla y no coincidían.
+   Ahora es el promedio simple de los últimos 30 días, la misma ventana que
+   abre por defecto la pantalla del área, para que tocar el número de Hoy
+   lleve a una pantalla que dice ese mismo número. */
+console.log('\n── 2 · la SSC, promedio simple de 30 días ──');
 {
   ok('sin registros devuelve null', D._sscDeArea([], 'driving') === null);
-  /* lo reciente pesa más: un 9 de hoy contra un 5 de hace 20 días */
+
   const r = D._sscDeArea([reg('driving', 9, 0), reg('driving', 5, 20)], 'driving');
-  ok('lo reciente pesa más que lo viejo', r.valor > 8, JSON.stringify(r));
-  /* fuera de la ventana de 6 semanas no entra */
-  const fuera = D._sscDeArea([reg('driving', 9, 0), reg('driving', 1, 70)], 'driving');
-  ok('lo de hace 70 días queda fuera de la ventana', fuera.registros === 1, JSON.stringify(fuera));
-  /* la vida media: a los 10 días pesa la mitad */
-  const mitad = D._sscDeArea([reg('putt', 10, 0), reg('putt', 0, 10)], 'putt');
-  ok('a los 10 días un registro pesa la mitad (da ~6.7)',
-     Math.abs(mitad.valor - 6.7) < 0.2, String(mitad.valor));
+  ok('promedia sin ponderar: 9 y 5 dan 7', r.valor === 7, JSON.stringify(r));
+
+  /* fuera de los 30 días no entra */
+  const fuera = D._sscDeArea([reg('driving', 9, 0), reg('driving', 1, 40)], 'driving');
+  ok('lo de hace 40 días queda fuera', fuera.registros === 1, JSON.stringify(fuera));
+  ok('y por eso no arrastra el promedio', fuera.valor === 9, String(fuera.valor));
+
+  /* un registro de hace 10 días vale igual que uno de hoy */
+  const igual = D._sscDeArea([reg('putt', 10, 0), reg('putt', 0, 10)], 'putt');
+  ok('un registro de hace 10 días vale lo mismo que uno de hoy',
+     igual.valor === 5, String(igual.valor));
+
   ok('no mezcla áreas', D._sscDeArea([reg('putt', 9, 0)], 'driving') === null);
 }
 
@@ -347,8 +356,12 @@ console.log('\n── 9 · estados de madurez ──');
   const m = M.metricaPorId('ssc_corto');
   const pts = M.serie(d, m, 'mes');
 
-  ok('hay un punto por registro', pts.length === 18, String(pts.length));
+  ok('hay un punto por DÍA, no por registro', pts.length === 4, String(pts.length));
   ok('en orden de fecha', pts[0].fecha <= pts[pts.length-1].fecha);
+  ok('y cada punto dice cuántos registros juntó', pts[0].cuantos === 5,
+     String(pts[0].cuantos));
+  ok('el valor del día es el promedio de sus registros',
+     pts[0].valor === 8.6, String(pts[0].valor));
   ok('la línea muestra la caída de verdad',
      pts[0].valor > pts[pts.length-1].valor,
      pts[0].valor + ' → ' + pts[pts.length-1].valor);
@@ -363,13 +376,53 @@ console.log('\n── 9 · estados de madurez ──');
   const viejo = ssc.concat([reg(7, 20), reg(7, 25)]);
   const dv = { ssc: viejo, sesiones: [] };
   ok('la semana deja fuera lo de hace 20 días',
-     M.serie(dv, m, 'semana').length === 18, String(M.serie(dv, m, 'semana').length));
+     M.serie(dv, m, 'semana').length === 4, String(M.serie(dv, m, 'semana').length));
   ok('el mes sí los incluye',
-     M.serie(dv, m, 'mes').length === 20, String(M.serie(dv, m, 'mes').length));
+     M.serie(dv, m, 'mes').length === 6, String(M.serie(dv, m, 'mes').length));
 
   /* sin registros, nada: ni línea ni mensaje engañoso */
   ok('sin registros la serie viene vacía',
      M.serie({ ssc: [], sesiones: [] }, m, 'mes').length === 0);
+}
+
+/* 2026-12-04 · Hoy y la pantalla del área tienen que decir LO MISMO.
+   El jugador abre una desde la otra: si no coinciden, no hay forma de saber
+   cuál creer. Esta prueba existe porque llegaron a mostrar tres promedios
+   distintos del mismo dato — 7.3, 8.0 y 7.8 — y una flecha hacia arriba al
+   lado de un número menor que el que tenía al lado. */
+{
+  console.log('\n── Hoy y la pantalla del área dicen lo mismo ──');
+
+  const r2 = (v, dias, min) => ({ area: 'approach', valor: v,
+    fecha: new Date(Date.now() - dias * 86400000 - (min || 0) * 60000).toISOString() });
+
+  /* como los datos reales: últimos 3 = 9,8,8 y previos 3 = 6,8,10 */
+  const vals = [6,6,10,6,8, 8,8,9,7,7, 8,6,6,7,7, 8,6,8];
+  const ssc = vals.map((v, i) => r2(v, 3 - Math.floor(i / 5), (18 - i) * 10));
+
+  const hoy = D._construirSSC(ssc).areas.approach;
+  const area = MET.resumen({ ssc, sesiones: [] },
+                           MET.metricaPorId('ssc_approach'), 'mes');
+
+  ok('el número grande es el mismo en las dos', hoy.valor === area.valor,
+     hoy.valor + ' vs ' + area.valor);
+  ok('y la diferencia también', hoy.delta === area.delta,
+     hoy.delta + ' vs ' + area.delta);
+  ok('la flecha apunta hacia donde dice la diferencia',
+     (hoy.tendencia === 'sube') === (hoy.delta > 0),
+     hoy.tendencia + ' con delta ' + hoy.delta);
+
+  /* Y lo que se muestra al lado de la flecha es la DIFERENCIA, no el valor
+     anterior: "7.3 ▲ 8.0" se leía como que había bajado de 8 a 7.3. */
+  ok('la diferencia es chica comparada con el valor', Math.abs(hoy.delta) < hoy.valor,
+     String(hoy.delta));
+  ok('el valor anterior sigue disponible, pero no es lo que se pinta',
+     hoy.anterior != null && hoy.anterior !== hoy.delta);
+
+  /* El promedio del período es del PERÍODO, no de media hoja. */
+  const todos = vals.reduce((a, b) => a + b, 0) / vals.length;
+  ok('el promedio del período es el de todos sus registros',
+     Math.abs(area.valor - todos) < 0.06, area.valor + ' vs ' + todos.toFixed(2));
 }
 
 console.log('\n════════════════════════════════════════');
