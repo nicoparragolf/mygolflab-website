@@ -376,6 +376,82 @@ const ok = (n, c, d) => {
     await p.close();
   }
 
+  /* 2026-12-03 · Los cambios del brief de esta noche. */
+  console.log('\n── 10 · empezar a entrenar: sólo las áreas ──');
+  {
+    const p = await abrir('dashboard');
+    await p.evaluate(() => { window.MGL_SESION_UI.inicio(); });
+    await p.waitForTimeout(400);
+    ok('pregunta qué vas a entrenar', !!(await p.$('#mgsAreasIni')));
+    ok('y ya no pregunta dónde', !(await p.$('#mgsLugar')));
+    ok('el párrafo largo se acortó', await p.evaluate(() => {
+      var d = document.querySelector('.mgs .sub');
+      return !!d && d.textContent.length < 60;
+    }));
+    await p.close();
+  }
+
+  console.log('\n── 11 · bajo el umbral: gris, no rojo ──');
+  {
+    const p = await abrir('dashboard');
+    await p.evaluate(() => {
+      var M = window.MGL_SESIONES;
+      M.actual = () => ({ id: 's1', tipo: 'entrenamiento', areas: ['driving'],
+        inicio: new Date(Date.now() - 3600000).toISOString() });
+      M.drillsDeAreas = async () => ([]);
+      window.MGL_SESION_UI.cierre();
+    });
+    await p.waitForTimeout(400);
+
+    /* un 5: bajo el umbral */
+    await p.$eval('.mgs-ssc[data-area="driving"] .mgs-rango', n => {
+      n.value = 5; n.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await p.waitForTimeout(120);
+    const bajo = await p.evaluate(() => {
+      var r = document.querySelector('.mgs-ssc[data-area="driving"] .mgs-rango');
+      var v = document.querySelector('.mgs-val[data-v="driving"]');
+      return { punto: r.classList.contains('bajo'), numero: v.classList.contains('bajo') };
+    });
+    ok('el punto se marca bajo el umbral', bajo.punto);
+    ok('y el número lo sigue', bajo.numero);
+    ok('el gris no es el rojo de los errores', await p.evaluate(() => {
+      var css = Array.from(document.querySelectorAll('style'))
+        .map(s => s.textContent).join('');
+      return css.indexOf('.mgs-rango.tocado.bajo::-webkit-slider-thumb{background:#8a8a8a}') > -1
+          && css.indexOf('.mgs-rango.tocado.bajo::-webkit-slider-thumb{background:#C85A4A}') === -1;
+    }));
+
+    /* un 8: sobre el umbral, vuelve el teal */
+    await p.$eval('.mgs-ssc[data-area="driving"] .mgs-rango', n => {
+      n.value = 8; n.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await p.waitForTimeout(120);
+    ok('sobre el umbral se le quita la marca', await p.evaluate(() =>
+      !document.querySelector('.mgs-ssc[data-area="driving"] .mgs-rango').classList.contains('bajo')));
+
+    /* lo que escribes, en blanco */
+    ok('la nota no hereda el gris de los avisos', await p.evaluate(() => {
+      var t = document.querySelector('#mgsNota');
+      if (!t) return false;
+      var c = getComputedStyle(t);
+      return c.color === 'rgb(255, 255, 255)' && parseFloat(c.fontSize) > 13;
+    }));
+
+    /* las horas, con el inicio real */
+    ok('el cierre pregunta las dos horas', !!(await p.$('#mgsIni')) && !!(await p.$('#mgsFin')));
+    await p.fill('#mgsIni', '09:00');
+    await p.fill('#mgsFin', '11:30');
+    await p.waitForTimeout(150);
+    ok('y calcula la duración', (await p.textContent('#mgsDur2')) === '2 h 30 min',
+       await p.textContent('#mgsDur2'));
+    await p.fill('#mgsFin', '08:00');
+    await p.waitForTimeout(150);
+    ok('avisa si el término va antes del inicio',
+       (await p.textContent('#mgsDur2')) === 'revisa las horas');
+    await p.close();
+  }
+
   console.log('\n════════════════════════════════════════');
   console.log(ok_ + ' pasaron · ' + mal + ' fallaron');
   await b.close();

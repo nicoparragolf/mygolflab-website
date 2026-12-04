@@ -72,7 +72,7 @@
       '.mgs-busca{position:relative}',
       '.mgs-busca input{width:100%;box-sizing:border-box;background:#141414;',
       '  border:1px solid #2e2e2e;border-radius:10px;padding:11px 13px;min-height:44px;',
-      '  color:#f0f0f0;font-family:"Barlow",sans-serif;font-size:15px;margin-top:8px}',
+      '  color:#fff;font-family:"Barlow",sans-serif;font-size:15px;margin-top:8px}',
       '.mgs-busca input:focus{outline:none;border-color:#2dd4bf}',
       '.mgs-busca input::placeholder{color:#4a4a4a}',
       '.mgs-result{display:none;position:absolute;left:0;right:0;top:100%;z-index:3;',
@@ -86,13 +86,21 @@
       '.mgs-op:hover{background:#1e1e1e}',
       '.mgs-op i{display:block;font-style:normal;font-size:11.5px;color:#5e5e5e;margin-top:2px}',
       '.mgs-result .nada{padding:12px 14px;font-size:13.5px;color:#5e5e5e}',
-      '.mgs-elegidos{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}',
-      '.mgs-elegidos:empty{margin-top:0}',
-      '.mgs-nota{width:100%;box-sizing:border-box;background:#141414;border:1px solid #2e2e2e;',
-      '  border-radius:10px;padding:11px 13px;color:#f0f0f0;font-family:"Barlow",sans-serif;',
+      /* 2026-12-03 · El bloque del buscador necesita su propio aire abajo: sin
+         esto el campo quedaba pegado al título de la sensación de control y
+         los dos bloques se leían como uno solo. Va en .mgs-elegidos porque es
+         el último elemento del bloque, esté vacío o con drills dentro. */
+      '.mgs-elegidos{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px;margin-bottom:22px}',
+      '.mgs-elegidos:empty{margin-top:0;margin-bottom:18px}',
+      /* 2026-12-03 · Se llama .mgs-libre y no .mgs-nota porque .mgs-nota ya
+         existía más abajo para los avisos de letra chica gris, y al declararse
+         después pisaba el color y el tamaño: lo que escribías salía gris a
+         11.5px, como si fuera un aviso del sistema y no tu propia nota. */
+      '.mgs-libre{width:100%;box-sizing:border-box;background:#141414;border:1px solid #2e2e2e;',
+      '  border-radius:10px;padding:11px 13px;color:#fff;font-family:"Barlow",sans-serif;',
       '  font-size:15px;line-height:1.5;resize:vertical;margin-top:8px}',
-      '.mgs-nota:focus{outline:none;border-color:#2dd4bf}',
-      '.mgs-nota::placeholder{color:#4a4a4a}',
+      '.mgs-libre:focus{outline:none;border-color:#2dd4bf}',
+      '.mgs-libre::placeholder{color:#4a4a4a}',
       '.mgs-horas{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}',
       '.mgs-horas label{flex:1;min-width:112px;font-family:"Barlow Condensed",sans-serif;',
       '  font-weight:600;font-size:11px;letter-spacing:.1em;text-transform:uppercase;',
@@ -114,6 +122,7 @@
       '.mgs-ssc .nm .mgs-val{margin-left:auto;font-family:"Bebas Neue",sans-serif;',
       '  font-size:19px;color:#3d3d3d;line-height:1}',
       '.mgs-ssc .nm .mgs-val.puesto{color:#2dd4bf}',
+      '.mgs-ssc .nm .mgs-val.puesto.bajo{color:#8a8a8a}',
       '.mgs-barra{position:relative;padding:3px 0}',
       '.mgs-rango{-webkit-appearance:none;appearance:none;width:100%;height:28px;',
       '  background:none;cursor:pointer;display:block;margin:0}',
@@ -127,11 +136,16 @@
       '  margin-top:-11px;box-shadow:0 2px 6px rgba(0,0,0,.5)}',
       '.mgs-rango::-moz-range-thumb{width:28px;height:28px;border-radius:50%;',
       '  background:#3d3d3d;border:2px solid #0f0f0f;box-shadow:0 2px 6px rgba(0,0,0,.5)}',
-      /* sin tocar se ve apagado; al tocarlo toma color, y rojo bajo el umbral */
+      /* Sin tocar se ve apagado; al tocarlo toma color.
+         2026-12-03 · Bajo el umbral era rojo (#C85A4A) y quedaba hostil:
+         reportar honestamente un 5 no es un error que haya que marcar en
+         rojo, y el rojo invita a inflar el número para que se vea bien, que
+         es justo lo que arruinaría el dato. Gris claro: se distingue del teal
+         sin acusar a nadie. El rojo se queda para los errores de verdad. */
       '.mgs-rango.tocado::-webkit-slider-thumb{background:#2dd4bf}',
       '.mgs-rango.tocado::-moz-range-thumb{background:#2dd4bf}',
-      '.mgs-rango.tocado.bajo::-webkit-slider-thumb{background:#C85A4A}',
-      '.mgs-rango.tocado.bajo::-moz-range-thumb{background:#C85A4A}',
+      '.mgs-rango.tocado.bajo::-webkit-slider-thumb{background:#8a8a8a}',
+      '.mgs-rango.tocado.bajo::-moz-range-thumb{background:#8a8a8a}',
       /* la marca del umbral, en la posición exacta del 7 de una escala 1-10 */
       '.mgs-umb{position:absolute;top:7px;left:66.666%;width:2px;height:18px;',
       '  background:#5e5e5e;border-radius:2px;pointer-events:none;transform:translateX(-1px)}',
@@ -267,7 +281,13 @@
       var a = r.getAttribute('data-a'), v = Number(r.value);
       valores[a] = v;
       var et = raiz.querySelector('.mgs-val[data-v="' + a + '"]');
-      if (et) { et.textContent = v; et.classList.add('puesto'); }
+      if (et) {
+        et.textContent = v;
+        et.classList.add('puesto');
+        /* El número sigue al punto: con el punto gris bajo el umbral, un
+           número teal al lado se contradecía solo. */
+        et.classList.toggle('bajo', v < 7);
+      }
       r.classList.add('tocado');
       r.classList.toggle('bajo', v < 7);
       r.setAttribute('aria-valuetext', v + ' de 10');
@@ -375,9 +395,12 @@
 
     abrirHoja(
       '<h3>Empezar a entrenar</h3>' +
-      '<div class="sub">Se queda abierta mientras entrenas. Los drills que hagas ' +
-        'van a colgar de esta sesión, y al cerrarla te preguntamos cómo te fue.</div>' +
-      '<div class="et">¿Dónde?</div><div class="mgs-chips" id="mgsLugar"></div>' +
+      /* 2026-12-03 · Se fue "¿Dónde?". El lugar no se usa en ningún cálculo:
+         el área de juego ya dice de qué se trató la sesión, y preguntar dónde
+         era un toque más por un dato que nadie lee. Lo único que importa acá
+         es qué vas a entrenar. El párrafo largo que explicaba el mecanismo de
+         la sesión abierta quedó en una línea. */
+      '<div class="sub">Queda abierta hasta que la termines.</div>' +
       /* 2026-12-03 · Las áreas no se preguntaban al empezar, así que la sesión
          quedaba sin ninguna. Y como areasAPreguntar() cae en "todas" cuando la
          sesión no tiene áreas, al terminar te pedía la SSC del putt aunque no
@@ -389,8 +412,6 @@
       '<button class="mgs-sec" id="mgsNo">Ahora no</button>' +
       '<div class="mgs-mal"></div>',
       function (raiz) {
-        var leerLugar = chips(raiz.querySelector('#mgsLugar'),
-          M.LUGARES.map(function (l) { return { id: l, nombre: l }; }), null);
         var leerAreas = chipsVarias(raiz.querySelector('#mgsAreasIni'), M.AREAS, opts.areas || []);
         raiz.querySelector('#mgsNo').onclick = cerrarHoja;
         raiz.querySelector('#mgsIr').onclick = async function () {
@@ -398,7 +419,7 @@
           /* Sin áreas no se bloquea: se puede empezar y decidir sobre la
              marcha. Al terminar se preguntan las cuatro, como antes. */
           var b = this; b.disabled = true; b.textContent = 'Abriendo…';
-          var s = await M.abrir({ lugar: leerLugar(), areas: areas.length ? areas : null,
+          var s = await M.abrir({ areas: areas.length ? areas : null,
                                   foco_id: opts.foco_id || null });
           if (!s) { mostrarMal(raiz, M.error() || 'No se pudo abrir la sesión.');
                     b.disabled = false; b.textContent = 'Empezar'; return; }
@@ -456,10 +477,17 @@
     var esVuelta = obligatoria;          // vuelta de práctica o de campeonato
     var filas = areas.map(function (a) { return filaSSC(a, M._nombreDeArea(a)); }).join('');
 
+    /* Las dos horas que se muestran: el inicio real de la sesión, y ahora
+       redondeado a los 5 minutos. Si la sesión no tiene inicio (no debería
+       pasar, pero las filas viejas existen), se asume una hora antes. */
+    var cierre0 = new Date(Math.round(Date.now() / 300000) * 300000);
+    var arranque = s.inicio ? new Date(s.inicio) : new Date(cierre0.getTime() - 3600000);
+
     abrirHoja(
       /* 2026-12-03 · "Cerrar la sesión" se confunde con salir de la cuenta,
          que es lo que esas palabras significan en todo el resto del sitio. */
       '<h3>' + (esVuelta ? 'Terminar la vuelta' : 'Terminar entrenamiento') + '</h3>' +
+      /* marcador: las horas se calculan arriba, en arranque y cierre0 */
       /* 2026-12-03 · Primero QUÉ hiciste, después CÓMO te sentiste. Los drills
          van antes porque el jugador los tiene frescos y porque la sensación
          se responde mejor mirando lo que acaba de hacer. */
@@ -482,13 +510,27 @@
         ((window.MGL_SESIONES && window.MGL_SESIONES.SSC_QUE_ES) || '') + '</div>' +
       (esVuelta ? bloqueVuelta() : '') +
       filas +
-      '<div class="et">¿Cuánto duró?</div><div class="mgs-chips" id="mgsDur"></div>' +
+      /* 2026-12-03 · Se fueron los chips de "¿Cuánto duró?". Acá la hora de
+         inicio YA la sabemos — la sesión se abrió a una hora — así que
+         pedir la duración en bloques de 15 minutos era pedir que el jugador
+         calculara algo que el sistema puede restar. Se muestran las dos
+         horas, con el inicio real y el término en ahora, y las dos se
+         pueden corregir: nadie cierra la sesión en el segundo exacto en que
+         guardó el último putt. */
+      '<div class="et">¿A qué hora?</div>' +
+      '<div class="mgs-horas">' +
+        '<label>Empezó<input type="time" class="mgs-campo" id="mgsIni" value="' +
+          hhmm(arranque) + '"></label>' +
+        '<label>Terminó<input type="time" class="mgs-campo" id="mgsFin" value="' +
+          hhmm(cierre0) + '"></label>' +
+        '<span class="mgs-dur" id="mgsDur2"></span>' +
+      '</div>' +
       /* 2026-12-03 · La nota. Va al final y es opcional a propósito: el
          jugador acaba de entrenar y lo que se le queda es una sensación —
          "hoy me salió mirando la bola un segundo más" — que a la semana se
          le olvida. Un campo vacío no cuesta nada; el que lo necesita, lo usa. */
       '<div class="et">¿Algo que quieras recordar?<i>opcional</i></div>' +
-      '<textarea class="mgs-nota" id="mgsNota" rows="2" ' +
+      '<textarea class="mgs-libre" id="mgsNota" rows="2" ' +
         'placeholder="Lo que te funcionó, lo que sentiste, lo que quieres probar la próxima."></textarea>' +
       '<button class="mgs-ok" id="mgsIr">Guardar y cerrar</button>' +
       '<button class="mgs-sec" id="mgsNo">Seguir entrenando</button>' +
@@ -503,10 +545,9 @@
           ? chips(raiz.querySelector('#mgsHoyos'),
               [{ id: '18', nombre: '18 hoyos' }, { id: '9', nombre: '9 hoyos' }], '18')
           : function () { return null; };
-        var sugerida = M._duracionReal(s.inicio, new Date().toISOString());
-        var leerDur = chips(raiz.querySelector('#mgsDur'),
-          M.DURACIONES.map(function (d) { return { id: String(d), nombre: d + ' min' }; }),
-          sugerida ? String(cercana(sugerida, M.DURACIONES)) : null);
+        /* La duracion sale de las dos horas y se pinta en vivo, igual que
+           en la hoja de registrar algo ya hecho. */
+        var leerDur = cablearHoras(raiz);
 
         raiz.querySelector('#mgsNo').onclick = cerrarHoja;
         raiz.querySelector('#mgsIr').onclick = async function () {
@@ -535,8 +576,14 @@
             mostrarMal(raiz, 'En una vuelta hay que responder las cuatro áreas.');
             return;
           }
-          var b = this; b.disabled = true; b.textContent = 'Guardando…';
+          /* Las horas se validan ANTES de deshabilitar el botón: si el
+             término quedo antes del inicio no hay nada que guardar. */
           var d = leerDur();
+          if (d !== null && d <= 0) {
+            mostrarMal(raiz, 'La hora de término tiene que ser posterior a la de inicio.');
+            return;
+          }
+          var b = this; b.disabled = true; b.textContent = 'Guardando…';
           var nota = (raiz.querySelector('#mgsNota') || {}).value || '';
           var elegidos = leerDrills();
           var c = await M.cerrar({ duracion_min: d ? Number(d) : null, ssc: ssc,
@@ -553,11 +600,10 @@
       });
   }
 
-  function cercana(v, lista) {
-    var mejor = lista[0];
-    lista.forEach(function (x) { if (Math.abs(x - v) < Math.abs(mejor - v)) mejor = x; });
-    return mejor;
-  }
+  /* 2026-12-03 · Acá vivía cercana(), que redondeaba la duración real al
+     chip más parecido de DURACIONES. Las dos hojas preguntan ahora la hora
+     de inicio y la de término, así que la duración es una resta exacta y no
+     hay a qué redondearla. */
 
 
   /* ═══ 3 · ANOTAR UNA QUE YA PASÓ ═══
@@ -586,9 +632,6 @@
     };
 
     var hoy = new Date();
-    var hhmm = function (d) {
-      return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-    };
     /* Por defecto, una sesi\u00f3n que termin\u00f3 reci\u00e9n y dur\u00f3 una hora. */
     var fin = new Date(Math.round(hoy.getTime() / 300000) * 300000);
     var ini = new Date(fin.getTime() - 3600000);
@@ -596,8 +639,11 @@
     var h = '<h3>' + TITULOS[modo] + '</h3>' +
       '<div class="sub">' + SUBS[modo] + '</div>' +
 
+      /* 2026-12-03 · Se fueron los atajos "Hoy / Ayer / <día>". El
+         calendario nativo ya abre en hoy y muestra la semana completa, así
+         que los atajos duplicaban tres de sus casillas y hacían dudar cuál
+         manda. Queda una sola forma de elegir el día. */
       '<div class="et">\u00bfQu\u00e9 d\u00eda?</div>' +
-      '<div class="mgs-chips" id="mgsRapido"></div>' +
       '<input type="date" class="mgs-campo" id="mgsFecha" value="' + fecha(hoy) +
         '" max="' + fecha(hoy) + '" aria-label="D\u00eda">' +
 
@@ -629,37 +675,7 @@
       var cFin = raiz.querySelector('#mgsFin');
       var etDur = raiz.querySelector('#mgsDur2');
 
-      /* Los atajos escriben en el calendario, no compiten con \u00e9l. */
-      var rapido = [
-        { id: fecha(hoy), nombre: 'Hoy' },
-        { id: fecha(new Date(Date.now() - 86400000)), nombre: 'Ayer' },
-        { id: fecha(new Date(Date.now() - 2 * 86400000)),
-          nombre: diaSemana(new Date(Date.now() - 2 * 86400000)) }
-      ];
-      var leerRapido = chips(raiz.querySelector('#mgsRapido'), rapido, fecha(hoy));
-      raiz.querySelector('#mgsRapido').addEventListener('click', function () {
-        var v = leerRapido(); if (v) cFecha.value = v;
-      });
-
-      function minutos() {
-        var a = (cIni.value || '').split(':'), b = (cFin.value || '').split(':');
-        if (a.length < 2 || b.length < 2) return null;
-        var m = (Number(b[0]) * 60 + Number(b[1])) - (Number(a[0]) * 60 + Number(a[1]));
-        /* Una sesi\u00f3n que cruza la medianoche no existe en golf: si el fin
-           queda antes del inicio, es que el jugador se equivoc\u00f3. */
-        return m;
-      }
-      function pintarDur() {
-        var m = minutos();
-        if (m === null) { etDur.textContent = ''; return; }
-        if (m <= 0) { etDur.textContent = 'revisa las horas'; etDur.classList.add('mal'); return; }
-        etDur.classList.remove('mal');
-        var hh = Math.floor(m / 60), mm = m % 60;
-        etDur.textContent = (hh ? hh + ' h' : '') + (hh && mm ? ' ' : '') + (mm ? mm + ' min' : '');
-      }
-      cIni.addEventListener('input', pintarDur);
-      cFin.addEventListener('input', pintarDur);
-      pintarDur();
+      var minutos = cablearHoras(raiz);
 
       var leerAreas = modo === 'vuelta' ? null
         : chipsVarias(raiz.querySelector('#mgsAreas'), M.AREAS, []);
@@ -766,14 +782,55 @@
     return !ins.error;
   }
 
+  /* Lee las dos horas de una hoja, pinta la duracion en vivo y la devuelve
+     en minutos. Devuelve null si falta una hora, y un numero negativo o
+     cero si el termino quedo antes del inicio: quien llama decide si eso
+     es un error que hay que mostrar.
+
+     Esta misma funcion la usan la hoja de terminar y la de registrar algo
+     ya hecho, para que la duracion se calcule igual en las dos. */
+  function cablearHoras(raiz) {
+    var cIni = raiz.querySelector('#mgsIni');
+    var cFin = raiz.querySelector('#mgsFin');
+    var et   = raiz.querySelector('#mgsDur2');
+    if (!cIni || !cFin) return function () { return null; };
+
+    function minutos() {
+      var a = (cIni.value || '').split(':'), b = (cFin.value || '').split(':');
+      if (a.length < 2 || b.length < 2) return null;
+      return (Number(b[0]) * 60 + Number(b[1])) - (Number(a[0]) * 60 + Number(a[1]));
+    }
+    function pintar() {
+      if (!et) return;
+      var m = minutos();
+      if (m === null) { et.textContent = ''; et.classList.remove('mal'); return; }
+      /* Una sesion que cruza la medianoche no existe en golf: si el fin
+         queda antes del inicio, es que el jugador se equivoco. */
+      if (m <= 0) { et.textContent = 'revisa las horas'; et.classList.add('mal'); return; }
+      et.classList.remove('mal');
+      var hh = Math.floor(m / 60), mm = m % 60;
+      et.textContent = (hh ? hh + ' h' : '') + (hh && mm ? ' ' : '') + (mm ? mm + ' min' : '');
+    }
+    cIni.addEventListener('input', pintar);
+    cFin.addEventListener('input', pintar);
+    pintar();
+    return minutos;
+  }
+
+  /* La hora en HH:MM para un <input type="time">. La usan las dos hojas
+     que preguntan horas: la de registrar algo ya hecho y la de terminar. */
+  function hhmm(d) {
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+
   function fecha(d) {
     return d.getFullYear() + '-' +
            String(d.getMonth() + 1).padStart(2, '0') + '-' +
            String(d.getDate()).padStart(2, '0');
   }
-  function diaSemana(d) {
-    return ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][d.getDay()];
-  }
+  /* 2026-12-03 · Acá vivía diaSemana(), que nombraba el tercer atajo de fecha
+     ("Hoy / Ayer / Martes"). Esos atajos se fueron: el calendario nativo ya
+     abre en hoy y muestra la semana, así que los duplicaba. */
 
 
   window.MGL_SESION_UI = {
@@ -784,7 +841,6 @@
     cerrar: cerrarHoja,
     alTerminar: function (fn) { AL_TERMINAR = fn; },
     /* puras, para probarlas */
-    _cercana: cercana,
     _fecha: fecha
   };
 })();
