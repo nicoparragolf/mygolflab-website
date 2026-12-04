@@ -74,8 +74,11 @@
     { id: 'entrenamiento',     nombre: 'Entrenamiento' },
     { id: 'vuelta_practica',   nombre: 'Vuelta de práctica' },
     { id: 'vuelta_campeonato', nombre: 'Vuelta de campeonato' },
-    { id: 'combine',           nombre: 'Combine' },
-    { id: 'mini_combine',      nombre: 'Mini combine' }
+    /* 2026-12-04 · "Combine" pasó a "Lab Test": Trackman Combine es un
+       producto con dueño, y llamarlo igual nos ponía a parecer una
+       imitación cuando el nuestro es otro test. */
+    { id: 'lab_test',          nombre: 'Lab Test' },
+    { id: 'mini_lab_test',     nombre: 'Mini Lab Test' }
   ];
 
   /* Los lugares que definimos para el planificador */

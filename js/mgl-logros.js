@@ -82,12 +82,12 @@
       senal: 'rondas', unidad: 'rondas' },
 
     /* Empieza en 1, a diferencia del criterio general de no premiar la
-       primera vez. Es la excepción acordada: hacer el primer combine son 48
+       primera vez. Es la excepción acordada: hacer el primer Lab Test son 48
        bolas y una hora, o sea un acto de compromiso, no participación. */
-    { id: 'combine', nombre: 'Combine', que: 'combines completados',
+    { id: 'lab_test', nombre: 'Medidor', que: 'Lab Tests completados',
       umbrales: [1, 5, 10, 20, 50, 100, 150], fuente: null,
-      senal: 'combines', unidad: 'combines',
-      falta: 'el combine todavía no se registra en ninguna parte' },
+      senal: 'lab_tests', unidad: 'Lab Tests',
+      falta: 'falta la captura del Lab Test' },
 
     { id: 'bibliotecario', nombre: 'Bibliotecario', que: 'videos vistos completos',
       umbrales: [5, 10, 25, 50, 75, 100, 150], fuente: null,
@@ -138,16 +138,16 @@
       logrado: function (s) { return s.seis_areas_un_mes; } },
 
     { id: 'record_propio', nombre: 'Récord propio', familia: 'rendimiento',
-      condicion: 'Batir tu propia marca en el combine', fuente: null,
-      falta: 'el combine todavía no se registra' },
+      condicion: 'Batir tu propia marca en el Lab Test', fuente: null,
+      falta: 'falta la captura del Lab Test' },
 
     { id: 'tres_al_hilo', nombre: 'Tres al hilo', familia: 'rendimiento',
-      condicion: 'Tres combines consecutivos mejorando', fuente: null,
-      falta: 'el combine todavía no se registra' },
+      condicion: 'Tres Lab Tests consecutivos mejorando', fuente: null,
+      falta: 'falta la captura del Lab Test' },
 
     { id: 'sobre_el_promedio', nombre: 'Sobre el promedio', familia: 'rendimiento',
-      condicion: 'Tu combine supera el de tu grupo de hándicap', fuente: null,
-      falta: 'hace falta el combine y la base de usuarios para el promedio' },
+      condicion: 'Tu Lab Test supera el de tu banda de hándicap', fuente: null,
+      falta: 'falta la captura y el promedio por banda de hándicap' },
 
     /* ── Juego ───────────────────────────────────────────────────────────── */
     { id: 'primera_ronda', nombre: 'Primera ronda', familia: 'juego',
@@ -183,8 +183,8 @@
       logrado: function (s) { return s.doble_jornada; } },
 
     { id: 'perfeccion', nombre: 'Perfección', familia: 'secretos', secreto: true,
-      condicion: 'Un bloque del combine sin una bola fuera de zona', fuente: null,
-      falta: 'el combine todavía no se registra' },
+      condicion: 'Un bloque del Lab Test sin una bola fuera de zona', fuente: null,
+      falta: 'falta la captura del Lab Test' },
 
     { id: 'sin_excusas', nombre: 'Sin excusas', familia: 'secretos', secreto: true,
       condicion: 'Una sesión un día que marcaste como "sin tiempo"', fuente: null,
@@ -432,7 +432,7 @@
       seis_areas_un_mes: seisAreas,
 
       /* todavía sin fuente */
-      combines: 0,
+      lab_tests: 0,
       videos: 0
     };
   }

@@ -86,7 +86,7 @@
       chip = '<div class="chip' + clase + '">' + signo +
              (r.es_evento ? String(Math.abs(r.delta)) : Math.abs(r.delta).toFixed(1)) +
              (r.es_evento ? ' vs. el anterior'
-              : (r.por_registros ? ' vs. tus 3 anteriores' : ' vs. período anterior')) +
+              : (r.por_registros ? ' tus últimos 3' : ' vs. período anterior')) +
              '</div>';
     } else if (r.valor != null) {
       chip = '<div class="chip">Sin comparación todavía</div>';
@@ -136,11 +136,11 @@
       /* Sin período anterior, la comparación es la misma que hace la flecha de
          Hoy: tus últimos 3 registros contra los 3 previos. Decir "del período
          anterior" sería mentir sobre contra qué se está midiendo. */
-      var dir = r.delta === 0 ? 'vienes igual que en los 3 previos'
+      var dir = r.delta === 0 ? 'tus últimos 3 vienen justo en ese promedio'
               : (r.delta > 0 ? 'tus últimos 3 van ' + Math.abs(r.delta).toFixed(1) +
-                               ' sobre los 3 previos'
+                               ' sobre ese promedio'
                              : 'tus últimos 3 van ' + Math.abs(r.delta).toFixed(1) +
-                               ' bajo los 3 previos');
+                               ' bajo ese promedio');
       t = nombre + ' promedia <b' + cl + '>' + r.valor.toFixed(1) +
           '</b> en este período, y ' + dir + '.';
     } else if (r.comparable) {

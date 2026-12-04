@@ -25,7 +25,8 @@
    Lo que NO hay todavía, y por eso no aparece en el selector:
      · El índice técnico por falla: vive en swing_analyses y necesita su
        propia forma de agregar, que no es un promedio.
-     · El combine: todavía no se registra en ninguna parte.
+     · La captura del Lab Test: la tarjeta existe, la forma de anotar las
+       48 bolas todavía no.
    ───────────────────────────────────────────────────────────────────────── */
 (function () {
   'use strict';
@@ -344,16 +345,18 @@
        contra el cual medirse.
 
        Y esa comparación usa LA MISMA REGLA que la flecha de Hoy: los últimos
-       VENTANA registros contra los VENTANA anteriores. Antes partía el período
-       en dos mitades, y con los mismos datos Hoy decía ▲ 0.6 mientras esta
-       pantalla decía ▼ 0.6. Dos respuestas opuestas a la misma pregunta en dos
-       pantallas que el jugador abre una desde la otra. */
+       VENTANA registros contra EL PROMEDIO DEL PERÍODO, que es el número
+       grande de esta misma pantalla.
+
+       2026-12-04 (tarde) · Antes comparábamos contra los VENTANA registros
+       previos. Era un cuarto número que no se ve en ninguna parte, y además
+       no coincidía con lo que hacía Hoy. Comparar contra el promedio deja la
+       cuenta a la vista: número + flecha = tus últimos 3. */
     if (!comparable && v != null && ahora.length >= VENTANA * 2) {
-      var pv = prom(ahora.slice(-VENTANA * 2, -VENTANA));
       var pn = prom(ahora.slice(-VENTANA));
-      if (pv != null && pn != null) {
-        a = pv;
-        delta = Math.round((pn - pv) * 10) / 10;
+      if (pn != null) {
+        a = v;
+        delta = Math.round((pn - v) * 10) / 10;
         comparable = true; porRegistros = true;
       }
     }

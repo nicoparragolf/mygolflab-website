@@ -300,14 +300,24 @@ console.log('\n── 9 · estados de madurez ──');
   const s1 = D._construirSSC(corto);
   ok('con 6 registros en 4 días ya hay flecha',
      s1.areas.driving.tendencia === 'sube', String(s1.areas.driving.tendencia));
-  ok('y compara contra los 3 anteriores, no contra hace 30 días',
-     s1.areas.driving.anterior === 5.3, String(s1.areas.driving.anterior));
+  /* 2026-12-04 (tarde) · La flecha compara los últimos 3 contra el PROMEDIO
+     DEL MES, que es el número grande de al lado. Así se puede verificar de un
+     vistazo: número + flecha = tus últimos 3. Antes comparaba contra los 3
+     previos, que es un cuarto número que el jugador no ve en ninguna parte. */
+  ok('compara contra el promedio del mes, que es el número grande',
+     s1.areas.driving.anterior === s1.areas.driving.valor,
+     s1.areas.driving.anterior + ' vs ' + s1.areas.driving.valor);
+  ok('y la flecha se verifica sumando',
+     Math.abs((s1.areas.driving.valor + s1.areas.driving.delta) -
+              s1.areas.driving.ultimos) < 0.06,
+     s1.areas.driving.valor + ' + ' + s1.areas.driving.delta +
+     ' = ' + s1.areas.driving.ultimos);
 
   /* Con cinco no alcanza: hacen falta 3 a cada lado. */
   const s2 = D._construirSSC(corto.slice(0, 5));
   ok('con 5 todavía no hay flecha', s2.areas.driving.tendencia === null,
      String(s2.areas.driving.tendencia));
-  ok('y no dice que esté plano: dice nada', s2.areas.driving.anterior === null);
+  ok('y no dice que esté plano: dice nada', s2.areas.driving.delta === null);
 
   /* Bajar también se ve. */
   const baja = [
@@ -327,9 +337,9 @@ console.log('\n── 9 · estados de madurez ──');
   ok('el número grande sigue siendo el promedio ponderado',
      s1.areas.driving.valor === D._sscDeArea(corto, 'driving', Date.now()).valor);
 
-  const t = D._tramosDeArea(corto, 'driving');
-  ok('los tramos son los 3 últimos contra los 3 previos',
-     t.ahora === 7.7 && t.antes === 5.3, JSON.stringify(t));
+  ok('los últimos son los 3 más recientes del área',
+     D._ultimosDeArea(corto, 'driving') === 7.7,
+     String(D._ultimosDeArea(corto, 'driving')));
 }
 
 /* 2026-12-04 · El gráfico de la pantalla de métrica.

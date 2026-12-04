@@ -264,6 +264,26 @@
   }
 
   /* ═══ SSC ═══ */
+  /* 2026-12-04 · La línea del Lab Test, bajo la SSC. Es un enlace, no un
+     botón: lleva a la pantalla del test, no registra nada. */
+  .labtest {
+    display: flex; align-items: baseline; gap: 8px; margin-top: 10px;
+    padding: 11px 13px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 11px; text-decoration: none; color: inherit;
+    transition: border-color .18s, background .18s;
+  }
+  .labtest:hover { border-color: var(--line2, #2e2e2e); background: var(--c161616, #161616); }
+  .lt-t {
+    font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 11px;
+    letter-spacing: .1em; text-transform: uppercase; color: var(--dim);
+  }
+  .lt-n { font-family: 'Bebas Neue', sans-serif; font-size: 23px; line-height: 1; color: var(--teal); }
+  .lt-de { font-size: 11px; color: var(--dim2); }
+  .lt-v { font-size: 13px; color: var(--txt); }
+  .lt-c { margin-left: auto; font-size: 11px; color: var(--dim2); }
+  .lt-f { color: var(--dim2); font-size: 15px; line-height: 1; }
+  @media (max-width: 380px) { .lt-c { display: none; } }
+
   .ssc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
   /* 2026-12-03 · Ahora es un enlace a la pantalla del área, así que necesita
      quitarse el subrayado y el azul de enlace, y mostrar que se puede tocar. */
@@ -725,8 +745,6 @@ function pintarHoy(d) {
              '<button id="btnYaEntrene">Ya entrené</button>' +
              '<span class="sep">·</span>' +
              '<button id="btnYaJugue">Ya jugué</button>' +
-             '<span class="sep">·</span>' +
-             '<button id="btnCombine">Combine</button>' +
            '</div>' +
          '</div>';
     $('bloqueHoy').innerHTML = h;
@@ -775,8 +793,6 @@ function pintarHoy(d) {
              '<button id="btnYaEntrene">Ya entrené</button>' +
              '<span class="sep">·</span>' +
              '<button id="btnYaJugue">Ya jugué</button>' +
-             '<span class="sep">·</span>' +
-             '<button id="btnCombine">Combine</button>' +
            '</div>' +
      '</div>';
 
@@ -848,6 +864,29 @@ function pintarPila(d) {
 
 
 /* ═══ SSC ═══ */
+/* La línea del Lab Test bajo la SSC.
+
+   Tres estados, y los tres llevan al mismo lugar:
+     · con un test hecho: el puntaje y hace cuánto
+     · sin ninguno:       qué es y una invitación
+   Nunca desaparece, igual que los números de la SSC: un bloque que a veces
+   está y a veces no obliga a buscarlo. */
+function lineaLabTest(t) {
+  var dentro;
+  if (t && t.total != null) {
+    dentro = '<span class="lt-n">' + t.total + '</span>' +
+             '<span class="lt-de">/ ' + (t.maximo || 144) + '</span>' +
+             '<span class="lt-c">' + esc(t.hace || '') + '</span>';
+  } else {
+    dentro = '<span class="lt-v">Mide tu juego largo</span>' +
+             '<span class="lt-c">48 bolas, una hora</span>';
+  }
+  return '<a class="labtest" href="/es/metrica.html?m=labtest">' +
+           '<span class="lt-t">Lab Test</span>' + dentro +
+           '<span class="lt-f" aria-hidden="true">\u203A</span>' +
+         '</a>';
+}
+
 function pintarSSC(d) {
   var s = d.ssc;
   var h = '<div class="block">' +
@@ -878,7 +917,7 @@ function pintarSSC(d) {
     var flecha = '<div class="bl"></div>';
     if (!vacia && x.tendencia === 'sube')       flecha = '<div class="bl up">▲ ' + dif + '</div>';
     else if (!vacia && x.tendencia === 'baja')  flecha = '<div class="bl dn">▼ ' + dif + '</div>';
-    else if (!vacia && x.tendencia === 'plano') flecha = '<div class="bl">— sin cambio</div>';
+    else if (!vacia && x.tendencia === 'plano') flecha = '<div class="bl">— 0.0</div>';
 
     /* 2026-12-03 · Cada área abre su pantalla de profundidad. Antes eran
        <div> muertos: el jugador apretaba Driving esperando ver de dónde salía
@@ -901,6 +940,18 @@ function pintarSSC(d) {
   });
 
   h += '</div>';
+
+  /* 2026-12-04 · La línea del Lab Test, donde quedamos en el chat: el
+     dashboard NO muestra el desglose, sólo el último puntaje y la puerta.
+     Un puntaje suelto sin su desglose por distancia no significa nada y
+     ocupa espacio; el valor del test está en el detalle, y el detalle vive
+     en su propia pantalla.
+
+     Va pegada a la SSC y no en la fila de "Ya entrené · Ya jugué" porque no
+     es algo que anotas de pasada: es una medición. Y porque es la misma
+     pregunta que la SSC — cómo está tu juego — contestada con números en vez
+     de con sensación. */
+  h += lineaLabTest(d.lab_test);
 
   /* El signo informativo del estado de madurez: qué significa el gris y desde
      cuándo el número queda firme. Solo aparece si hay algo en pausa. */
@@ -1121,8 +1172,6 @@ function cablearSesion() {
   if (ya) ya.onclick = function () { UI.registro({ modo: 'entrenamiento' }); };
   var jug = $('btnYaJugue');
   if (jug) jug.onclick = function () { UI.registro({ modo: 'vuelta' }); };
-  var comb = $('btnCombine');
-  if (comb) comb.onclick = function () { UI.registro({ modo: 'combine' }); };
   var rssc = $('btnRegistrarSSC');
   if (rssc) rssc.onclick = function () { UI.registro(); };
 }
@@ -1229,7 +1278,7 @@ function datosDeEjemplo(caso) {
                pista: { ok_desde: 8, ok_hasta: 41, anterior: 78, actual: 55 } },
       ssc: { hay_datos: true, umbral: 7, total_registros: 5, minimo: 3,
              en_pausa: ['approach', 'corto', 'putt'], todas_firmes: false, areas: {
-        driving:  { valor: 7.2, anterior: 6.8, tendencia: 'sube', estado: 'sobre_umbral', registros: 3, firme: true,  faltan: 0 },
+        driving:  { valor: 7.2, anterior: 7.2, ultimos: 8.1, delta: 0.9, tendencia: 'sube', estado: 'sobre_umbral', registros: 3, firme: true,  faltan: 0 },
         approach: { valor: 6.5, anterior: null, tendencia: null,  estado: 'bajo_umbral',  registros: 2, firme: false, faltan: 1 },
         corto:    { valor: 5.5, anterior: null, tendencia: null,  estado: 'bajo_umbral',  registros: 1, firme: false, faltan: 2 },
         putt:     { valor: 6.8, anterior: null, tendencia: null,  estado: 'bajo_umbral',  registros: 1, firme: false, faltan: 2 }
@@ -1256,10 +1305,10 @@ function datosDeEjemplo(caso) {
              pista: { ok_desde: 8, ok_hasta: 41, anterior: 73, actual: 40 } },
     ssc: { hay_datos: true, umbral: 7, total_registros: 14, minimo: 3,
            en_pausa: [], todas_firmes: true, areas: {
-      driving:  { valor: 7.5, anterior: 7.1, tendencia: 'sube',  estado: 'sobre_umbral', registros: 4, firme: true, faltan: 0 },
-      approach: { valor: 7.1, anterior: 7.1, tendencia: 'plano', estado: 'sobre_umbral', registros: 4, firme: true, faltan: 0 },
-      corto:    { valor: 5.8, anterior: 6.2, tendencia: 'baja',  estado: 'bajo_umbral',  registros: 3, firme: true, faltan: 0 },
-      putt:     { valor: 6.4, anterior: 6.0, tendencia: 'sube',  estado: 'bajo_umbral',  registros: 3, firme: true, faltan: 0 }
+      driving:  { valor: 7.5, anterior: 7.5, ultimos: 8.3, delta: 0.8, tendencia: 'sube',  estado: 'sobre_umbral', registros: 4, firme: true, faltan: 0 },
+      approach: { valor: 7.1, anterior: 7.1, ultimos: 7.1, delta: 0,   tendencia: 'plano', estado: 'sobre_umbral', registros: 4, firme: true, faltan: 0 },
+      corto:    { valor: 5.8, anterior: 5.8, ultimos: 5.1, delta: -0.7, tendencia: 'baja',  estado: 'bajo_umbral',  registros: 3, firme: true, faltan: 0 },
+      putt:     { valor: 6.4, anterior: 6.4, ultimos: 6.9, delta: 0.5, tendencia: 'sube',  estado: 'bajo_umbral',  registros: 3, firme: true, faltan: 0 }
     }},
     tarjetas: [
       { tipo: 'accionable', color: 'teal', etiqueta: 'Chequeo',

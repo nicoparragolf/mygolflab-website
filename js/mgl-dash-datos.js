@@ -202,25 +202,22 @@
     return 'bajo_umbral';
   }
 
-  /* 2026-12-04 · La flecha compara REGISTROS, no días.
+  /* La flecha: tus últimos 3 registros contra TU PROPIO NÚMERO.
 
-     Antes miraba el promedio de hace 30 días, y eso tiene un problema que no
-     se ve hasta que lo vives: un jugador con 18 registros en cuatro días no
-     tiene flecha, porque hace 30 días no existía. Quien más usa la app es
-     justo el que más tarda en ver movimiento, que es exactamente al revés de
-     lo que uno quiere.
+     2026-12-04 (tarde) · Antes comparaba los últimos 3 contra los 3
+     anteriores. Funcionaba, pero medía contra algo que el jugador no ve en
+     ninguna parte: ese "promedio de los 3 previos" era un cuarto número que
+     sólo existía dentro del cálculo.
 
-     Ahora compara los últimos N registros del área contra los N anteriores.
-     Así el movimiento aparece al sexto registro de esa área y el ritmo lo pone
-     el jugador: el que entrena cuatro veces por semana ve la flecha en dos
-     semanas, y el que entrena una vez al mes la ve igual, sólo que más tarde.
+     Ahora compara los últimos 3 contra el promedio de 30 días, que es
+     exactamente el número grande que está al lado. La flecha pasa a decir
+     algo verificable de un vistazo: "tu promedio del mes es 6.7, y tus
+     últimas 3 sesiones van 1.3 sobre eso".
 
-     Dos reglas que la mantienen honesta:
-       · Se necesitan VENTANA registros a cada lado. Con menos, no hay flecha:
-         no es que esté plano, es que no sabemos.
-       · Se comparan promedios simples de cada tramo, no el promedio ponderado.
-         El ponderado ya pesa más lo reciente, así que usarlo en los dos lados
-         haría que el tramo viejo se compare consigo mismo descontado. */
+     Es como lo lee el Whoop: una línea base móvil y qué tan lejos estás de
+     ella hoy. Y tiene una ventaja sobre comparar tramos: la base se mueve
+     sola a medida que entrenas, así que la flecha no se queda pegada
+     celebrando una mejora de hace tres semanas. */
   var VENTANA_FLECHA = 3;
 
   function promedioDeTramo(lista) {
@@ -230,13 +227,22 @@
     return Math.round((s / lista.length) * 10) / 10;
   }
 
-  function tramosDeArea(registros, area) {
-    var del = registros.filter(function (r) { return r.area === area; })
-      .sort(function (x, y) { return new Date(x.fecha) - new Date(y.fecha); });
+  /* Los últimos VENTANA_FLECHA registros del área, dentro de la misma ventana
+     de 30 días que usa el promedio. Un registro de hace dos meses no debería
+     contar como "lo último". */
+  function ultimosDeArea(registros, area, hasta) {
+    var corte = new Date(hasta || Date.now());
+    var desde = new Date(corte.getTime() - SSC_DIAS * 86400000);
+    var del = registros.filter(function (r) {
+      if (r.area !== area) return false;
+      var f = new Date(r.fecha);
+      return f >= desde && f <= corte;
+    }).sort(function (x, y) { return new Date(x.fecha) - new Date(y.fecha); });
+
+    /* Con menos de 2 x VENTANA no hay flecha: si los últimos 3 son casi todo
+       lo que hay, se estarían comparando consigo mismos. */
     if (del.length < VENTANA_FLECHA * 2) return null;
-    var ultimos = del.slice(-VENTANA_FLECHA);
-    var previos = del.slice(-VENTANA_FLECHA * 2, -VENTANA_FLECHA);
-    return { ahora: promedioDeTramo(ultimos), antes: promedioDeTramo(previos) };
+    return promedioDeTramo(del.slice(-VENTANA_FLECHA));
   }
 
   function construirSSC(registros) {
@@ -251,17 +257,20 @@
       /* El número grande sigue siendo el promedio ponderado de siempre: es el
          que dice cómo estás. La flecha sale de los tramos, que dicen hacia
          dónde vas. Son dos preguntas distintas y por eso dos cálculos. */
-      var t = tramosDeArea(registros, a);
-      var p = t ? t.antes : null;
-      var vFlecha = t ? t.ahora : null;
+      /* El número grande es la base; los últimos 3 son lo que se compara
+         con ella. Los dos salen de la misma ventana de 30 días. */
+      var p = v;
+      var vFlecha = ultimosDeArea(registros, a, hoy);
 
       var n = ahora ? ahora.registros : 0;
 
       out.areas[a] = {
         valor: v,
-        /* El promedio de los VENTANA registros anteriores a los últimos
-           VENTANA, que es contra lo que se compara la flecha. */
+        /* Contra qué se compara la flecha: el propio promedio del mes, que
+           es el número grande de al lado. */
         anterior: p,
+        /* El promedio de los últimos VENTANA_FLECHA registros. */
+        ultimos: vFlecha,
 
         /* 2026-12-04 · Cuánto se movió, que es lo que muestra la flecha.
            Antes se mostraba `anterior` tal cual, y al lado del número grande
@@ -495,16 +504,22 @@
       c.from('sesiones').select('id, estado, tipo, inicio, fin, creado, duracion_min, areas')
         .eq('user_id', uid).order('creado', { ascending: false }).limit(120),
       c.from('ssc_registros').select('area, valor, fecha, contexto')
-        .eq('user_id', uid).order('fecha', { ascending: false }).limit(400)
+        .eq('user_id', uid).order('fecha', { ascending: false }).limit(400),
+      /* El último Lab Test completo, sólo para la línea de Hoy. El desglose
+         por distancia no se pide acá: vive en su propia pantalla. */
+      c.from('lab_tests').select('fecha, total, maximo')
+        .eq('user_id', uid).eq('circuitos', 2)
+        .order('fecha', { ascending: false }).limit(1)
     ]);
 
     var perfil   = (res[0] && res[0].data) || {};
     var analisis = (res[1] && res[1].data) || [];
     var sesiones = (res[2] && res[2].data) || [];
     var ssc      = (res[3] && res[3].data) || [];
+    var labTest  = (res[4] && !res[4].error && res[4].data && res[4].data[0]) || null;
 
     /* Si alguna tabla todavía no existe, el bloque queda vacío, no roto. */
-    [1, 2, 3].forEach(function (i) {
+    [1, 2, 3, 4].forEach(function (i) {
       if (res[i] && res[i].error) console.warn('[MGL dash] ' + res[i].error.message);
     });
 
@@ -552,6 +567,10 @@
       foco: foco,
       linea: linea,
       ssc: construirSSC(ssc),
+      lab_test: labTest ? {
+        total: labTest.total, maximo: labTest.maximo,
+        hace: haceCuanto(labTest.fecha)
+      } : null,
 
       ultimo_analisis: ultimoAnalisis,
       ultimo_analisis_texto: haceCuanto(ultimoAnalisis),
@@ -584,7 +603,7 @@
     _rachaSemanas: rachaSemanas,
     _construirSSC: construirSSC,
     _sscDeArea: sscDeArea,
-    _tramosDeArea: tramosDeArea,
+    _ultimosDeArea: ultimosDeArea,
     _lineaDelSwing: lineaDelSwing,
     _escalaDePista: escalaDePista,
     _primeraSemana: primeraSemana,
