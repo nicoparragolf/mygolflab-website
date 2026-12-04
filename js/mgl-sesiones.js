@@ -142,13 +142,18 @@
     if (!c) return [];
     try {
       var r = await c.from('drills')
-        .select('id, name, category, tipologia')
+        .select('id, name, category, tipologia, tipo_puntuacion')
         .in('category', cats)
         .order('name');
       if (r.error) throw r.error;
       CACHE_DRILLS[clave] = (r.data || []).map(function (d) {
         return { id: d.id, nombre: d.name, categoria: d.category,
-                 tipologia: d.tipologia || null, origen: 'rendimiento' };
+                 tipologia: d.tipologia || null,
+                 /* Cómo se puntúa este drill, para que la hoja de cierre
+                    muestre el campo que corresponde: dos botones en los de
+                    logrado, un número en los demás. */
+                 puntuacion: d.tipo_puntuacion || 'numerica',
+                 origen: 'rendimiento' };
       });
       return CACHE_DRILLS[clave];
     } catch (e) {
@@ -193,8 +198,17 @@
     var u = await usuario(); if (!u) return 0;
 
     var filas = drills.map(function (d) {
-      return { user_id: u.id, sesion_id: sesionId, drill_id: String(d.id),
-               drill_nombre: d.nombre || null, categoria: d.categoria || null };
+      var f = { user_id: u.id, sesion_id: sesionId, drill_id: String(d.id),
+                drill_nombre: d.nombre || null, categoria: d.categoria || null,
+                puntuacion: d.puntuacion || null, resultado: null, logrado: null };
+      /* El resultado va al campo que corresponde a su tipo. Si el jugador
+         no anotó nada, los dos quedan en null: hizo el drill sin contar,
+         que no es lo mismo que haberlo hecho pésimo. */
+      if (d.resultado != null) {
+        if (d.puntuacion === 'logrado') f.logrado = !!d.resultado;
+        else f.resultado = Number(d.resultado);
+      }
+      return f;
     });
     try {
       var r = await c.from('sesion_drills').insert(filas);

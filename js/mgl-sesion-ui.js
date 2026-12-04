@@ -90,7 +90,77 @@
          esto el campo quedaba pegado al título de la sensación de control y
          los dos bloques se leían como uno solo. Va en .mgs-elegidos porque es
          el último elemento del bloque, esté vacío o con drills dentro. */
-      '.mgs-elegidos{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px;margin-bottom:22px}',
+      /* 2026-12-04 · Los drills elegidos pasaron de etiquetas sueltas a filas:
+         nombre a la izquierda, resultado a la derecha, la x al final. En
+         columna se leen como una lista de lo que hiciste, y cada uno tiene su
+         propio lugar donde anotar cómo te fue. */
+      '.mgs-elegidos{display:flex;flex-direction:column;gap:7px;margin-top:10px;margin-bottom:22px}',
+      '.mgs-fila{display:flex;align-items:center;gap:10px;background:#141414;',
+      '  border:1px solid #242424;border-radius:10px;padding:9px 10px 9px 12px}',
+      '.mgs-dn{flex:1;min-width:0;font-family:"Barlow",sans-serif;font-size:13.5px;',
+      '  color:#fff;line-height:1.25}',
+      '.mgs-dn i{display:block;font-style:normal;font-family:"Barlow Condensed",sans-serif;',
+      '  font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:#5e5e5e;',
+      '  margin-top:2px}',
+      '.mgs-res{display:flex;align-items:center;gap:4px;flex:none}',
+      '.mgs-num{width:58px;box-sizing:border-box;background:#0f0f0f;border:1px solid #2e2e2e;',
+      '  border-radius:8px;padding:8px 6px;min-height:38px;text-align:center;color:#fff;',
+      '  font-family:"Bebas Neue",sans-serif;font-size:18px;letter-spacing:.5px}',
+      '.mgs-num:focus{outline:none;border-color:#2dd4bf}',
+      '.mgs-num::placeholder{color:#3d3d3d}',
+      /* el spinner de los <input type=number> roba ancho y no sirve con el dedo */
+      '.mgs-num::-webkit-outer-spin-button,.mgs-num::-webkit-inner-spin-button{',
+      '  -webkit-appearance:none;margin:0}',
+      '.mgs-num{-moz-appearance:textfield}',
+      '.mgs-un{font-family:"Barlow Condensed",sans-serif;font-size:11px;color:#5e5e5e}',
+      '.mgs-sn{background:#0f0f0f;border:1px solid #2e2e2e;color:#8a8a8a;border-radius:8px;',
+      '  min-width:40px;min-height:38px;padding:0 9px;cursor:pointer;',
+      '  font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:12.5px}',
+      '.mgs-sn.on{background:#0d2321;border-color:#2dd4bf;color:#2dd4bf}',
+      '.mgs-x{background:none;border:none;color:#4a4a4a;cursor:pointer;font-size:19px;',
+      '  line-height:1;padding:4px 2px;flex:none}',
+      '.mgs-x:hover{color:#8a8a8a}',
+      /* 2026-12-04 · La rueda de hora, en reemplazo del <input type="time">.
+         Dos motivos. Uno: el control nativo toma el formato del SISTEMA, no
+         del idioma de la página, así que en un teléfono en inglés mostraba
+         "08:04 PM" aunque todo el resto estuviera en castellano, y no hay
+         forma de forzarlo a 24 horas. Dos: para cambiarlo había que marcar el
+         número en azul y teclear encima, que con una mano en la cancha de
+         práctica es incómodo.
+
+         El campo sigue siendo un input de texto editable: quien prefiera
+         teclear 09:30 puede hacerlo, y el teclado y el lector de pantalla lo
+         recorren como siempre. La rueda es lo que se abre al tocarlo. */
+      '.mgs-hora{width:78px;box-sizing:border-box;background:#0f0f0f;',
+      '  border:1px solid #2e2e2e;border-radius:8px;padding:7px 4px;min-height:36px;',
+      '  text-align:center;color:#fff;font-family:"Bebas Neue",sans-serif;',
+      '  font-size:19px;letter-spacing:1px;cursor:pointer}',
+      '.mgs-hora:focus{outline:none;border-color:#2dd4bf}',
+      '.mgs-rueda{position:absolute;z-index:6;background:#161616;border:1px solid #2e2e2e;',
+      '  border-radius:12px;padding:6px;display:none;box-shadow:0 14px 34px rgba(0,0,0,.65)}',
+      '.mgs-rueda.on{display:flex;gap:4px}',
+      '.mgs-col{height:132px;overflow-y:auto;scroll-snap-type:y mandatory;',
+      '  scrollbar-width:none;-ms-overflow-style:none;position:relative}',
+      '.mgs-col::-webkit-scrollbar{display:none}',
+      /* el relleno de arriba y abajo deja que el primero y el último lleguen
+         al centro, que es donde se lee el valor elegido */
+      '.mgs-col .pad{height:48px}',
+      '.mgs-col button{display:block;width:56px;height:36px;scroll-snap-align:center;',
+      '  background:none;border:none;cursor:pointer;color:#5e5e5e;',
+      '  font-family:"Bebas Neue",sans-serif;font-size:19px;letter-spacing:1px}',
+      '.mgs-col button.on{color:#2dd4bf}',
+      '.mgs-sep{align-self:center;color:#3d3d3d;font-family:"Bebas Neue",sans-serif;font-size:19px}',
+      /* la banda del centro, para que se vea cuál está elegido */
+      '.mgs-rueda::after{content:"";position:absolute;left:6px;right:6px;top:50%;height:36px;',
+      '  transform:translateY(-18px);border-top:1px solid #2e2e2e;border-bottom:1px solid #2e2e2e;',
+      '  pointer-events:none;border-radius:6px}',
+      /* la línea de las horas, arriba: un hecho que se puede corregir */
+      '.mgs-horaarriba{position:relative;display:flex;align-items:center;gap:8px;margin:2px 0 20px;',
+      '  padding:10px 12px;background:#141414;border:1px solid #242424;border-radius:10px}',
+      '.mgs-horaarriba .mgs-campo{width:auto;min-width:92px;margin-top:0;padding:7px 9px;',
+      '  min-height:36px;font-size:14px}',
+      '.mgs-horaarriba .fl{color:#4a4a4a;font-size:13px;flex:none}',
+
       '.mgs-elegidos:empty{margin-top:0;margin-bottom:18px}',
       /* 2026-12-03 · Se llama .mgs-libre y no .mgs-nota porque .mgs-nota ya
          existía más abajo para los avisos de letra chica gris, y al declararse
@@ -101,7 +171,7 @@
       '  font-size:15px;line-height:1.5;resize:vertical;margin-top:8px}',
       '.mgs-libre:focus{outline:none;border-color:#2dd4bf}',
       '.mgs-libre::placeholder{color:#4a4a4a}',
-      '.mgs-horas{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}',
+      '.mgs-horas{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;position:relative}',
       '.mgs-horas label{flex:1;min-width:112px;font-family:"Barlow Condensed",sans-serif;',
       '  font-weight:600;font-size:11px;letter-spacing:.1em;text-transform:uppercase;',
       '  color:#5e5e5e;display:block}',
@@ -317,7 +387,20 @@
   }
 
 /* El buscador de drills del cierre. Carga una vez el catálogo de las áreas
-     que se entrenaron y filtra mientras se escribe. Devuelve los elegidos. */
+     que se entrenaron y filtra mientras se escribe.
+
+     2026-12-04 · Cada drill elegido deja de ser una etiqueta y pasa a ser una
+     FILA: el nombre a la izquierda, el resultado a la derecha. Antes se podía
+     decir qué drills hiciste pero no cómo te fue, que es justo el dato por el
+     que existe un drill de rendimiento.
+
+     El campo del resultado toma la forma del drill, que ya sabe cómo se puntúa
+     (tipo_puntuacion en la base: 237 numerica, 21 logrado, 12 distancia). Pedir
+     un número donde el drill es de logrado sería pedir algo que no existe.
+
+     Todos son opcionales: el jugador pudo hacer el drill sin contar. Un drill
+     sin resultado igual se anota; lo que no se hace es inventarle un cero, que
+     en un promedio diría que lo hizo pésimo. */
   function cablearBuscador(raiz, areas) {
     var M = S();
     var campo = raiz.querySelector('#mgsBuscaDrill');
@@ -330,21 +413,77 @@
     M.drillsDeAreas(areas).then(function (ds) {
       catalogo = ds || []; listo = true;
       if (!catalogo.length) {
-        campo.placeholder = 'No pudimos cargar el catálogo';
+        campo.placeholder = 'No pudimos cargar el cat\u00e1logo';
         campo.disabled = true;
       }
     });
 
+    /* El campo de resultado según cómo se puntúa el drill. */
+    function campoResultado(d, i) {
+      var t = String(d.puntuacion || 'numerica');
+      if (t === 'logrado') {
+        return '<div class="mgs-res" role="group" aria-label="Resultado">' +
+                 '<button type="button" class="mgs-sn" data-l="' + i + '" data-v="1">S\u00ed</button>' +
+                 '<button type="button" class="mgs-sn" data-l="' + i + '" data-v="0">No</button>' +
+               '</div>';
+      }
+      var sufijo = t === 'distancia' ? 'm' : '';
+      return '<div class="mgs-res">' +
+               '<input type="number" inputmode="decimal" class="mgs-num" data-n="' + i + '" ' +
+                 'min="0" step="' + (t === 'distancia' ? '0.1' : '1') + '" ' +
+                 'placeholder="\u2014" aria-label="Resultado de ' + esc(d.nombre) + '">' +
+               (sufijo ? '<span class="mgs-un">' + sufijo + '</span>' : '') +
+             '</div>';
+    }
+
     function pintarElegidos() {
       elegidosCont.innerHTML = elegidos.map(function (d, i) {
-        return '<button type="button" class="mgs-chip on" data-q="' + i + '">' +
-               esc(d.nombre) + ' <span aria-hidden="true">\u00d7</span></button>';
+        var pista = d.puntuacion === 'logrado' ? '\u00bfLo lograste?'
+                  : (d.puntuacion === 'distancia' ? 'Distancia' : 'Cu\u00e1ntos');
+        return '<div class="mgs-fila">' +
+                 '<div class="mgs-dn">' + esc(d.nombre) +
+                   '<i>' + esc(pista) + '</i></div>' +
+                 campoResultado(d, i) +
+                 '<button type="button" class="mgs-x" data-q="' + i + '" ' +
+                   'aria-label="Sacar ' + esc(d.nombre) + '">\u00d7</button>' +
+               '</div>';
       }).join('');
+      /* Los valores ya escritos se vuelven a poner: pintarElegidos() corre de
+         nuevo cada vez que se agrega o se saca un drill, y sin esto el jugador
+         perdería lo que acaba de anotar en los de arriba. */
+      elegidos.forEach(function (d, i) {
+        if (d.resultado == null) return;
+        if (d.puntuacion === 'logrado') {
+          var b = elegidosCont.querySelector('.mgs-sn[data-l="' + i + '"][data-v="' +
+                    (d.resultado ? '1' : '0') + '"]');
+          if (b) b.classList.add('on');
+        } else {
+          var n = elegidosCont.querySelector('.mgs-num[data-n="' + i + '"]');
+          if (n) n.value = d.resultado;
+        }
+      });
     }
+
     elegidosCont.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-q]'); if (!b) return;
-      elegidos.splice(Number(b.getAttribute('data-q')), 1);
-      pintarElegidos();
+      var x = e.target.closest('[data-q]');
+      if (x) { elegidos.splice(Number(x.getAttribute('data-q')), 1); pintarElegidos(); return; }
+
+      var sn = e.target.closest('.mgs-sn');
+      if (sn) {
+        var i = Number(sn.getAttribute('data-l'));
+        var v = sn.getAttribute('data-v') === '1';
+        /* Tocar el que ya estaba marcado lo desmarca: el jugador puede
+           arrepentirse sin tener que sacar el drill y volver a buscarlo. */
+        elegidos[i].resultado = (elegidos[i].resultado === v) ? null : v;
+        pintarElegidos();
+      }
+    });
+
+    elegidosCont.addEventListener('input', function (e) {
+      var n = e.target.closest('.mgs-num'); if (!n) return;
+      var i = Number(n.getAttribute('data-n'));
+      var v = n.value === '' ? null : Number(n.value);
+      elegidos[i].resultado = (v == null || !isFinite(v)) ? null : v;
     });
 
     function pintarResultados() {
@@ -354,7 +493,7 @@
       elegidos.forEach(function (d) { ya[d.id] = true; });
       var r = M.buscarDrills(catalogo, q).filter(function (d) { return !ya[d.id]; });
       if (!r.length) {
-        caja.innerHTML = '<div class="nada">Ninguno de tus áreas se llama así</div>';
+        caja.innerHTML = '<div class="nada">Ninguno de tus \u00e1reas se llama as\u00ed</div>';
       } else {
         caja.innerHTML = r.map(function (d) {
           return '<button type="button" class="mgs-op" data-id="' + esc(d.id) + '" role="option">' +
@@ -371,7 +510,16 @@
       var b = e.target.closest('[data-id]'); if (!b) return;
       var id = b.getAttribute('data-id');
       for (var i = 0; i < catalogo.length; i++) {
-        if (String(catalogo[i].id) === id) { elegidos.push(catalogo[i]); break; }
+        if (String(catalogo[i].id) === id) {
+          /* Se copia para que el resultado cuelgue de ESTA sesión y no del
+             catálogo, que se cachea y vive más que la hoja. */
+          elegidos.push({ id: catalogo[i].id, nombre: catalogo[i].nombre,
+                          categoria: catalogo[i].categoria,
+                          tipologia: catalogo[i].tipologia,
+                          puntuacion: catalogo[i].puntuacion,
+                          resultado: null });
+          break;
+        }
       }
       campo.value = '';
       caja.classList.remove('on'); caja.innerHTML = '';
@@ -487,7 +635,21 @@
       /* 2026-12-03 · "Cerrar la sesión" se confunde con salir de la cuenta,
          que es lo que esas palabras significan en todo el resto del sitio. */
       '<h3>' + (esVuelta ? 'Terminar la vuelta' : 'Terminar entrenamiento') + '</h3>' +
-      /* marcador: las horas se calculan arriba, en arranque y cierre0 */
+      /* 2026-12-04 · Las horas van ARRIBA y ya no son una pregunta. El inicio
+         lo sabemos (la sesión se abrió a una hora) y el término es ahora, así
+         que llegan correctas: ponerlas como "¿A qué hora?" en medio de la hoja
+         obligaba a detenerse en lo único que no había que contestar. Acá se
+         leen de un vistazo y se corrigen sólo si están mal. */
+      '<div class="mgs-horaarriba">' +
+        '<input type="text" inputmode="numeric" class="mgs-hora" id="mgsIni" ' +
+          'value="' + hhmm(arranque) + '" aria-label="Hora de inicio" ' +
+          'autocomplete="off" maxlength="5">' +
+        '<span class="fl" aria-hidden="true">\u2192</span>' +
+        '<input type="text" inputmode="numeric" class="mgs-hora" id="mgsFin" ' +
+          'value="' + hhmm(cierre0) + '" aria-label="Hora de t\u00e9rmino" ' +
+          'autocomplete="off" maxlength="5">' +
+        '<span class="mgs-dur" id="mgsDur2"></span>' +
+      '</div>' +
       /* 2026-12-03 · Primero QUÉ hiciste, después CÓMO te sentiste. Los drills
          van antes porque el jugador los tiene frescos y porque la sensación
          se responde mejor mirando lo que acaba de hacer. */
@@ -510,21 +672,6 @@
         ((window.MGL_SESIONES && window.MGL_SESIONES.SSC_QUE_ES) || '') + '</div>' +
       (esVuelta ? bloqueVuelta() : '') +
       filas +
-      /* 2026-12-03 · Se fueron los chips de "¿Cuánto duró?". Acá la hora de
-         inicio YA la sabemos — la sesión se abrió a una hora — así que
-         pedir la duración en bloques de 15 minutos era pedir que el jugador
-         calculara algo que el sistema puede restar. Se muestran las dos
-         horas, con el inicio real y el término en ahora, y las dos se
-         pueden corregir: nadie cierra la sesión en el segundo exacto en que
-         guardó el último putt. */
-      '<div class="et">¿A qué hora?</div>' +
-      '<div class="mgs-horas">' +
-        '<label>Empezó<input type="time" class="mgs-campo" id="mgsIni" value="' +
-          hhmm(arranque) + '"></label>' +
-        '<label>Terminó<input type="time" class="mgs-campo" id="mgsFin" value="' +
-          hhmm(cierre0) + '"></label>' +
-        '<span class="mgs-dur" id="mgsDur2"></span>' +
-      '</div>' +
       /* 2026-12-03 · La nota. Va al final y es opcional a propósito: el
          jugador acaba de entrenar y lo que se le queda es una sensación —
          "hoy me salió mirando la bola un segundo más" — que a la semana se
@@ -535,9 +682,15 @@
       '<button class="mgs-ok" id="mgsIr">Guardar y cerrar</button>' +
       '<button class="mgs-sec" id="mgsNo">Seguir entrenando</button>' +
       '<div class="mgs-mal"></div>' +
+      /* 2026-12-04 · Acá decía "Puedes dejar la sensación de control en
+         blanco; la sesión se guarda igual". Era verdad, pero puesta justo
+         bajo el botón de guardar invitaba a saltarse el único dato de la
+         hoja que no se puede medir de otra forma. Sigue siendo opcional;
+         ya no se anuncia. En una vuelta sí hay que avisar, porque ahí el
+         botón va a reclamar. */
       (obligatoria
         ? '<div class="mgs-nota">En una vuelta la sensación de control es obligatoria.</div>'
-        : '<div class="mgs-nota">Puedes dejar la sensación de control en blanco; la sesión se guarda igual.</div>'),
+        : ''),
       function (raiz) {
         var leerSSC = cablearSSC(raiz);
         var leerDrills = cablearBuscador(raiz, areas);
@@ -649,10 +802,10 @@
 
       '<div class="et">\u00bfA qu\u00e9 hora?</div>' +
       '<div class="mgs-horas">' +
-        '<label>Empez\u00f3<input type="time" class="mgs-campo" id="mgsIni" value="' +
-          hhmm(ini) + '"></label>' +
-        '<label>Termin\u00f3<input type="time" class="mgs-campo" id="mgsFin" value="' +
-          hhmm(fin) + '"></label>' +
+        '<label>Empez\u00f3<input type="text" inputmode="numeric" class="mgs-hora" ' +
+          'id="mgsIni" autocomplete="off" maxlength="5" value="' + hhmm(ini) + '"></label>' +
+        '<label>Termin\u00f3<input type="text" inputmode="numeric" class="mgs-hora" ' +
+          'id="mgsFin" autocomplete="off" maxlength="5" value="' + hhmm(fin) + '"></label>' +
         '<span class="mgs-dur" id="mgsDur2">1 h</span>' +
       '</div>';
 
@@ -664,6 +817,22 @@
       h += '<div class="et">\u00bfQu\u00e9 trabajaste?<i>puedes marcar varias</i></div>' +
            '<div class="mgs-chips" id="mgsAreas"></div>';
     }
+
+    /* 2026-12-04 · Esta hoja y la de terminar preguntan lo mismo, porque son
+       lo mismo contado en momentos distintos: una sesión que acaba de pasar.
+       Que una pidiera los drills y la nota y la otra no dejaba la mitad de
+       los datos fuera según por dónde hubiera entrado el jugador. */
+    h += '<div class="et">\u00bfQu\u00e9 drills hiciste?<i>opcional</i></div>' +
+         '<div class="mgs-busca">' +
+           '<input type="search" id="mgsBuscaDrill" autocomplete="off" ' +
+             'placeholder="Escribe y te voy reduciendo la lista\u2026" ' +
+             'aria-label="Buscar un drill">' +
+           '<div class="mgs-result" id="mgsResult" role="listbox"></div>' +
+         '</div>' +
+         '<div class="mgs-elegidos" id="mgsElegidos"></div>' +
+         '<div class="et">\u00bfAlgo que quieras recordar?<i>opcional</i></div>' +
+         '<textarea class="mgs-libre" id="mgsNota" rows="2" ' +
+           'placeholder="Lo que te funcion\u00f3, lo que sentiste, lo que quieres probar la pr\u00f3xima."></textarea>';
 
     h += '<button class="mgs-ok" id="mgsIr">Guardar</button>' +
          '<button class="mgs-sec" id="mgsNo">Cancelar</button>' +
@@ -688,6 +857,25 @@
             [{ id: 'vuelta_practica', nombre: 'De pr\u00e1ctica' },
              { id: 'vuelta_campeonato', nombre: 'De campeonato' }], 'vuelta_practica')
         : null;
+
+      /* El buscador trae los drills de las áreas marcadas, y acá las áreas
+         se eligen en la misma hoja. Se arma al primer toque en los chips y
+         no antes: armarlo vacío pediría los 270 del catálogo completo, que
+         es justo lo que el filtro por área evita. */
+      var leerDrills = function () { return []; };
+      var buscadorListo = false;
+      function armarBuscador() {
+        if (buscadorListo) return;
+        var as = leerAreas ? leerAreas() : [];
+        if (modo !== 'vuelta' && !as.length) return;
+        buscadorListo = true;
+        leerDrills = cablearBuscador(raiz, as);
+      }
+      var contAreas = raiz.querySelector('#mgsAreas');
+      if (contAreas) contAreas.addEventListener('click', armarBuscador);
+      /* En una vuelta no hay áreas que marcar: se arma de entrada con las
+         cuatro, porque en una vuelta se juega todo. */
+      if (modo === 'vuelta') { buscadorListo = true; leerDrills = cablearBuscador(raiz, []); }
 
       raiz.querySelector('#mgsNo').onclick = cerrarHoja;
       raiz.querySelector('#mgsIr').onclick = async function () {
@@ -720,9 +908,17 @@
           datos.score = sc; datos.putts = pu; datos.penalidades = pe;
         }
 
+        var nota = (raiz.querySelector('#mgsNota') || {}).value || '';
+        datos.notas = nota.trim() || null;
+
         var s = await M.registrar(datos);
         if (!s) { mostrarMal(raiz, M.error() || 'No se pudo guardar.');
                   b.disabled = false; b.textContent = 'Guardar'; return; }
+
+        /* Igual que al terminar: los drills se anotan DESPUÉS, para que
+           ninguno quede colgando de una sesión que no se guardó. */
+        var elegidos = leerDrills();
+        if (elegidos.length) { try { await M.anotarDrills(s.id, elegidos); } catch (x) {} }
         cerrarHoja();
         var areas = M._areasAPreguntar(s);
         if (areas.length && (modo === 'vuelta' || (s.areas || []).length)) {
@@ -782,6 +978,104 @@
     return !ins.error;
   }
 
+  /* ═══ LA RUEDA DE HORA ═══
+     Convierte un campo de texto HH:MM en una rueda de dos columnas, 24 horas,
+     minutos de 5 en 5. Devuelve nada: trabaja sobre el campo que recibe.
+
+     Por qué de 5 en 5: nadie se acuerda de que terminó a las 19:43, y 60
+     filas por columna convierten la rueda en un scroll largo. Quien necesite
+     el minuto exacto lo escribe, porque el campo sigue siendo editable. */
+  function cablearRueda(campo) {
+    if (!campo) return;
+    var caja = null;
+
+    function partes() {
+      var m = /^\s*(\d{1,2})\s*:\s*(\d{1,2})\s*$/.exec(campo.value || '');
+      if (!m) return { h: 12, m: 0 };
+      return { h: Math.min(23, Math.max(0, Number(m[1]))),
+               m: Math.min(59, Math.max(0, Number(m[2]))) };
+    }
+    function dosDig(n) { return ('0' + n).slice(-2); }
+
+    function poner(h, mi) {
+      campo.value = dosDig(h) + ':' + dosDig(mi);
+      /* El mismo evento que dispara un tecleo: así cablearHoras() recalcula la
+         duración sin tener que enterarse de que existe una rueda. */
+      campo.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function columna(clase, valores, actual) {
+      return '<div class="mgs-col" data-c="' + clase + '">' +
+             '<div class="pad"></div>' +
+             valores.map(function (v) {
+               return '<button type="button" data-v="' + v + '"' +
+                      (v === actual ? ' class="on"' : '') + '>' + dosDig(v) + '</button>';
+             }).join('') +
+             '<div class="pad"></div></div>';
+    }
+
+    function abrir() {
+      if (caja) { cerrar(); return; }
+      var p = partes();
+      var horas = [], mins = [];
+      for (var i = 0; i < 24; i++) horas.push(i);
+      for (var j = 0; j < 60; j += 5) mins.push(j);
+      /* El minuto se redondea al múltiplo de 5 más cercano sólo para marcar
+         cuál resaltar; el valor del campo no se toca hasta que se elija. */
+      var mCerca = mins.reduce(function (a, b) {
+        return Math.abs(b - p.m) < Math.abs(a - p.m) ? b : a;
+      }, mins[0]);
+
+      caja = document.createElement('div');
+      caja.className = 'mgs-rueda on';
+      caja.innerHTML = columna('h', horas, p.h) +
+                       '<span class="mgs-sep">:</span>' +
+                       columna('m', mins, mCerca);
+      campo.parentNode.appendChild(caja);
+
+      /* Debajo del campo, y pegada a su borde izquierdo. */
+      caja.style.left = campo.offsetLeft + 'px';
+      caja.style.top = (campo.offsetTop + campo.offsetHeight + 6) + 'px';
+
+      /* Cada columna arranca mostrando el valor actual en el centro. */
+      caja.querySelectorAll('.mgs-col').forEach(function (col) {
+        var on = col.querySelector('button.on');
+        if (on) col.scrollTop = on.offsetTop - col.clientHeight / 2 + on.offsetHeight / 2;
+      });
+
+      caja.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-v]'); if (!b) return;
+        var col = b.closest('.mgs-col');
+        col.querySelectorAll('button').forEach(function (x) { x.classList.remove('on'); });
+        b.classList.add('on');
+        var h = caja.querySelector('.mgs-col[data-c="h"] button.on');
+        var mi = caja.querySelector('.mgs-col[data-c="m"] button.on');
+        poner(Number(h ? h.getAttribute('data-v') : 0),
+              Number(mi ? mi.getAttribute('data-v') : 0));
+      });
+    }
+
+    function cerrar() {
+      if (!caja) return;
+      caja.parentNode.removeChild(caja);
+      caja = null;
+    }
+
+    campo.addEventListener('click', abrir);
+    campo.addEventListener('blur', function () {
+      /* El blur llega antes que el click de la rueda, así que se espera un
+         momento: si no, elegir una hora cerraría la rueda sin elegir nada. */
+      setTimeout(function () {
+        if (caja && !caja.contains(document.activeElement)) cerrar();
+      }, 180);
+    });
+    /* Escribir a mano también vale, y normaliza al salir: "9:5" queda 09:05. */
+    campo.addEventListener('change', function () {
+      var p = partes();
+      campo.value = dosDig(p.h) + ':' + dosDig(p.m);
+    });
+  }
+
   /* Lee las dos horas de una hoja, pinta la duracion en vivo y la devuelve
      en minutos. Devuelve null si falta una hora, y un numero negativo o
      cero si el termino quedo antes del inicio: quien llama decide si eso
@@ -811,6 +1105,8 @@
       var hh = Math.floor(m / 60), mm = m % 60;
       et.textContent = (hh ? hh + ' h' : '') + (hh && mm ? ' ' : '') + (mm ? mm + ' min' : '');
     }
+    cablearRueda(cIni);
+    cablearRueda(cFin);
     cIni.addEventListener('input', pintar);
     cFin.addEventListener('input', pintar);
     pintar();
