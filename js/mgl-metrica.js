@@ -207,9 +207,24 @@
 
     var v = prom(ahora), a = prom(antes);
     /* El delta se calla cuando cualquiera de los dos lados es flaco. Mostrar
-       "subiste 0.4" comparando contra dos registros es inventar precisión. */
+       "subiste 0.4" comparando contra dos registros es inventar precisión.
+
+       2026-12-04 · Si el período anterior está vacío porque el jugador recién
+       empezó, se compara contra sus propios registros anteriores en vez de
+       contra un mes que no existe. Es la misma regla que la flecha de Hoy:
+       quien más usa la app no tiene por qué ser el último en ver movimiento. */
     var comparable = v != null && a != null &&
                      ahora.length >= MIN_COMPARAR && antes.length >= MIN_COMPARAR;
+    var porRegistros = false;
+
+    if (!comparable && v != null && ahora.length >= MIN_COMPARAR * 2) {
+      var mitad = Math.floor(ahora.length / 2);
+      var viejos = ahora.slice(0, mitad), nuevos = ahora.slice(mitad);
+      var pv = prom(viejos), pn = prom(nuevos);
+      if (pv != null && pn != null) {
+        v = pn; a = pv; comparable = true; porRegistros = true;
+      }
+    }
 
     return {
       valor: v,
@@ -217,6 +232,10 @@
       n: ahora.length,
       n_antes: antes.length,
       comparable: comparable,
+      /* true cuando la comparación es contra los registros anteriores del
+         mismo período y no contra el período previo: la pantalla lo dice,
+         para que el jugador sepa contra qué se está comparando. */
+      por_registros: porRegistros,
       delta: comparable ? Math.round((v - a) * 10) / 10 : null,
       /* "mejora" ya aplica la dirección: en el score, bajar es mejorar. */
       mejora: !comparable ? null
