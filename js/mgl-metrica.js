@@ -63,13 +63,17 @@
       campo: 'penalidades', mejor: 'abajo', unidad: 'golpes' }
   ];
 
-  /* Los períodos del selector. No hay "Semana": con dos o tres registros
-     semanales el gráfico son tres puntos y una línea que sube o baja al azar.
-     El paso es cada cuánto se toma un punto de la serie. */
+  /* Los períodos del selector.
+
+     2026-12-04 · Semana, Mes, Año, en reemplazo de Mes / 6M / Año. Quien
+     entrena tres veces por semana quiere ver cómo le fue ESTA semana, y en la
+     vista de mes esas tres sesiones son tres puntos pegados al borde derecho.
+     Quien entrena una vez por semana no va a usar el filtro de semana, pero no
+     le estorba: por defecto se abre en Mes. */
   var PERIODOS = [
-    { id: 'mes', nombre: 'Mes', dias: 30,  pasoDias: 5 },
-    { id: '6m',  nombre: '6M',  dias: 182, pasoDias: 14 },
-    { id: 'ano', nombre: 'Año', dias: 365, pasoDias: 30 }
+    { id: 'semana', nombre: 'Semana', dias: 7 },
+    { id: 'mes',    nombre: 'Mes',    dias: 30 },
+    { id: 'ano',    nombre: 'A\u00f1o',   dias: 365 }
   ];
 
   function metricaPorId(id) {
@@ -119,16 +123,14 @@
 
   /* ═══ LAS SERIES ═══ */
 
-  /* La SSC en una fecha: se delega en el dashboard a propósito. Si esta
-     pantalla recalculara el promedio por su cuenta, bastaría con que alguien
-     tocara una de las dos para que el número de Hoy y el de acá dejaran de
-     coincidir, y el jugador no tendría forma de saber cuál creer. */
-  function sscEn(registros, area, cuando) {
-    var D = window.MGL_DASH;
-    if (!D || !D._sscDeArea) return null;
-    var r = D._sscDeArea(registros, area, cuando);
-    return r ? r.valor : null;
-  }
+  /* 2026-12-04 · Acá vivía sscEn(), que pedía al dashboard el promedio
+     ponderado en una fecha dada para muestrear la línea. Ya no hace falta: el
+     gráfico dibuja los registros tal cual.
+
+     El promedio ponderado sigue existiendo, pero donde corresponde: es el
+     número de Hoy, el que responde "cómo estoy". Acá el número grande es el
+     promedio simple del período, que es otra cosa y por eso lleva su rango de
+     fechas debajo. */
 
   /* Los valores crudos de una métrica dentro de una ventana. Para la SSC son
      los registros; para una vuelta, el campo de cada vuelta terminada. */
@@ -154,76 +156,28 @@
     return out;
   }
 
-  /* La serie que se dibuja. La SSC se muestrea porque es un promedio móvil y
-     tiene valor cualquier día; una vuelta es un evento, así que cada vuelta es
-     su propio punto y no se inventa nada entremedio.
+  /* La serie que se dibuja: UN PUNTO POR REGISTRO.
 
-     2026-12-04 · El muestreo arranca en el PRIMER REGISTRO, no al principio
-     del período, y el paso se calcula para que siempre salgan unos 8 puntos.
+     2026-12-04 · Antes la SSC se muestreaba como promedio móvil. Se fue por
+     dos razones.
 
-     Antes empezaba hace 30 días y avanzaba de 5 en 5. Para un jugador con 18
-     registros en cuatro días, las seis primeras muestras caían antes de que
-     tuviera un solo dato: devolvían null y la serie terminaba con UN punto.
-     El gráfico decía "con un registro más vas a ver la línea" teniendo 18, y
-     como la banda se dibuja dentro del gráfico, tampoco se veía. Justo al
-     jugador que más registra le mostrábamos la pantalla vacía. */
-  var PUNTOS_OBJETIVO = 8;
-  /* Bajo este tramo, el promedio móvil aplana todo y se dibujan los
-     registros crudos. Son dos medias vidas del ponderado (10 días). */
-  var DIAS_CRUDOS = 20;
+     La primera es que el promedio móvil no es lo que el jugador quiere ver
+     acá. El número de Hoy responde "cómo estoy" y para eso el promedio es lo
+     correcto; el gráfico responde "qué me ha pasado", y eso son las sesiones,
+     una por una. Dos preguntas, dos formas.
 
+     La segunda es que el promedio aplanaba la línea. Pesa media vida 10 días
+     sobre una ventana de 6 semanas, así que en una semana de datos los pesos
+     son casi iguales y la línea sale quieta aunque el jugador haya pasado de
+     9 a 5. Y la flecha de Hoy compara registros, así que las dos cosas se
+     contradecían en la misma pantalla. */
   function serie(datos, m, periodo, corte) {
     var p = periodoPorId(periodo);
     var hasta = new Date(corte || Date.now());
     var desde = new Date(hasta.getTime() - p.dias * 86400000);
-
-    if (m.fuente !== 'ssc') {
-      return crudos(datos, m, desde, hasta).map(function (x) {
-        return { fecha: x.fecha, valor: x.valor };
-      });
-    }
-
-    /* Dónde empieza de verdad el historial dentro de la ventana. */
-    var dentro = crudos(datos, m, desde, hasta);
-    if (!dentro.length) return [];
-    var inicio = Math.max(desde.getTime(), dentro[0].fecha.getTime());
-    var tramo = hasta.getTime() - inicio;
-
-    /* Con historial corto se dibujan los REGISTROS, no el promedio móvil.
-
-       El promedio pesa media vida 10 días sobre una ventana de 6 semanas: en
-       un tramo de pocos días los pesos son casi iguales y la línea sale
-       plana, aunque el jugador haya pasado de 8.7 a 5.3. Peor todavía: la
-       flecha de Hoy compara registros, así que marcaría una caída fuerte
-       mientras el gráfico muestra una línea quieta, y las dos cosas estarían
-       en la misma pantalla contradiciéndose.
-
-       Bajo el umbral, cada registro es su propio punto. Es lo que el jugador
-       reportó, está en la misma escala que la banda gris, y coincide con la
-       flecha. La pantalla dice cuál de las dos está mirando. */
-    if (tramo < DIAS_CRUDOS * 86400000) {
-      var pts = dentro.map(function (x) { return { fecha: x.fecha, valor: x.valor }; });
-      pts.crudos = true;
-      return pts;
-    }
-
-    var paso = Math.max(3600000, Math.min(p.pasoDias * 86400000,
-                                          tramo / (PUNTOS_OBJETIVO - 1)));
-    var puntos = [];
-    for (var t = inicio; t <= hasta.getTime(); t += paso) {
-      var v = sscEn(datos.ssc, m.area, t);
-      if (v != null) puntos.push({ fecha: new Date(t), valor: v });
-    }
-    /* El último punto siempre es hoy, aunque no caiga en el paso: el jugador
-       viene a ver dónde está ahora, no dónde estaba el martes. */
-    var hoyV = sscEn(datos.ssc, m.area, hasta.getTime());
-    if (hoyV != null) {
-      var ultimo = puntos[puntos.length - 1];
-      if (!ultimo || hasta - ultimo.fecha > paso / 2) {
-        puntos.push({ fecha: hasta, valor: hoyV });
-      }
-    }
-    return puntos;
+    return crudos(datos, m, desde, hasta).map(function (x) {
+      return { fecha: x.fecha, valor: x.valor };
+    });
   }
 
   /* ═══ EL RESUMEN ═══

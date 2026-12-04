@@ -323,15 +323,18 @@ console.log('\n── 9 · estados de madurez ──');
      t.ahora === 7.7 && t.antes === 5.3, JSON.stringify(t));
 }
 
-/* 2026-12-04 · El gráfico de la pantalla de métrica con historial corto.
-   El caso: 18 registros en cuatro días y el gráfico decía "con un registro
-   más vas a ver la línea", porque muestreaba desde hace 30 días. */
+/* 2026-12-04 · El gráfico de la pantalla de métrica.
+   Un punto por registro: cada SSC que el jugador anotó al terminar una
+   sesión. Nada de promedio móvil muestreado, que aplanaba la línea y
+   contradecía a la flecha. Nada de fechas fijas. */
 {
-  console.log('\n── el gráfico con historial corto ──');
+  console.log('\n── el gráfico de la métrica ──');
   const M = MET;
 
+  /* Los minutos se RESTAN, no se suman: sumarlos ponía los registros de hoy
+     unos minutos en el futuro y crudos() los dejaba fuera, con razón. */
   const reg = (v, diasAtras, min) => ({ area: 'corto', valor: v,
-    fecha: new Date(Date.now() - diasAtras * 86400000 + (min || 0) * 60000).toISOString() });
+    fecha: new Date(Date.now() - diasAtras * 86400000 - (min || 0) * 60000).toISOString() });
 
   /* como los datos reales: todo en cuatro días, bajando de 9 a 5 */
   const ssc = [];
@@ -344,23 +347,25 @@ console.log('\n── 9 · estados de madurez ──');
   const m = M.metricaPorId('ssc_corto');
   const pts = M.serie(d, m, 'mes');
 
-  ok('con 18 registros en 4 días sí hay línea', pts.length >= 2, String(pts.length));
-  ok('y son los registros, no el promedio aplanado', pts.crudos === true);
+  ok('hay un punto por registro', pts.length === 18, String(pts.length));
+  ok('en orden de fecha', pts[0].fecha <= pts[pts.length-1].fecha);
   ok('la línea muestra la caída de verdad',
      pts[0].valor > pts[pts.length-1].valor,
      pts[0].valor + ' → ' + pts[pts.length-1].valor);
   ok('la banda gris se puede calcular', M.banda(d, m, 'mes') !== null);
 
-  /* con historial largo sigue siendo el promedio móvil muestreado */
-  const largo = [];
-  for (let dd = 70; dd >= 0; dd -= 2) {
-    largo.push({ area: 'putt', valor: 5 + (dd % 4),
-      fecha: new Date(Date.now() - dd * 86400000).toISOString() });
-  }
-  const pl = M.serie({ ssc: largo, sesiones: [] }, M.metricaPorId('ssc_putt'), 'mes');
-  ok('con historial largo se sigue muestreando el promedio', !pl.crudos);
-  ok('y da una cantidad razonable de puntos', pl.length >= 5 && pl.length <= 12,
-     String(pl.length));
+  /* los tres períodos, y sólo esos tres */
+  ok('los períodos son semana, mes y año',
+     M.PERIODOS.map(p => p.id).join(',') === 'semana,mes,ano',
+     M.PERIODOS.map(p => p.id).join(','));
+
+  /* la semana trae menos que el mes, porque filtra de verdad */
+  const viejo = ssc.concat([reg(7, 20), reg(7, 25)]);
+  const dv = { ssc: viejo, sesiones: [] };
+  ok('la semana deja fuera lo de hace 20 días',
+     M.serie(dv, m, 'semana').length === 18, String(M.serie(dv, m, 'semana').length));
+  ok('el mes sí los incluye',
+     M.serie(dv, m, 'mes').length === 20, String(M.serie(dv, m, 'mes').length));
 
   /* sin registros, nada: ni línea ni mensaje engañoso */
   ok('sin registros la serie viene vacía',
