@@ -1255,6 +1255,28 @@ document.getElementById('sectionTabs').addEventListener('click',function(e){
   window.scrollTo({top:0,behavior:'smooth'});
 });
 
+/* 2026-12-04 · Enlaces profundos. La pantalla de un área de la SSC manda acá
+   con #s3-ap, #s3-dr y compañía, así que la página tiene que abrir esa sección
+   sola. Sin esto el jugador llegaba a la Biblioteca desde "juego corto" y caía
+   en la primera sección, a buscar a mano lo que venía a ver. */
+function abrirDesdeHash(){
+  var h=(location.hash||'').replace('#','');
+  if(!h) return;
+  /* #s3-ap abre la seccion 3; #s3-ap-11 abre ademas ese video. */
+  var sec=h.split('-')[0];
+  var btn=document.querySelector('.section-tab[data-section="'+sec+'"]');
+  if(btn){
+    document.querySelectorAll('.section-tab').forEach(function(t){t.classList.toggle('active',t===btn);});
+    document.querySelectorAll('.section-content').forEach(function(x){x.classList.toggle('active',x.id==='section-'+sec);});
+  }
+  if(videoData && videoData[h]) openModal(h);
+}
+window.addEventListener('hashchange',abrirDesdeHash);
+/* Y al cargar, que es el caso que importa: se llega acá desde otra página. */
+if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',abrirDesdeHash);
+}else{ abrirDesdeHash(); }
+
 /* ===== MODAL ===== */
 var videoData = {
     's1-gf-1': { title: 'El motor invisible: por qué tu swing nace en el suelo', desc: 'Las ground forces son el primer pilar. Tres vectores —vertical, horizontal y rotacional— que determinan la potencia y la dirección de tu swing.', pilarTags: '<span class="pilar-tag gf">Ground Forces</span>', dur: '5–6 min', cat: 'Fundamento conceptual' },

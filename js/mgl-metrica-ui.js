@@ -205,11 +205,13 @@
     /* La clave dice QUÉ es cada punto. Con historial corto son los registros
        tal cual; con historial largo, el promedio móvil. Sin decirlo, dos
        pantallas de la misma métrica se leerían como la misma cosa. */
+    /* La clave dice qué es cada punto. En la SSC, una sesión; en una métrica
+       de vuelta, una vuelta. Sin eso, la línea podría leerse como un promedio
+       suavizado, que es justo lo que dejó de ser. */
+    var queEs = m.grupo === 'SSC' ? 'cada punto es una sesión' : 'cada punto es una vuelta';
     var clave = '<div class="clave">' +
-      (b ? '<i></i>Tu rango habitual' : '') +
-      (b && puntos.crudos ? '<span class="sep">·</span>' : '') +
-      (puntos.crudos ? 'cada punto es un registro' : '') +
-      '</div>';
+      (b ? '<i></i>Tu rango habitual<span class="sep">·</span>' : '') +
+      queEs + '</div>';
 
     return '<div class="caja">' + clave + s + '</div>';
   }
@@ -237,10 +239,18 @@
      distinto que la de Hoy y la del cierre. */
   function explicacion(m) {
     if (m.grupo === 'SSC') {
-      var txt = (window.MGL_SESIONES && window.MGL_SESIONES.SSC_QUE_ES) || '';
+      var S = window.MGL_SESIONES || {};
+      var txt = S.SSC_QUE_ES || '';
       if (!txt) return '';
+      /* Qué comprende ESTA área, no las cuatro. Va primero porque es lo que el
+         jugador necesita antes de interpretar su propio número: si no sabe
+         dónde termina el approach y empieza el juego corto, está puntuando una
+         cosa distinta cada vez y el número deja de compararse ni consigo mismo. */
+      var area = (S.AREA_QUE_ES || {})[m.area];
       return '<div class="sec"><div class="exp">' +
-               '<h3>¿Qué es la SSC?</h3>' + txt + '</div></div>';
+               '<h3>¿Qué es la SSC?</h3>' +
+               (area ? '<p><b>' + esc(m.sub) + '</b>: ' + area + '</p>' : '') +
+               txt + '</div></div>';
     }
     return '<div class="sec"><div class="exp">' +
              '<h3>¿De dónde sale?</h3>' +
@@ -248,27 +258,61 @@
              'punto; las sesiones de entrenamiento no entran acá.</p></div></div>';
   }
 
-  /* ═══ PARA MEJORAR ESTO ═══ */
-  async function paraMejorar(m) {
+  /* ═══ QUÉ HACER AL RESPECTO ═══
+
+     2026-12-04 · Antes era un solo bloque, "Para mejorar esto", con tres
+     drills de rendimiento. Dos problemas.
+
+     Uno: mezclaba dos cosas que en el producto están separadas a propósito.
+     Lo técnico — cómo se hace el golpe — vive en la Biblioteca. Lo de
+     rendimiento — cómo te sale bajo presión, con puntaje — vive en MyLab. Un
+     título para las dos no decía a dónde iba cada cosa.
+
+     Dos: los tres drills eran el mismo con otra distancia. Eso lo resuelve
+     drillsVariados() en mgl-sesiones.js.
+
+     Los nombres dicen lo que el jugador va a hacer, no la categoría interna:
+     primero entender el golpe, después medirlo. */
+  var SECCION_BIBLIO = {
+    driving:  's3-dr', approach: 's3-ap', corto: 's3-sg', putt: 's3-pt'
+  };
+
+  async function queHacer(m) {
     if (m.grupo !== 'SSC') return '';
     var S = window.MGL_SESIONES;
-    if (!S || !S.drillsDeAreas) return '';
+    var h = '';
+
+    /* 1 · La técnica. Los videos de la Biblioteca están escritos a mano en
+       library.html y no hay tabla que consultar, así que no se listan uno por
+       uno: se abre la sección del área. Prometer tres títulos que no podemos
+       elegir sería peor que una puerta honesta. */
+    var anc = SECCION_BIBLIO[m.area] || 's3';
+    h += '<div class="sec"><div class="sh">C\u00f3mo se hace</div>' +
+           '<div class="dl"><a class="dc" href="/es/library.html#' + anc + '">' +
+             '<span class="th">\u25B6</span>' +
+             '<span><span class="n">Los videos de ' + esc(m.sub.toLowerCase()) + '</span>' +
+             '<span class="k">Biblioteca \u00b7 t\u00e9cnica</span></span>' +
+             '<span class="cv">\u203A</span></a></div></div>';
+
+    /* 2 · El rendimiento. */
+    if (!S || !S.drillsDeAreas) return h;
     var lista = [];
-    try { lista = await S.drillsDeAreas([m.area]); } catch (e) { return ''; }
-    if (!lista.length) return '';
+    try { lista = await S.drillsDeAreas([m.area]); } catch (e) { return h; }
+    if (!lista.length) return h;
 
-    /* Tres, no diez: esto es una sugerencia al pie de una pantalla de datos,
-       no el catálogo. El catálogo es MyLab. */
-    var tres = lista.slice(0, 3).map(function (d) {
-      return '<a class="dc" href="/es/training.html">' +
-               '<span class="th">▶</span>' +
-               '<span><span class="n">' + esc(d.nombre) + '</span>' +
-               '<span class="k">' + esc(d.tipologia || 'Drill') + ' · Rendimiento</span></span>' +
-               '<span class="cv">›</span></a>';
-    }).join('');
+    var tres = (S.drillsVariados ? S.drillsVariados(lista, 3) : lista.slice(0, 3))
+      .map(function (d) {
+        return '<a class="dc" href="/es/training.html">' +
+                 '<span class="th">\u25B6</span>' +
+                 '<span><span class="n">' + esc(d.nombre) + '</span>' +
+                 '<span class="k">' + esc(d.tipologia || 'Drill') + '</span></span>' +
+                 '<span class="cv">\u203A</span></a>';
+      }).join('');
 
-    return '<div class="sec"><div class="sh">Para mejorar esto</div>' +
-             '<div class="dl">' + tres + '</div></div>';
+    h += '<div class="sec"><div class="sh">Ponlo a prueba</div>' +
+           '<div class="dl">' + tres + '</div>' +
+           '<div class="aviso">MyLab \u00b7 drills con puntaje</div></div>';
+    return h;
   }
 
   /* ═══ EL AVISO ═══ */
@@ -312,7 +356,7 @@
 
     /* El contenido para mejorar llega después: pide drills por red y no
        tiene por qué hacer esperar al resto de la pantalla. */
-    var extra = await paraMejorar(m);
+    var extra = await queHacer(m);
     var caja = $('mMejorar');
     if (caja) caja.innerHTML = extra;
   }

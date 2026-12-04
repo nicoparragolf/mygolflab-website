@@ -38,22 +38,30 @@
      Antes estaba escrita a mano en el dashboard y la hoja de cierre no la
      tenía, así que el jugador podía leer una cosa en un sitio y otra en
      otro. Ahora las dos la leen de aquí y por construcción son iguales. */
+  /* 2026-12-04 · Se fueron dos párrafos: el que explicaba el promedio
+     ponderado y el que explicaba contra qué compara la flecha. Los dos
+     describían la máquina, no el dato. Para ver cómo cambió el número está
+     el filtro del gráfico, que lo muestra en vez de contarlo. */
   var SSC_QUE_ES =
-    '<p><b>SSC</b> es tu sensación subjetiva de control: del 1 al 10, qué tan ' +
-    'en control te sentiste en cada área.</p>' +
-    '<p>El <b>7 es el umbral de ejecución</b>. De ahí para arriba tienes la ' +
-    'confianza para ejecutar el tiro que quieres; de ahí para abajo te conviene ' +
+    '<p><b>SSC</b> es tu sensaci\u00f3n subjetiva de control: del 1 al 10, qu\u00e9 tan ' +
+    'en control te sentiste en cada \u00e1rea.</p>' +
+    '<p>El <b>7 es el umbral de ejecuci\u00f3n</b>. De ah\u00ed para arriba tienes la ' +
+    'confianza para ejecutar el tiro que quieres; de ah\u00ed para abajo te conviene ' +
     'cambiar de estrategia y jugar el tiro que te sale seguro. Por eso la ' +
-    'marca está en el 7.</p>' +
-    '<p>El número no es el promedio de todo: <b>pesa más lo último</b>. Mira las ' +
-    'últimas 6 semanas y cada registro vale la mitad cada 10 días que pasan. Así la ' +
-    'última vez que jugaste pesa más que la de hace un mes.</p>' +
-    /* 2026-12-04 · Decía "compara con tu promedio de hace 30 días". Dejó de
-       ser cierto cuando la flecha pasó a comparar registros, y un texto que
-       explica mal el número es peor que no tener texto. */
-    '<p>La flecha compara tus <b>últimos 3 registros</b> de esa área con los 3 ' +
-    'anteriores. Por eso se mueve al ritmo con que entrenas, y no aparece ' +
-    'hasta tener 6 registros del área.</p>';
+    'marca est\u00e1 en el 7.</p>' +
+    '<p>El n\u00famero que ves en Hoy es el <b>promedio de tus \u00faltimas sesiones</b>.</p>';
+
+  /* Qué comprende cada área. Va aparte de SSC_QUE_ES porque es por área: en
+     la pantalla de un área sale sólo la suya, no las cuatro. Sin esto, dos
+     jugadores pueden estar puntuando cosas distintas bajo el mismo nombre
+     — un tiro de 60 yardas es approach para uno y juego corto para otro — y
+     entonces el número deja de ser comparable ni consigo mismo. */
+  var AREA_QUE_ES = {
+    driving:  'Todo lo que pegas <b>desde el tee</b>.',
+    approach: 'Tus <b>tiros a green</b>, desde 50 yardas hacia atr\u00e1s.',
+    corto:    'Todo lo que pasa a <b>menos de 50 yardas</b> del green.',
+    putt:     'Lo que juegas <b>sobre el green</b>.'
+  };
 
   var AREAS = [
     { id: 'driving',  nombre: 'Driving'    },
@@ -173,6 +181,43 @@
   function normalizar(t) {
     return String(t || '').toLowerCase()
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  /* Elige unos pocos drills DISTINTOS entre sí.
+
+     2026-12-04 · La pantalla de approach ofrecía "3 Lives 100-150Y",
+     "3 Lives 150-200Y" y "3 Lives 50-100Y": el mismo drill tres veces, con
+     otra distancia. Tres sugerencias que son una sola no son tres
+     sugerencias. Es el mismo error que tuvo la vitrina de logros cuando
+     mostraba ANALISTA tres veces.
+
+     Se desempata por familia (las dos primeras palabras del nombre) y después
+     por tipología, para que las tres trabajen cosas distintas. Si no alcanzan
+     los distintos, se completa con lo que haya: mejor tres repetidos que dos. */
+  function familiaDe(nombre) {
+    return String(nombre || '').toLowerCase().split(/\s+/).slice(0, 2).join(' ');
+  }
+
+  function drillsVariados(lista, cuantos) {
+    cuantos = cuantos || 3;
+    var familias = {}, tipos = {}, elegidos = [], resto = [];
+
+    lista.forEach(function (d) {
+      var f = familiaDe(d.nombre), t = d.tipologia || '';
+      if (elegidos.length < cuantos && !familias[f] && !tipos[t]) {
+        familias[f] = true; tipos[t] = true; elegidos.push(d);
+      } else { resto.push(d); }
+    });
+    /* Segunda pasada: sólo familia distinta, aflojando la tipología. */
+    resto.forEach(function (d) {
+      if (elegidos.length >= cuantos) return;
+      var f = familiaDe(d.nombre);
+      if (!familias[f]) { familias[f] = true; elegidos.push(d); }
+    });
+    for (var i = 0; elegidos.length < cuantos && i < resto.length; i++) {
+      if (elegidos.indexOf(resto[i]) < 0) elegidos.push(resto[i]);
+    }
+    return elegidos;
   }
 
   function buscarDrills(lista, texto) {
@@ -515,8 +560,10 @@
 
   window.MGL_SESIONES = {
     SSC_QUE_ES: SSC_QUE_ES,
+    AREA_QUE_ES: AREA_QUE_ES,
     drillsDeAreas: drillsDeAreas,
     buscarDrills: buscarDrills,
+    drillsVariados: drillsVariados,
     anotarDrills: anotarDrills,
     VERSION: VERSION,
     AREAS: AREAS,
