@@ -265,13 +265,21 @@
 
   /* ═══ SSC ═══ */
   .ssc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  /* 2026-12-03 · Ahora es un enlace a la pantalla del área, así que necesita
+     quitarse el subrayado y el azul de enlace, y mostrar que se puede tocar. */
   .sc {
     background: var(--card); border: 1px solid var(--line); border-radius: 11px;
     padding: 10px 8px; text-align: center;
+    display: block; text-decoration: none; color: inherit;
+    transition: border-color .18s, background .18s;
   }
+  .sc:hover { border-color: var(--line2, #2e2e2e); background: var(--c161616, #161616); }
   .sc .t {
     font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 10px;
     letter-spacing: .05em; text-transform: uppercase; color: var(--dim);
+    /* "Juego corto" hace dos líneas; la celda las aguanta y las cuatro
+       mantienen el mismo alto porque la rejilla las estira. */
+    line-height: 1.15; min-height: 23px;
   }
   .sc .n { font-family: 'Bebas Neue', sans-serif; font-size: 27px; line-height: .9; margin-top: 4px; }
   .sc .bl {
@@ -614,11 +622,16 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 'use strict';
 
+/* 2026-12-03 · "Corto" pasó a "Juego corto". El nombre corto se inventó acá
+   para que cupiera en la celda; en mgl-sesiones.js, que es la fuente de
+   verdad, siempre fue "Juego corto", así que al terminar una sesión decía una
+   cosa y en el dashboard otra. La celda lo aguanta: el título hace dos
+   líneas. */
 var AREAS = [
-  { id: 'driving',  t: 'Driving'  },
-  { id: 'approach', t: 'Approach' },
-  { id: 'corto',    t: 'Corto'    },
-  { id: 'putt',     t: 'Putt'     }
+  { id: 'driving',  t: 'Driving'     },
+  { id: 'approach', t: 'Approach'    },
+  { id: 'corto',    t: 'Juego corto' },
+  { id: 'putt',     t: 'Putt'        }
 ];
 
 var CERRADAS_KEY = 'mgl-tarjetas-cerradas';
@@ -863,7 +876,13 @@ function pintarSSC(d) {
     else if (!vacia && x.tendencia === 'baja')  flecha = '<div class="bl dn">▼ ' + prev + '</div>';
     else if (!vacia && x.tendencia === 'plano') flecha = '<div class="bl">— ' + prev + '</div>';
 
-    h += '<div class="sc ' + cls + '">' +
+    /* 2026-12-03 · Cada área abre su pantalla de profundidad. Antes eran
+       <div> muertos: el jugador apretaba Driving esperando ver de dónde salía
+       el número y no pasaba nada. Va como <a> y no como botón con onclick
+       porque es navegación: así se abre en otra pestaña con el dedo apretado
+       y el teclado lo recorre solo. */
+    h += '<a class="sc ' + cls + '" href="/es/metrica.html?m=ssc_' + a.id + '"' +
+           ' aria-label="Ver tu progreso en ' + a.t + '">' +
            '<div class="t">' + a.t + '</div>' +
            '<div class="n">' + (vacia ? '—' : x.valor) + '</div>' +
            flecha +
@@ -874,7 +893,7 @@ function pintarSSC(d) {
              (vacia ? '' : '<u style="width:' + (x.valor * 10) + '%"></u>') +
              '<b></b>' +
            '</div>' +
-         '</div>';
+         '</a>';
   });
 
   h += '</div>';

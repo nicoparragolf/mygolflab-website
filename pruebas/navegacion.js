@@ -347,7 +347,10 @@ const ok = (n, c, d) => {
         areas: ['driving', 'corto'], inicio: new Date().toISOString() });
       M.drillsDeAreas = async () => ([
         { id: 't1', nombre: 'Ventana de salida', categoria: 'Tee', tipologia: 'Dispersión' },
-        { id: 'c1', nombre: 'Técnica de chip bajo', categoria: 'Short Game', tipologia: 'Adaptabilidad' }
+        { id: 'c1', nombre: 'Técnica de chip bajo', categoria: 'Short Game',
+          tipologia: 'Adaptabilidad', puntuacion: 'numerica' },
+        { id: 'l1', nombre: 'Racha de cinco', categoria: 'Putting',
+          tipologia: 'Presión', puntuacion: 'logrado' }
       ]);
       window.MGL_SESION_UI.cierre();
     });
@@ -366,8 +369,30 @@ const ok = (n, c, d) => {
 
     await p.click('.mgs-op');
     await p.waitForTimeout(250);
-    const el = await p.$$eval('.mgs-elegidos .mgs-chip', ns => ns.length);
-    ok('al tocarlo queda elegido', el === 1, String(el));
+    const el = await p.$$eval('.mgs-elegidos .mgs-fila', ns => ns.length);
+    ok('al tocarlo queda una fila', el === 1, String(el));
+
+    /* 2026-12-04 · Cada fila trae su campo de resultado, con la forma que
+       corresponde al drill. El de chip es numérico. */
+    ok('la fila trae dónde anotar el resultado', !!(await p.$('.mgs-elegidos .mgs-num')));
+    await p.fill('.mgs-elegidos .mgs-num', '8');
+    await p.waitForTimeout(120);
+    ok('y el resultado queda escrito', await p.evaluate(() =>
+      document.querySelector('.mgs-elegidos .mgs-num').value === '8'));
+
+    /* Un drill de "logrado" no pide un número: pide sí o no. */
+    await p.fill('#mgsBuscaDrill', 'racha');
+    await p.waitForTimeout(250);
+    await p.click('.mgs-op');
+    await p.waitForTimeout(250);
+    ok('el de logrado ofrece sí/no', (await p.$$eval('.mgs-sn', ns => ns.length)) === 2);
+    ok('y no un campo numérico propio',
+       (await p.$$eval('.mgs-elegidos .mgs-num', ns => ns.length)) === 1);
+    await p.click('.mgs-sn[data-v="1"]');
+    await p.waitForTimeout(150);
+    ok('al marcarlo queda marcado', !!(await p.$('.mgs-sn.on')));
+    ok('y el número del primero no se perdió', await p.evaluate(() =>
+      document.querySelector('.mgs-elegidos .mgs-num').value === '8'));
 
     /* y no se puede elegir dos veces el mismo */
     await p.fill('#mgsBuscaDrill', 'tecnica');

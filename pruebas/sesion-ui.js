@@ -202,8 +202,14 @@ const ok = (n, c, d) => { if (c) { ok_++; console.log('  ✅ ' + n); } else { ma
     await p.waitForTimeout(150);
     ok('y avisa si el término va antes del inicio',
        /revisa las horas/.test(await p.textContent('#mgsDur2')));
-    await p.fill('#mgsIni', '10:00');
-    await p.fill('#mgsFin', '11:00');
+    /* Nada de horas fijas: "10:00 de hoy" todavía no ha ocurrido si la
+       prueba corre a las 8 de la mañana, y registrar() rechaza con razón
+       una sesión del futuro. Se usan dos horas que ya pasaron. */
+    const dosDig = n => ('0' + n).slice(-2);
+    const hhmmDe = ms => { const d = new Date(ms);
+      return dosDig(d.getHours()) + ':' + dosDig(d.getMinutes()); };
+    await p.fill('#mgsIni', hhmmDe(Date.now() - 2 * 3600000));
+    await p.fill('#mgsFin', hhmmDe(Date.now() - 3600000));
     await p.waitForTimeout(150);
     /* con un solo toque más queda guardada */
     await p.click('#mgsIr');
