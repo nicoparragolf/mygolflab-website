@@ -48,7 +48,12 @@
     '<p>El número no es el promedio de todo: <b>pesa más lo último</b>. Mira las ' +
     'últimas 6 semanas y cada registro vale la mitad cada 10 días que pasan. Así la ' +
     'última vez que jugaste pesa más que la de hace un mes.</p>' +
-    '<p>La flecha compara con tu promedio de hace 30 días.</p>';
+    /* 2026-12-04 · Decía "compara con tu promedio de hace 30 días". Dejó de
+       ser cierto cuando la flecha pasó a comparar registros, y un texto que
+       explica mal el número es peor que no tener texto. */
+    '<p>La flecha compara tus <b>últimos 3 registros</b> de esa área con los 3 ' +
+    'anteriores. Por eso se mueve al ritmo con que entrenas, y no aparece ' +
+    'hasta tener 6 registros del área.</p>';
 
   var AREAS = [
     { id: 'driving',  nombre: 'Driving'    },

@@ -202,10 +202,16 @@
     });
     s += '</g></svg>';
 
-    return '<div class="caja">' +
-             (b ? '<div class="clave"><i></i>Tu rango habitual</div>' : '') +
-             s +
-           '</div>';
+    /* La clave dice QUÉ es cada punto. Con historial corto son los registros
+       tal cual; con historial largo, el promedio móvil. Sin decirlo, dos
+       pantallas de la misma métrica se leerían como la misma cosa. */
+    var clave = '<div class="clave">' +
+      (b ? '<i></i>Tu rango habitual' : '') +
+      (b && puntos.crudos ? '<span class="sep">·</span>' : '') +
+      (puntos.crudos ? 'cada punto es un registro' : '') +
+      '</div>';
+
+    return '<div class="caja">' + clave + s + '</div>';
   }
 
   /* ═══ LA DISTRIBUCIÓN ═══ */

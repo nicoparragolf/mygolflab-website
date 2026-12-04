@@ -154,9 +154,24 @@
     return out;
   }
 
-  /* La serie que se dibuja. La SSC se muestrea cada `pasoDias` porque es un
-     promedio móvil y tiene valor cualquier día; una vuelta es un evento, así
-     que cada vuelta es su propio punto y no se inventa nada entremedio. */
+  /* La serie que se dibuja. La SSC se muestrea porque es un promedio móvil y
+     tiene valor cualquier día; una vuelta es un evento, así que cada vuelta es
+     su propio punto y no se inventa nada entremedio.
+
+     2026-12-04 · El muestreo arranca en el PRIMER REGISTRO, no al principio
+     del período, y el paso se calcula para que siempre salgan unos 8 puntos.
+
+     Antes empezaba hace 30 días y avanzaba de 5 en 5. Para un jugador con 18
+     registros en cuatro días, las seis primeras muestras caían antes de que
+     tuviera un solo dato: devolvían null y la serie terminaba con UN punto.
+     El gráfico decía "con un registro más vas a ver la línea" teniendo 18, y
+     como la banda se dibuja dentro del gráfico, tampoco se veía. Justo al
+     jugador que más registra le mostrábamos la pantalla vacía. */
+  var PUNTOS_OBJETIVO = 8;
+  /* Bajo este tramo, el promedio móvil aplana todo y se dibujan los
+     registros crudos. Son dos medias vidas del ponderado (10 días). */
+  var DIAS_CRUDOS = 20;
+
   function serie(datos, m, periodo, corte) {
     var p = periodoPorId(periodo);
     var hasta = new Date(corte || Date.now());
@@ -168,19 +183,43 @@
       });
     }
 
+    /* Dónde empieza de verdad el historial dentro de la ventana. */
+    var dentro = crudos(datos, m, desde, hasta);
+    if (!dentro.length) return [];
+    var inicio = Math.max(desde.getTime(), dentro[0].fecha.getTime());
+    var tramo = hasta.getTime() - inicio;
+
+    /* Con historial corto se dibujan los REGISTROS, no el promedio móvil.
+
+       El promedio pesa media vida 10 días sobre una ventana de 6 semanas: en
+       un tramo de pocos días los pesos son casi iguales y la línea sale
+       plana, aunque el jugador haya pasado de 8.7 a 5.3. Peor todavía: la
+       flecha de Hoy compara registros, así que marcaría una caída fuerte
+       mientras el gráfico muestra una línea quieta, y las dos cosas estarían
+       en la misma pantalla contradiciéndose.
+
+       Bajo el umbral, cada registro es su propio punto. Es lo que el jugador
+       reportó, está en la misma escala que la banda gris, y coincide con la
+       flecha. La pantalla dice cuál de las dos está mirando. */
+    if (tramo < DIAS_CRUDOS * 86400000) {
+      var pts = dentro.map(function (x) { return { fecha: x.fecha, valor: x.valor }; });
+      pts.crudos = true;
+      return pts;
+    }
+
+    var paso = Math.max(3600000, Math.min(p.pasoDias * 86400000,
+                                          tramo / (PUNTOS_OBJETIVO - 1)));
     var puntos = [];
-    var t = desde.getTime();
-    while (t <= hasta.getTime()) {
+    for (var t = inicio; t <= hasta.getTime(); t += paso) {
       var v = sscEn(datos.ssc, m.area, t);
       if (v != null) puntos.push({ fecha: new Date(t), valor: v });
-      t += p.pasoDias * 86400000;
     }
     /* El último punto siempre es hoy, aunque no caiga en el paso: el jugador
        viene a ver dónde está ahora, no dónde estaba el martes. */
     var hoyV = sscEn(datos.ssc, m.area, hasta.getTime());
     if (hoyV != null) {
       var ultimo = puntos[puntos.length - 1];
-      if (!ultimo || hasta - ultimo.fecha > 86400000) {
+      if (!ultimo || hasta - ultimo.fecha > paso / 2) {
         puntos.push({ fecha: hasta, valor: hoyV });
       }
     }
