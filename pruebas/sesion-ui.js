@@ -132,7 +132,17 @@ const ok = (n, c, d) => { if (c) { ok_++; console.log('  ✅ ' + n); } else { ma
          var c = document.querySelector('.mgs-queEs');
          return !!c && c.innerHTML === window.MGL_SESIONES.SSC_QUE_ES;
        }));
-    ok('sugiere la duración por el tiempo transcurrido', !!(await p.$('.mgs-chip.on')));
+    /* 2026-12-03 · Se fueron los chips de duración también acá. En el cierre
+       la hora de inicio YA se sabe — la sesión se abrió a una hora — así que
+       se muestra esa, y el término en ahora. */
+    ok('ya no sugiere una duración de una lista', !(await p.$('#mgsDur')));
+    ok('muestra las dos horas', !!(await p.$('#mgsIni')) && !!(await p.$('#mgsFin')));
+    ok('con el inicio real de la sesión', await p.evaluate(() => {
+      var s = window.MGL_SESIONES.actual();
+      var d = new Date(s.inicio);
+      var hh = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+      return document.querySelector('#mgsIni').value === hh;
+    }));
     ok('un entrenamiento no pregunta score ni putts', !(await p.$('.mgs-vuelta')));
 
     /* cerrar de verdad */
@@ -162,12 +172,21 @@ const ok = (n, c, d) => { if (c) { ok_++; console.log('  ✅ ' + n); } else { ma
        llega desde el botón que abrió la hoja, y la duración se calcula de las
        dos horas: el jugador se acuerda mejor de las horas que de los minutos,
        y con la hora la sesión cae en su lugar en Mi progreso. */
+    /* La fecha se compara en hora LOCAL, no en UTC. El campo se llena con
+       fecha(new Date()), que es local; toISOString() es UTC, y en Santiago
+       (UTC-3) después de las 21:00 ya es el día siguiente en UTC. Con
+       toISOString() esta prueba pasaba de día y fallaba de noche. */
     ok('hay un calendario, con hoy puesto', await p.evaluate(() => {
       var c = document.querySelector('#mgsFecha');
-      return !!c && c.value === new Date().toISOString().slice(0, 10);
+      var d = new Date();
+      var local = d.getFullYear() + '-' +
+        String(d.getMonth() + 1).padStart(2, '0') + '-' +
+        String(d.getDate()).padStart(2, '0');
+      return !!c && c.value === local;
     }));
-    ok('y los atajos Hoy / Ayer', await p.evaluate(() =>
-      (document.querySelector('#mgsRapido .mgs-chip.on')||{}).textContent === 'Hoy'));
+    /* 2026-12-03 · Acá se comprobaban los atajos "Hoy / Ayer / <día>". Se
+       fueron: el calendario nativo ya abre en hoy y muestra la semana. */
+    ok('y sin atajos de fecha que compitan con él', !(await p.$('#mgsRapido')));
     ok('pregunta hora de inicio y de término',
        !!(await p.$('#mgsIni')) && !!(await p.$('#mgsFin')));
     ok('ya no pregunta cuánto duró', !(await p.$('#mgsDur')));
