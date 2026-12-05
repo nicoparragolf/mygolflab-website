@@ -258,7 +258,11 @@
         }
         h.cerrar();
         if (AL_GUARDAR) AL_GUARDAR(res);
-        else location.href = '/es/metrica.html?m=labtest&p=ano';
+        /* 2026-12-05 · Aterriza en el test recién hecho, no en el promedio.
+           Si no, acabas de sacar 60 y la pantalla te dice 82: justo cuando
+           más quieres ver tu número, te muestra otro. */
+        else location.href = '/es/metrica.html?m=labtest&t=' +
+               encodeURIComponent(res.fecha || '');
       };
     });
   }
