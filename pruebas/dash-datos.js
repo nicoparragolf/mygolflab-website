@@ -460,25 +460,85 @@ console.log('\n── 9 · estados de madurez ──');
   ok('un 14 cae en la banda 10-18', M.bandaDe(14).id === 'medio');
   ok('sin hándicap no hay banda', M.bandaDe(null) === null);
 
-  const test = (total, dias) => ({
-    fecha: new Date(Date.now() - dias * 86400000).toISOString(),
-    total, maximo: 144, circuitos: 2,
-    bloques: DIST.map(d => ({ d: d.d, zona_a: d.zona_a, zona_b: d.zona_b, puntos: 10 }))
-  });
+  /* Los bloques suman el total, como en un test de verdad: 8 bloques que
+     reparten los puntos. Si no sumaran, la prueba de que las barras cuadran
+     con el número no probaría nada. */
+  const test = (total, dias) => {
+    const base = Math.floor(total / 8), resto = total - base * 8;
+    return {
+      fecha: new Date(Date.now() - dias * 86400000).toISOString(),
+      total, maximo: 144, circuitos: 2,
+      bloques: DIST.map((d, i) => ({ d: d.d, zona_a: d.zona_a, zona_b: d.zona_b,
+                                     puntos: base + (i < resto ? 1 : 0) }))
+    };
+  };
   const datos = { ssc: [], sesiones: [],
                   labtests: [test(81, 60), test(94, 40), test(87, 10)], handicap: 14 };
   const m = M.metricaPorId('labtest');
 
-  const r = M.resumen(datos, m, 'ano');
-  ok('el número es el ÚLTIMO test, no el promedio', r.valor === 87, String(r.valor));
-  ok('se compara con el anterior', r.anterior === 94, String(r.anterior));
-  ok('y la diferencia es contra ese', r.delta === -7, String(r.delta));
-  ok('bajar es empeorar', r.mejora === false);
-  ok('se marca como evento, no como promedio', r.es_evento === true);
+  /* 2026-12-05 · El Lab Test se mira como la SSC: el número grande es el
+     PROMEDIO del conjunto, y la variación es tu último contra ese promedio.
+     Antes el número era el último test y las barras promediaban: al sumar las
+     barras no daba el número de arriba. */
+  const r = M.resumen(datos, m, 'u3');
+  ok('el número es el PROMEDIO del conjunto',
+     Math.abs(r.valor - (81 + 94 + 87) / 3) < 0.06, String(r.valor));
+  ok('guarda tu último aparte', r.ultimo === 87, String(r.ultimo));
+  ok('la variación es tu último contra el promedio',
+     Math.abs(r.delta - (87 - r.valor)) < 0.06, String(r.delta));
+  /* 81, 94 y 87: el último (87) queda bajo el promedio (87.3), así que la
+     flecha baja. Parece raro con un 87 al lado de un 81, y es justo lo que
+     la flecha tiene que decir: vienes por debajo de tu propio nivel. */
+  ok('estar bajo el promedio no es mejorar', r.mejora === false);
 
-  ok('un punto por test', M.serie(datos, m, 'ano').length === 3);
-  ok('cada punto trae su test, para el desglose',
-     !!M.serie(datos, m, 'ano')[0].test);
+  /* y al revés: un último claramente alto sí sube */
+  const subiendo = { ssc: [], sesiones: [],
+    labtests: [test(70, 60), test(75, 40), test(100, 10)] };
+  const rs = M.resumen(subiendo, m, 'u3');
+  ok('un último sobre el promedio sí sube', rs.mejora === true);
+  ok('y la diferencia es la que se ve', rs.delta > 0 && rs.ultimo === 100);
+  ok('se marca como promedio de tests', r.es_promedio_tests === true);
+
+  /* el personal best sale de TODOS los tests, no sólo del conjunto */
+  ok('el personal best es el mejor de todos', r.mejor === 94, String(r.mejor));
+  ok('y sabe de cuándo fue', !!r.mejor_fecha);
+
+  /* los períodos del Lab Test cuentan tests, no días */
+  ok('el filtro del Lab Test cuenta tests',
+     M.periodosDe(m).map(x => x.nombre).join(',') === 'Últimos 3,Últimos 6,Todos',
+     M.periodosDe(m).map(x => x.nombre).join(','));
+  ok('y la SSC sigue contando días',
+     M.periodosDe(M.metricaPorId('ssc_corto')).map(x => x.nombre).join(',')
+       === 'Semana,Mes,Año');
+
+  /* "últimos 3" con cuatro tests deja fuera el más viejo */
+  const cuatro = { ssc: [], sesiones: [], labtests: datos.labtests.concat([test(70, 90)]) };
+  ok('"últimos 3" toma sólo tres', M.resumen(cuatro, m, 'u3').n === 3);
+  ok('y "todos" los toma todos', M.resumen(cuatro, m, 'todos').n === 4);
+
+  ok('un punto por test', M.serie(datos, m, 'u3').length === 3);
+  ok('cada punto trae sus tests, para el desglose',
+     (M.serie(datos, m, 'u3')[0].tests || []).length === 1);
+
+  /* las barras promedian el mismo conjunto que el número */
+  const bl = M.bloquesPromedio(r.tests);
+  ok('las barras son 8, una por distancia', bl.length === 8);
+  const suma = bl.reduce((a, x) => a + x.puntos, 0);
+  ok('y suman lo mismo que el número de arriba', Math.abs(suma - r.valor) < 0.5,
+     suma.toFixed(1) + ' vs ' + r.valor);
+
+  /* dos tests el mismo día son UN punto, con su promedio */
+  {
+    const hoy = new Date();
+    const dosHoy = { ssc: [], sesiones: [], labtests: [
+      Object.assign(test(60, 0), { fecha: new Date(hoy.getTime() - 7200000).toISOString() }),
+      Object.assign(test(90, 0), { fecha: new Date(hoy.getTime() - 3600000).toISOString() })
+    ] };
+    const pts = M.serie(dosHoy, m, 'todos');
+    ok('dos tests el mismo día son un solo punto', pts.length === 1, String(pts.length));
+    ok('y el punto es el promedio de los dos', pts[0].valor === 75, String(pts[0].valor));
+    ok('el punto guarda los dos, para poder abrirlos', pts[0].tests.length === 2);
+  }
 
   /* el mini lab test es un circuito y no entra en la misma línea */
   const mini = { fecha: new Date().toISOString(), total: 40, maximo: 72,

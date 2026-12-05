@@ -20,7 +20,9 @@
   var VERSION = '1.0';
   var M = null;                 // MGL_METRICA
   var DATOS = null;
-  var ESTADO = { metrica: 'ssc_driving', periodo: 'mes', atras: 0 };
+  var ESTADO = { metrica: 'ssc_driving', periodo: 'mes', atras: 0,
+                 /* la fecha del test abierto, o null para ver el promedio */
+                 test: null };
 
   function $(id) { return document.getElementById(id); }
   function esc(t) {
@@ -44,9 +46,36 @@
   }
 
   /* El corte del período, corrido hacia atrás por los botones ‹ ›. */
-  function corte() {
-    var p = M.periodoPorId(ESTADO.periodo);
-    return Date.now() - ESTADO.atras * p.dias * 86400000;
+  /* 2026-12-05 · El corrimiento hacia atrás lo hace conjunto() en
+     mgl-metrica.js, que es quien sabe si el período cuenta días o tests. Acá
+     el corte es siempre ahora. */
+  function corte() { return Date.now(); }
+
+  /* La clave de un punto es su DÍA, no su instante. El punto del gráfico ya
+     es un día — si hiciste dos tests, es su promedio — así que identificarlo
+     por el instante exacto de uno de los dos no habría calzado nunca. */
+  function claveDia(d) {
+    var f = (d instanceof Date) ? d : new Date(d);
+    return f.getFullYear() + '-' + (f.getMonth() + 1) + '-' + f.getDate();
+  }
+
+  /* El test que el jugador tocó en el gráfico, si tocó alguno y sigue dentro
+     del período que está mirando. Si ese día hizo dos, se abre el último: es
+     el que cuenta como "cómo terminé ese día". */
+  function testElegido(r) {
+    if (!ESTADO.test) return null;
+    var hay = (r.tests || []).filter(function (t) {
+      return t && claveDia(t.fecha) === String(ESTADO.test);
+    });
+    return hay.length ? hay[hay.length - 1] : null;
+  }
+
+  /* Cuántos tests hubo ese mismo día, para poder decirlo. */
+  function cuantosEseDia(r, uno) {
+    if (!uno) return 0;
+    return (r.tests || []).filter(function (t) {
+      return t && claveDia(t.fecha) === claveDia(uno.fecha);
+    }).length;
   }
 
   /* ═══ EL SELECTOR ═══ */
@@ -71,8 +100,21 @@
   }
 
   /* ═══ EL PROMEDIO Y EL PERÍODO ═══ */
-  function cabecera(m, r) {
-    var per = M.PERIODOS.map(function (p) {
+  function cabecera(m, r, uno) {
+    /* Con un test abierto, TODO el encabezado es de ese test: el número, el
+       rótulo y la fecha. Dejar el promedio arriba mientras las barras de abajo
+       son de un test es justo la mezcla que esta pantalla vino a eliminar. */
+    if (uno) {
+      return '<div class="avg">' +
+               '<div><div class="k">Ese test</div>' +
+                 '<div class="v"><b>' + uno.total + '</b>' +
+                 '<em>/ ' + (uno.maximo || 144) + '</em></div>' +
+               '</div>' +
+             '</div>' +
+             '<div class="rango">' + esc(dmy(new Date(uno.fecha))) + '</div>';
+    }
+
+    var per = M.periodosDe(m).map(function (p) {
       return '<button type="button" data-p="' + p.id + '"' +
              (p.id === ESTADO.periodo ? ' class="on"' : '') + '>' + esc(p.nombre) + '</button>';
     }).join('');
@@ -83,9 +125,14 @@
     if (r.comparable) {
       var signo = r.delta > 0 ? '▲ ' : (r.delta < 0 ? '▼ ' : '— ');
       var clase = r.delta === 0 ? '' : (r.mejora ? ' sube' : ' baja');
+      /* El rótulo dice contra qué se compara, siempre. En el Lab Test la
+         comparación es tu último test contra el promedio que está al lado,
+         igual que la flecha de Hoy compara tus últimos 3 registros con tu
+         promedio del mes. */
       chip = '<div class="chip' + clase + '">' + signo +
-             (r.es_evento ? String(Math.abs(r.delta)) : Math.abs(r.delta).toFixed(1)) +
-             (r.es_evento ? ' vs. el anterior'
+             (r.es_promedio_tests ? String(Math.abs(r.delta))
+                                  : Math.abs(r.delta).toFixed(1)) +
+             (r.es_promedio_tests ? ' tu último'
               : (r.por_registros ? ' tus últimos 3' : ' vs. período anterior')) +
              '</div>';
     } else if (r.valor != null) {
@@ -93,11 +140,9 @@
     }
 
     return '<div class="avg">' +
-             '<div><div class="k">' + (r.es_evento ? 'Tu último' : 'Promedio') + '</div>' +
-               /* Un puntaje de test es entero: "87.0 de 144" sugiere una
-                  precisión decimal que el test no tiene. */
-               '<div class="v"><b>' + (r.valor == null ? '—'
-                 : (r.es_evento ? String(r.valor) : r.valor.toFixed(1))) + '</b>' +
+             '<div><div class="k">Promedio</div>' +
+               '<div class="v"><b>' +
+                 (r.valor == null ? '—' : r.valor.toFixed(1)) + '</b>' +
                (r.valor == null ? '' : '<em>' + esc(m.unidad) + '</em>') + '</div>' +
                chip +
              '</div>' +
@@ -115,7 +160,7 @@
      Lo que el jugador le contaría a alguien. Si el gráfico se entiende sin
      leer esta línea, la línea sobra; pero con dos números y una dirección
      casi nadie lee bien un gráfico de un vistazo. */
-  function frase(m, r) {
+  function frase(m, r, uno) {
     if (r.valor == null) return '';
     var t = '';
     var nombre = m.grupo === 'SSC'
@@ -123,15 +168,33 @@
       : 'Tu ' + m.sub.toLowerCase();
 
     var cl = r.mejora ? '' : ' class="baja"';
-    if (r.es_evento) {
-      /* Un test no se promedia: se compara con el anterior. */
-      t = 'Tu último Lab Test dio <b' + cl + '>' + r.valor + '</b> de 144.';
-      if (r.comparable) {
-        t += r.delta === 0 ? ' Igual que el anterior.'
-           : (r.delta > 0 ? ' ' + Math.abs(r.delta) + ' más que el anterior.'
-                          : ' ' + Math.abs(r.delta) + ' menos que el anterior.');
+    if (r.es_promedio_tests && uno) {
+      /* Un test abierto: todo lo que se dice es de él. */
+      t = 'Tu test del <b>' + esc(dmy(new Date(uno.fecha))) + '</b> dio ' +
+          '<b>' + uno.total + '</b> de ' + (uno.maximo || 144) + '.';
+      var cuantos = cuantosEseDia(r, uno);
+      if (cuantos > 1) {
+        t += ' Ese día hiciste ' + cuantos + ', y este es el último; el punto ' +
+             'del gráfico es el promedio de los dos.';
       }
-      t += ' Hiciste ' + r.n + (r.n === 1 ? ' test' : ' tests') + ' en el período.';
+    } else if (r.es_promedio_tests) {
+      t = r.n === 1
+        ? 'Tu único Lab Test dio <b>' + r.valor + '</b> de 144.'
+        : 'Promedias <b>' + r.valor + '</b> de 144 en tus ' + r.n + ' tests.';
+      if (r.comparable) {
+        t += r.delta === 0 ? ' Tu último dio justo eso.'
+           : (r.delta > 0
+              ? ' Tu último dio ' + r.ultimo + ', ' + Math.abs(r.delta) +
+                ' sobre tu promedio.'
+              : ' Tu último dio ' + r.ultimo + ', ' + Math.abs(r.delta) +
+                ' bajo tu promedio.');
+      }
+      /* El personal best vivía en la barra "Dónde estás", que se fue. Acá
+         ocupa una línea y no un recuadro entero. */
+      if (r.mejor != null && r.mejor_fecha) {
+        t += ' Tu mejor marca es <b class="oro">' + r.mejor + '</b>, del ' +
+             esc(dm(new Date(r.mejor_fecha))) + '.';
+      }
     } else if (r.comparable && r.por_registros) {
       /* Sin período anterior, la comparación es la misma que hace la flecha de
          Hoy: tus últimos 3 registros contra los 3 previos. Decir "del período
@@ -163,7 +226,7 @@
 
   /* ═══ EL GRÁFICO ═══
      SVG a mano, sin librería: es una línea, una banda y una referencia. */
-  function grafico(m, puntos, b) {
+  function grafico(m, puntos, b, r) {
     if (puntos.length < 2) {
       return '<div class="vacio">Con un registro más vas a ver la línea.<br>' +
              'Un punto solo no es una tendencia.</div>';
@@ -186,6 +249,12 @@
 
     function x(f) { return L + ((f.getTime() - t0) / dt) * (W - L - R); }
     function y(v) { return T + (1 - (v - lo) / (hi - lo)) * (H - T - B); }
+
+    /* Sólo el Lab Test se puede abrir punto por punto: un test es una cosa
+       concreta que se miró ese día. Un registro de SSC no tiene detalle que
+       abrir. */
+    var tocable = m.fuente === 'labtest';
+    var elegido = tocable && ESTADO.test;
 
     var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" ' +
             'aria-label="Evolución de ' + esc(m.grupo + ' ' + m.sub) + '">';
@@ -220,8 +289,33 @@
     if (puntos.length <= 14) {
       s += '<g fill="#0a0a0a" stroke="#2dd4bf" stroke-width="2">';
       puntos.forEach(function (p) {
+        var sel = elegido && claveDia(p.fecha) === String(elegido);
         s += '<circle cx="' + x(p.fecha).toFixed(1) + '" cy="' + y(p.valor).toFixed(1) +
-             '" r="3.5"/>';
+             '" r="' + (sel ? '6' : '3.5') + '"' + (sel ? ' fill="#2dd4bf"' : '') + '/>';
+      });
+      s += '</g>';
+    }
+
+    /* La estrella del personal best, sobre su propio punto. Antes vivía en la
+       barra "Dónde estás"; acá además dice CUÁNDO lo hiciste, que la barra no
+       podía decir. */
+    if (r && r.mejor != null && r.mejor_fecha) {
+      puntos.forEach(function (p) {
+        if (Math.abs(p.valor - r.mejor) > 0.05) return;
+        var mx = x(p.fecha), my = y(p.valor) - 11;
+        s += '<path d="M' + mx.toFixed(1) + ' ' + (my - 5).toFixed(1) +
+             ' l2.6 5.3 5.9.5-4.5 3.9 1.4 5.8-5.4-3.1-5.4 3.1 1.4-5.8-4.5-3.9 5.9-.5z" ' +
+             'fill="#D4C5A9"/>';
+      });
+    }
+
+    /* Zonas de toque invisibles. Un punto de 3.5 píxeles no se puede tocar
+       con el dedo: el área sensible tiene que ser de unos 20. */
+    if (tocable) {
+      s += '<g fill="transparent" style="cursor:pointer">';
+      puntos.forEach(function (p) {
+        s += '<circle class="mpunto" data-f="' + esc(claveDia(p.fecha)) + '" cx="' +
+             x(p.fecha).toFixed(1) + '" cy="' + y(p.valor).toFixed(1) + '" r="13"/>';
       });
       s += '</g>';
     }
@@ -255,90 +349,75 @@
      Dos bloques que sólo tienen sentido acá: dónde cae tu puntaje, y cómo se
      reparte entre las 8 distancias. */
 
-  /* La barra: punto = tú, estrella = personal best, raya = el promedio de tu
-     banda de hándicap. El orden de lectura es ese: primero dónde estás,
-     después que ya estuviste mejor una vez, y recién después el grupo. Si
-     estás bajo el promedio del grupo, la estrella te recuerda que ya lo
-     hiciste mejor; eso es información, no castigo. */
-  function barraLab(actual, mejor, promedioBanda, nombreBanda, maximo) {
-    if (actual == null) return '';
-    var W = 350, H = 44, L = 8, R = 8;
-    function x(v) { return L + (Math.max(0, Math.min(maximo, v)) / maximo) * (W - L - R); }
+  /* 2026-12-05 · Acá vivía barraLab(), la barra "Dónde estás" con tu punto,
+     tu personal best y el promedio de tu banda de hándicap. Se fue: ese
+     promedio por banda no existe todavía, así que la barra mostraba un
+     punto, una estrella y una nota diciendo que faltaba el dato.
 
-    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" ' +
-            'aria-label="Tu puntaje dentro del rango posible">' +
-            '<line x1="' + L + '" y1="20" x2="' + (W - R) + '" y2="20" ' +
-              'stroke="#242424" stroke-width="5" stroke-linecap="round"/>';
-
-    if (promedioBanda != null) {
-      s += '<line x1="' + x(promedioBanda).toFixed(1) + '" y1="10" x2="' +
-             x(promedioBanda).toFixed(1) + '" y2="30" stroke="#5e5e5e" stroke-width="1.5"/>' +
-           '<text x="' + x(promedioBanda).toFixed(1) + '" y="41" text-anchor="middle" ' +
-             'font-family="Barlow Condensed" font-size="9" fill="#5e5e5e">' +
-             esc(nombreBanda || '') + '</text>';
-    }
-    if (mejor != null && mejor !== actual) {
-      var mx = x(mejor);
-      s += '<path d="M' + mx.toFixed(1) + ' 13 l2.6 5.3 5.9.5-4.5 3.9 1.4 5.8-5.4-3.1' +
-           '-5.4 3.1 1.4-5.8-4.5-3.9 5.9-.5z" fill="#D4C5A9"/>';
-    }
-    s += '<circle cx="' + x(actual).toFixed(1) + '" cy="20" r="7.5" fill="#2dd4bf"/>';
-    s += '</svg>';
-
-    var leyenda = '<span><i class="pt">\u25CF</i> t\u00fa ' + actual + '</span>';
-    if (mejor != null && mejor !== actual) {
-      leyenda += '<span><i class="st">\u2605</i> personal best ' + mejor + '</span>';
-    }
-    leyenda += promedioBanda != null
-      ? '<span><i>\u2502</i> tu banda ' + promedioBanda + '</span>'
-      : '<span class="falta">el promedio de tu banda todav\u00eda no existe</span>';
-
-    return '<div class="sec"><div class="sh">D\u00f3nde est\u00e1s</div>' +
-             '<div class="bench">' +
-               '<div class="bl"><span>0</span><span>' + maximo + '</span></div>' +
-               s +
-               '<div class="leg">' + leyenda + '</div>' +
-             '</div></div>';
-  }
+     El personal best no se perdió: pasó a la frase de arriba y a una
+     estrella dorada sobre su propio punto en el gráfico, que es donde el
+     mockup lo prometía y nunca se había construido. */
 
   /* El desglose por distancia. Lo más útil del test: es lo que dice qué
-     entrenar. La mejor y la peor se marcan con el color de su propia barra, no
-     con dos recuadros de texto aparte. */
-  function bloquesLab(test) {
-    if (!test || !test.bloques || !test.bloques.length) return '';
-    var porBloque = (Number(test.circuitos) || 2) * 3 * 3;   // bolas x 3 puntos
+     entrenar. La mejor y la peor se marcan con el color de su propia barra,
+     no con dos recuadros de texto aparte.
 
-    var vals = test.bloques.map(function (b) { return Number(b.puntos) || 0; });
+     Recibe la lista de tests que hay que promediar, y `uno` cuando el jugador
+     abrió un test concreto. El encabezado dice siempre de dónde salen los
+     números: sin eso, nadie sabe si está viendo un test o un promedio. */
+  function bloquesLab(tests, uno) {
+    var lista = (tests || []).filter(Boolean);
+    if (!lista.length) return '';
+
+    var bloques = M.bloquesPromedio(lista);
+    if (!bloques || !bloques.length) return '';
+
+    var circuitos = Number(lista[0].circuitos) || 2;
+    var porBloque = circuitos * 3 * 3;   // bolas x 3 puntos
+
+    var vals = bloques.map(function (b) { return Number(b.puntos) || 0; });
     var alto = Math.max.apply(null, vals), bajo = Math.min.apply(null, vals);
-    /* Si todos empatan no hay mejor ni peor que marcar: pintar uno al azar
+    /* Si todas empatan no hay mejor ni peor que marcar: pintar una al azar
        sería inventar una diferencia. */
     var marcar = alto !== bajo;
     var yaMejor = false, yaPeor = false;
 
-    var filas = test.bloques.map(function (b) {
+    var filas = bloques.map(function (b) {
       var v = Number(b.puntos) || 0;
       var cls = '';
       if (marcar && v === alto && !yaMejor) { cls = ' mejor'; yaMejor = true; }
       else if (marcar && v === bajo && !yaPeor) { cls = ' peor'; yaPeor = true; }
+      /* Un promedio lleva decimal; el puntaje de un test es entero. */
+      var txt = uno ? String(Math.round(v)) : (Math.round(v * 10) / 10).toFixed(1);
       return '<div class="tr' + cls + '">' +
                '<div class="d">' + esc(b.d) + (b.d === 'Drive' ? '' : ' y') + '</div>' +
                '<div class="barra"><i style="width:' +
                  ((v / porBloque) * 100).toFixed(0) + '%"></i></div>' +
-               '<div class="n">' + v + '</div>' +
+               '<div class="n">' + txt + '</div>' +
              '</div>';
     }).join('');
 
+    var deDonde = uno ? 'tu test del ' + dm(new Date(uno.fecha))
+                : (lista.length === 1 ? 'tu \u00fanico test'
+                   : 'promedio de tus ' + lista.length + ' tests');
+
+    /* Las condiciones son de UN test. Con el promedio no se muestran: el
+       lugar y el viento de uno no describen a los tres. */
     var cond = [];
-    if (test.lugar) cond.push(esc(test.lugar));
-    if (test.temperatura != null) cond.push(test.temperatura + ' \u00b0C');
-    if (test.viento_kmh != null) {
-      cond.push(test.viento_kmh + ' km/h' + (test.viento_dir ? ' ' + esc(test.viento_dir) : ''));
+    if (uno) {
+      if (uno.lugar) cond.push(esc(uno.lugar));
+      if (uno.temperatura != null) cond.push(uno.temperatura + ' \u00b0C');
+      if (uno.viento_kmh != null) {
+        cond.push(uno.viento_kmh + ' km/h' + (uno.viento_dir ? ' ' + esc(uno.viento_dir) : ''));
+      }
     }
 
     return '<div class="sec">' +
-             '<div class="sh">Por distancia <em>' + porBloque + ' m\u00e1ximo cada una</em></div>' +
+             '<div class="sh">Por distancia <em>' + esc(deDonde) + '</em></div>' +
              '<div class="tabla">' + filas + '</div>' +
-             (cond.length ? '<div class="aviso">' + cond.join(' \u00b7 ') + '</div>' : '') +
+             (cond.length ? '<div class="aviso">' + cond.join(' \u00b7 ') + '</div>'
+                          : '<div class="aviso">' + porBloque +
+                            ' puntos como m\u00e1ximo en cada distancia</div>') +
            '</div>';
   }
 
@@ -381,13 +460,13 @@
     if (m.fuente === 'labtest') {
       return '<div class="sec"><div class="exp">' +
                '<h3>\u00bfQu\u00e9 es el Lab Test?</h3>' +
-               '<p><b>Juego largo</b>: desde el tee y tus tiros a green. El juego ' +
-               'corto y el putt no entran.</p>' +
+               '<p><b>Driving y approach.</b></p>' +
                '<p>8 distancias, <b>3 bolas cada una, dos vueltas</b>: 48 bolas. ' +
                'Zona A vale 3 puntos, zona B vale 1, fuera 0. El m\u00e1ximo es 144.</p>' +
-               '<p>Se completa o no cuenta, y las distancias son <b>siempre las ' +
-               'mismas</b>: lo que importa no es el n\u00famero de un d\u00eda sino c\u00f3mo ' +
-               'cambia.</p>' +
+               /* 2026-12-05 \u00b7 Se fue el p\u00e1rrafo del "se completa o no cuenta".
+                  Esa regla la hace cumplir la hoja de captura, que no deja
+                  guardar a medias y lo explica en ese momento. Anunciarla por
+                  adelantado era contar la regla antes de que estorbara. */
              '</div></div>';
     }
     return '<div class="sec"><div class="exp">' +
@@ -455,7 +534,7 @@
 
   /* ═══ EL AVISO ═══ */
   function aviso(r) {
-    if (r.es_evento) return '';   // la frase ya dice cuántos tests hubo
+    if (r.es_promedio_tests) return '';   // la frase ya dice cuántos tests hubo
     var t = r.n + (r.n === 1 ? ' registro' : ' registros') + ' en el período';
     if (!r.comparable && r.valor != null) {
       t += ' · bajo ' + r.min_comparar + ' a cada lado no mostramos comparación';
@@ -469,9 +548,9 @@
     var m = M.metricaPorId(ESTADO.metrica) || M.METRICAS[0];
     var c = corte();
 
-    var r = M.resumen(DATOS, m, ESTADO.periodo, c);
-    var puntos = M.serie(DATOS, m, ESTADO.periodo, c);
-    var b = M.banda(DATOS, m, ESTADO.periodo, c);
+    var r = M.resumen(DATOS, m, ESTADO.periodo, c, ESTADO.atras);
+    var puntos = M.serie(DATOS, m, ESTADO.periodo, c, ESTADO.atras);
+    var b = M.banda(DATOS, m, ESTADO.periodo, c, ESTADO.atras);
 
     var donde = { SSC: 'Se anota al terminar un entrenamiento o una vuelta.',
                   Vuelta: 'Se anota al terminar una vuelta.',
@@ -490,30 +569,27 @@
                explicacion(m);
     } else if (m.fuente === 'labtest') {
       /* El Lab Test no tiene "c\u00f3mo se reparten": su desglose es por
-         distancia, que dice mucho m\u00e1s que un histograma de puntajes. */
-      var ultimo = puntos.length ? puntos[puntos.length - 1].test : null;
-      var mejor = null;
-      (DATOS.labtests || []).forEach(function (t) {
-        if (Number(t.circuitos) !== 2) return;
-        if (mejor == null || Number(t.total) > mejor) mejor = Number(t.total);
-      });
-      var banda = M.bandaDe(DATOS.handicap);
-      cuerpo = frase(m, r) + grafico(m, puntos, b) + aviso(r) +
-               barraLab(ultimo ? Number(ultimo.total) : r.valor, mejor,
-                        /* el promedio de la banda todav\u00eda no existe */ null,
-                        banda ? banda.nombre : null,
-                        ultimo ? Number(ultimo.maximo) : 144) +
-               bloquesLab(ultimo) +
+         distancia, que dice mucho m\u00e1s que un histograma de puntajes.
+
+         Dos modos, y el mismo armaz\u00f3n en los dos: el promedio del conjunto, o
+         UN test cuando el jugador toca su punto en el gr\u00e1fico. En el segundo
+         todo lo de la pantalla es de ese test \u2014 n\u00famero, barras, condiciones \u2014
+         para que nunca convivan dos cifras de cosas distintas. */
+      var uno = testElegido(r);
+      cuerpo = (uno ? '<button type="button" class="volver-prom" id="mTodos">' +
+                      '\u2190 Ver el promedio</button>' : '') +
+               frase(m, r, uno) + grafico(m, puntos, b, r) + aviso(r) +
+               bloquesLab(uno ? [uno] : (r.tests || []), uno) +
                explicacion(m);
     } else {
       cuerpo = frase(m, r) + grafico(m, puntos, b) + aviso(r) +
-               distribucion(M.distribucion(DATOS, m, ESTADO.periodo, c)) +
+               distribucion(M.distribucion(DATOS, m, ESTADO.periodo, c, ESTADO.atras)) +
                explicacion(m);
     }
 
     raiz.innerHTML =
       '<a class="volver" href="/es/dashboard.html">‹ Hoy</a>' +
-      selector() + cabecera(m, r) + cuerpo +
+      selector() + cabecera(m, r, m.fuente === 'labtest' ? testElegido(r) : null) + cuerpo +
       '<div id="mMejorar"></div>';
 
     cablear();
@@ -531,6 +607,7 @@
       ESTADO.metrica = this.value;
       ESTADO.periodo = periodoPorDefecto(ESTADO.metrica);
       ESTADO.atras = 0;
+      ESTADO.test = null;
       guardarURL();
       pintar();
     };
@@ -540,15 +617,33 @@
       var b = e.target.closest('button[data-p]'); if (!b) return;
       ESTADO.periodo = b.getAttribute('data-p');
       ESTADO.atras = 0;
+      ESTADO.test = null;
       guardarURL();
       pintar();
     };
 
+    /* 2026-12-05 · Tocar un punto abre ESE test: la pantalla entera cambia,
+       no sólo las barras. Si cambiaran sólo las barras, arriba quedaría el
+       promedio y abajo un test, que es la incoherencia que vinimos a sacar. */
+    var raiz = $('app');
+    if (raiz) raiz.addEventListener('click', function (e) {
+      var pt = e.target.closest('.mpunto');
+      if (pt) {
+        var f = pt.getAttribute('data-f');
+        /* Tocar el que ya está abierto lo cierra: la misma tecla para ir y
+           volver, sin tener que buscar el chip. */
+        ESTADO.test = (String(ESTADO.test) === String(f)) ? null : f;
+        pintar();
+        return;
+      }
+      if (e.target.closest('#mTodos')) { ESTADO.test = null; pintar(); }
+    });
+
     var a = $('mAtras');
-    if (a) a.onclick = function () { ESTADO.atras++; pintar(); };
+    if (a) a.onclick = function () { ESTADO.atras++; ESTADO.test = null; pintar(); };
     var d = $('mAdelante');
     if (d) d.onclick = function () {
-      if (ESTADO.atras > 0) { ESTADO.atras--; pintar(); }
+      if (ESTADO.atras > 0) { ESTADO.atras--; ESTADO.test = null; pintar(); }
     };
   }
 
@@ -559,7 +654,7 @@
      la vista de mes lo normal es no ver ninguno. */
   function periodoPorDefecto(id) {
     var m = M.metricaPorId(id);
-    return (m && m.fuente === 'labtest') ? 'ano' : 'mes';
+    return M.periodoPorId(null, m).id;
   }
 
   function leerURL() {
@@ -568,7 +663,11 @@
     if (m && M.metricaPorId(m)) ESTADO.metrica = m;
     ESTADO.periodo = periodoPorDefecto(ESTADO.metrica);
     var p = q.get('p');
-    if (p && M.periodoPorId(p).id === p) ESTADO.periodo = p;
+    if (p && M.periodoPorId(p, M.metricaPorId(ESTADO.metrica)).id === p) ESTADO.periodo = p;
+    /* ?t=<fecha> abre ese test de entrada: es cómo aterriza el jugador después
+       de anotar uno. */
+    var t = q.get('t');
+    if (t) ESTADO.test = t;
   }
   function guardarURL() {
     try {

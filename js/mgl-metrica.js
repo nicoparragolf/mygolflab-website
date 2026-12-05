@@ -112,26 +112,43 @@
     return null;
   }
 
-  /* Los períodos del selector.
+  /* Los períodos del selector, en dos sabores.
 
-     2026-12-04 · Semana, Mes, Año, en reemplazo de Mes / 6M / Año. Quien
-     entrena tres veces por semana quiere ver cómo le fue ESTA semana, y en la
-     vista de mes esas tres sesiones son tres puntos pegados al borde derecho.
-     Quien entrena una vez por semana no va a usar el filtro de semana, pero no
-     le estorba: por defecto se abre en Mes. */
+     2026-12-04 · Para lo que se anota seguido — la SSC, las vueltas — el
+     filtro cuenta días: Semana, Mes, Año. Quien entrena tres veces por semana
+     quiere ver cómo le fue ESTA semana.
+
+     2026-12-05 · Para el Lab Test cuenta TESTS, no días. Un test se hace una
+     vez al mes, así que con el filtro de días la semana no tiene ninguno, el
+     mes tiene uno — o sea, no hay promedio que sacar — y el año tiene doce,
+     que promediados esconden un año entero de mejora. Un test es un evento, y
+     los eventos se cuentan: uno no dice "mis tests de la última semana", dice
+     "mis últimos tres". */
   var PERIODOS = [
     { id: 'semana', nombre: 'Semana', dias: 7 },
     { id: 'mes',    nombre: 'Mes',    dias: 30 },
     { id: 'ano',    nombre: 'A\u00f1o',   dias: 365 }
   ];
 
+  var PERIODOS_TEST = [
+    { id: 'u3',    nombre: '\u00daltimos 3', cuantos: 3 },
+    { id: 'u6',    nombre: '\u00daltimos 6', cuantos: 6 },
+    { id: 'todos', nombre: 'Todos',      cuantos: 0 }   // 0 = sin tope
+  ];
+
+  function porCantidad(m) { return !!m && m.fuente === 'labtest'; }
+
+  function periodosDe(m) { return porCantidad(m) ? PERIODOS_TEST : PERIODOS; }
+
   function metricaPorId(id) {
     for (var i = 0; i < METRICAS.length; i++) if (METRICAS[i].id === id) return METRICAS[i];
     return null;
   }
-  function periodoPorId(id) {
-    for (var i = 0; i < PERIODOS.length; i++) if (PERIODOS[i].id === id) return PERIODOS[i];
-    return PERIODOS[0];
+  function periodoPorId(id, m) {
+    var lista = periodosDe(m);
+    for (var i = 0; i < lista.length; i++) if (lista[i].id === id) return lista[i];
+    /* El Lab Test abre en "\u00faltimos 3"; las dem\u00e1s, en Mes. */
+    return porCantidad(m) ? lista[0] : lista[1];
   }
 
   /* ═══ LA CARGA ═══ */
@@ -241,9 +258,10 @@
     lista.forEach(function (x) {
       var d = x.fecha;
       var k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
-      if (!dias[k]) { dias[k] = { suma: 0, n: 0, fecha: d }; orden.push(k); }
+      if (!dias[k]) { dias[k] = { suma: 0, n: 0, fecha: d, tests: [] }; orden.push(k); }
       dias[k].suma += x.valor;
       dias[k].n++;
+      if (x.test) dias[k].tests.push(x.test);
       /* La fecha del punto es la del último registro del día, no la del
          primero: así el punto de hoy queda donde está el jugador ahora. */
       if (d > dias[k].fecha) dias[k].fecha = d;
@@ -251,7 +269,10 @@
     return orden.map(function (k) {
       return { fecha: dias[k].fecha,
                valor: Math.round((dias[k].suma / dias[k].n) * 10) / 10,
-               cuantos: dias[k].n };
+               cuantos: dias[k].n,
+               /* Los tests de ese día, para poder abrirlos al tocar el punto.
+                  Vacío en la SSC, que no tiene nada que abrir. */
+               tests: dias[k].tests };
     }).sort(function (a, b) { return a.fecha - b.fecha; });
   }
 
@@ -269,28 +290,68 @@
      días sobre una ventana de 6 semanas, así que en una semana de datos los
      pesos son casi iguales y la línea salía quieta aunque el jugador hubiera
      pasado de 9 a 5. */
-  function serie(datos, m, periodo, corte) {
-    var p = periodoPorId(periodo);
+  /* El conjunto de datos del período elegido, y el conjunto del período
+     anterior para poder comparar. Una sola puerta: antes cada función
+     calculaba su propia ventana y era cuestión de tiempo que dos de ellas
+     calcularan ventanas distintas sin que nadie se enterara.
+
+     `atras` corre la ventana hacia el pasado, que es lo que hacen las flechas
+     ‹ › de la pantalla.
+
+     Por días: una ventana de fechas.
+     Por cantidad: los últimos N, sin importar cuándo fueron. */
+  function conjunto(datos, m, periodo, corte, atras) {
+    var p = periodoPorId(periodo, m);
     var hasta = new Date(corte || Date.now());
-    var desde = new Date(hasta.getTime() - p.dias * 86400000);
-    /* La SSC se junta por d\u00eda; un test es un evento y ya es uno por d\u00eda. */
-    var lista = crudos(datos, m, desde, hasta);
-    return m.fuente === 'ssc' ? porDia(lista)
-         : lista.map(function (x) {
-             return { fecha: x.fecha, valor: x.valor, test: x.test };
-           });
+    atras = atras || 0;
+
+    if (!porCantidad(m)) {
+      var paso = p.dias * 86400000;
+      var fin = new Date(hasta.getTime() - atras * paso);
+      var ini = new Date(fin.getTime() - paso);
+      return {
+        periodo: p,
+        ahora: crudos(datos, m, ini, fin),
+        antes: crudos(datos, m, new Date(ini.getTime() - paso), ini),
+        desde: ini, hasta: fin
+      };
+    }
+
+    /* Todos los que existen hasta el corte, del más viejo al más nuevo. */
+    var todos = crudos(datos, m, new Date(0), hasta);
+    var n = p.cuantos || todos.length;
+    var corta = todos.length - atras * n;
+    var ahora = corta <= 0 ? [] : todos.slice(Math.max(0, corta - n), corta);
+    var antes = corta - n <= 0 ? []
+              : todos.slice(Math.max(0, corta - n * 2), corta - n);
+
+    return {
+      periodo: p, ahora: ahora, antes: antes,
+      /* El rango de fechas es el que ocupan esos tests, no una ventana fija:
+         "\u00faltimos 3" puede ser tres meses o tres semanas. */
+      desde: ahora.length ? ahora[0].fecha : hasta,
+      hasta: ahora.length ? ahora[ahora.length - 1].fecha : hasta
+    };
+  }
+
+  function serie(datos, m, periodo, corte, atras) {
+    var c = conjunto(datos, m, periodo, corte, atras);
+    /* 2026-12-05 · El Lab Test también se junta por día. Si hiciste dos el
+       mismo día, el punto es el promedio de los dos: dos puntos en la misma
+       vertical no son movimiento en el tiempo. Los tests del día quedan
+       guardados en el punto, para poder abrirlos al tocarlo. */
+    if (m.fuente === 'ssc' || m.fuente === 'labtest') return porDia(c.ahora);
+    return c.ahora.map(function (x) {
+      return { fecha: x.fecha, valor: x.valor };
+    });
   }
 
   /* ═══ EL RESUMEN ═══
      El promedio del período y el del período anterior, para el delta. */
-  function resumen(datos, m, periodo, corte) {
-    var p = periodoPorId(periodo);
-    var hasta = new Date(corte || Date.now());
-    var desde = new Date(hasta.getTime() - p.dias * 86400000);
-    var antesDesde = new Date(desde.getTime() - p.dias * 86400000);
-
-    var ahora = crudos(datos, m, desde, hasta);
-    var antes = crudos(datos, m, antesDesde, desde);
+  function resumen(datos, m, periodo, corte, atras) {
+    var c = conjunto(datos, m, periodo, corte, atras);
+    var ahora = c.ahora, antes = c.antes;
+    var desde = c.desde, hasta = c.hasta;
 
     function prom(lista) {
       if (!lista.length) return null;
@@ -299,24 +360,52 @@
       return Math.round((s / lista.length) * 10) / 10;
     }
 
-    /* 2026-12-04 · Un test no se promedia: se compara con el anterior.
-       Haces uno al mes, así que "el promedio de tus tests del año" no es una
-       pregunta que nadie se haga; la pregunta es "¿mejoré desde la última
-       vez?". Con una vuelta es distinto: juegas muchas y el promedio del
-       período sí dice algo. */
+    /* 2026-12-05 · El Lab Test se mira como la SSC: el número grande es el
+       PROMEDIO del conjunto elegido, y la variación es tu último test contra
+       ese promedio.
+
+       Antes el número era el último test y las barras promediaban: dos cosas
+       distintas en la misma pantalla, y al sumar las barras no daba el número
+       de arriba. Ahora los dos salen del mismo conjunto, así que cuadran
+       siempre.
+
+       Y la flecha sigue el mismo criterio que la de Hoy: lo reciente contra la
+       línea base que está al lado. Comparar contra los 3 tests anteriores
+       habría necesitado 6 tests — medio año haciendo uno al mes — antes de
+       ver la primera flecha. */
     if (m.fuente === 'labtest') {
+      var prom3 = prom(ahora);
       var ult = ahora.length ? ahora[ahora.length - 1] : null;
-      var prv = ahora.length > 1 ? ahora[ahora.length - 2]
-              : (antes.length ? antes[antes.length - 1] : null);
+      var dif = (prom3 != null && ult)
+              ? Math.round((ult.valor - prom3) * 10) / 10 : null;
+      /* El personal best se busca en TODOS los tests, no sólo en los del
+         conjunto: tu mejor marca es tu mejor marca aunque la hayas hecho hace
+         un año. Es justo el dato que consuela cuando vienes bajo tu promedio. */
+      var mejor = null, mejorFecha = null;
+      (datos.labtests || []).forEach(function (t) {
+        if (Number(t.circuitos) !== 2) return;
+        if (mejor == null || Number(t.total) > mejor) {
+          mejor = Number(t.total); mejorFecha = t.fecha;
+        }
+      });
+
       return {
-        valor: ult ? ult.valor : null,
-        anterior: prv ? prv.valor : null,
+        valor: prom3,
+        mejor: mejor,
+        mejor_fecha: mejorFecha,
+        /* El último test, que es lo que la flecha compara con el promedio. */
+        ultimo: ult ? ult.valor : null,
+        ultimo_test: ult ? ult.test : null,
+        anterior: prom3,
         n: ahora.length, n_antes: antes.length,
-        comparable: !!(ult && prv),
-        delta: (ult && prv) ? Math.round((ult.valor - prv.valor) * 10) / 10 : null,
-        mejora: (ult && prv) ? ult.valor > prv.valor : null,
+        /* Con un solo test no hay flecha: sería compararlo consigo mismo. */
+        comparable: ahora.length > 1 && dif != null,
+        delta: ahora.length > 1 ? dif : null,
+        mejora: (ahora.length > 1 && dif != null) ? dif > 0 : null,
         por_registros: false,
-        es_evento: true,
+        es_promedio_tests: true,
+        /* Los tests del conjunto, para las barras y para el personal best. */
+        tests: ahora.map(function (x) { return x.test; }),
         desde: desde, hasta: hasta, min_comparar: 1
       };
     }
@@ -384,11 +473,8 @@
      Cómo se reparten los registros, no sólo su promedio. Dos jugadores con
      6.2 de promedio pueden ser uno que siempre anda en 6 y otro que alterna
      9 y 3, y el segundo tiene un problema que el promedio esconde. */
-  function distribucion(datos, m, periodo, corte) {
-    var p = periodoPorId(periodo);
-    var hasta = new Date(corte || Date.now());
-    var desde = new Date(hasta.getTime() - p.dias * 86400000);
-    var lista = crudos(datos, m, desde, hasta);
+  function distribucion(datos, m, periodo, corte, atras) {
+    var lista = conjunto(datos, m, periodo, corte, atras).ahora;
 
     if (m.fuente !== 'ssc') return null;   // sólo tiene sentido en una escala fija
 
@@ -409,14 +495,12 @@
      El 25% y el 75% de los registros del período: dentro de esa banda está la
      mitad central de lo que le pasa al jugador. Sirve para que la línea no se
      lea como si cada subida y bajada significara algo. */
-  function banda(datos, m, periodo, corte) {
-    var p = periodoPorId(periodo);
-    var hasta = new Date(corte || Date.now());
-    var desde = new Date(hasta.getTime() - p.dias * 86400000);
+  function banda(datos, m, periodo, corte, atras) {
     /* Por día, igual que la línea: si la banda midiera los registros sueltos
        y la línea los días, el "rango habitual" sería de otra cosa que lo
        dibujado encima. */
-    var vs = porDia(crudos(datos, m, desde, hasta)).map(function (x) { return x.valor; });
+    var vs = porDia(conjunto(datos, m, periodo, corte, atras).ahora)
+               .map(function (x) { return x.valor; });
     if (vs.length < MIN_COMPARAR) return null;
     vs.sort(function (a, b) { return a - b; });
     function cuantil(q) {
@@ -427,16 +511,48 @@
     return { bajo: cuantil(0.25), alto: cuantil(0.75) };
   }
 
+  /* El promedio por distancia de un conjunto de tests.
+
+     2026-12-05 · Las barras promedian los mismos tests que el número grande.
+     Un test son 6 bolas por distancia, que es muy poca muestra: una ráfaga
+     cruzada a 150 y ese bloque marca 2 de 18 sin que signifique nada. Tres
+     tests son 18 bolas por distancia, que ya aguanta una conclusión.
+
+     Y promediando el mismo conjunto, la suma de las barras da el número de
+     arriba. Si el número fuera el último test y las barras promediaran,
+     serían dos cifras distintas en la misma pantalla sin forma de saber cuál
+     creer. */
+  function bloquesPromedio(tests) {
+    var lista = (tests || []).filter(Boolean);
+    if (!lista.length) return null;
+
+    var suma = {}, orden = [], zonas = {};
+    lista.forEach(function (t) {
+      (t.bloques || []).forEach(function (b) {
+        if (suma[b.d] == null) { suma[b.d] = 0; orden.push(b.d); zonas[b.d] = b; }
+        suma[b.d] += Number(b.puntos) || 0;
+      });
+    });
+
+    return orden.map(function (d) {
+      return { d: d, zona_a: zonas[d].zona_a, zona_b: zonas[d].zona_b,
+               puntos: Math.round((suma[d] / lista.length) * 10) / 10 };
+    });
+  }
+
   window.MGL_METRICA = {
     VERSION: VERSION,
     METRICAS: METRICAS,
     PERIODOS: PERIODOS,
+    PERIODOS_TEST: PERIODOS_TEST,
     MIN_COMPARAR: MIN_COMPARAR,
     cargar: cargar,
     error: function () { return ULTIMO_ERROR; },
     LAB_DISTANCIAS: LAB_DISTANCIAS,
     LAB_BANDAS: LAB_BANDAS,
     bandaDe: bandaDe,
+    periodosDe: periodosDe,
+    bloquesPromedio: bloquesPromedio,
     metricaPorId: metricaPorId,
     periodoPorId: periodoPorId,
     serie: serie,
