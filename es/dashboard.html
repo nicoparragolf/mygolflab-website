@@ -633,6 +633,9 @@
 <script src="/js/mgl-focos.js"></script>
 <script src="/js/mgl-sesiones.js"></script>
 <script src="/js/mgl-sesion-ui.js"></script>
+<script src="/js/mgl-metrica.js"></script>
+<script src="/js/mgl-labtest.js"></script>
+<script src="/js/mgl-labtest-ui.js"></script>
 <script src="/js/mgl-marco-app.js"></script>
 <script src="/js/mgl-dash-datos.js"></script>
 <script>
@@ -745,6 +748,8 @@ function pintarHoy(d) {
              '<button id="btnYaEntrene">Ya entrené</button>' +
              '<span class="sep">·</span>' +
              '<button id="btnYaJugue">Ya jugué</button>' +
+             '<span class="sep">·</span>' +
+             '<button id="btnLabTest">Lab Test</button>' +
            '</div>' +
          '</div>';
     $('bloqueHoy').innerHTML = h;
@@ -793,6 +798,8 @@ function pintarHoy(d) {
              '<button id="btnYaEntrene">Ya entrené</button>' +
              '<span class="sep">·</span>' +
              '<button id="btnYaJugue">Ya jugué</button>' +
+             '<span class="sep">·</span>' +
+             '<button id="btnLabTest">Lab Test</button>' +
            '</div>' +
      '</div>';
 
@@ -1170,6 +1177,17 @@ function cablearSesion() {
   if (cer) cer.onclick = function () { UI.cierre(); };
   var ya = $('btnYaEntrene');
   if (ya) ya.onclick = function () { UI.registro({ modo: 'entrenamiento' }); };
+  /* 2026-12-05 · El Lab Test vuelve a esta fila, junto a las otras dos
+     cosas que un jugador pudo haber hecho. Y abre la CAPTURA, no la
+     pantalla de lectura: un botón que se ve igual que los de al lado
+     tiene que hacer lo mismo que ellos — anotar algo que ya pasó. La
+     puerta a la pantalla de lectura es la línea de más abajo. */
+  var lab = $('btnLabTest');
+  if (lab) lab.onclick = function () {
+    if (window.MGL_LABTEST_UI) window.MGL_LABTEST_UI.abrir();
+    else location.href = '/es/metrica.html?m=labtest&p=ano';
+  };
+
   var jug = $('btnYaJugue');
   if (jug) jug.onclick = function () { UI.registro({ modo: 'vuelta' }); };
   var rssc = $('btnRegistrarSSC');

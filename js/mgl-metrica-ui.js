@@ -479,9 +479,15 @@
 
     var cuerpo;
     if (r.valor == null && !puntos.length) {
+      /* 2026-12-05 · La explicación también va en el vacío, y sobre todo
+         acá. Antes sólo se dibujaba cuando había datos, así que quien
+         entraba por primera vez — que es justo el que no sabe qué es esto —
+         veía una pantalla diciéndole que no tenía registros de algo que
+         nunca le explicaron. */
       cuerpo = '<div class="vacio">Todav\u00eda no hay registros de ' +
                esc(m.grupo + ' \u00b7 ' + m.sub) + ' en este per\u00edodo.<br>' +
-               (donde[m.grupo] || '') + '</div>';
+               (donde[m.grupo] || '') + '</div>' +
+               explicacion(m);
     } else if (m.fuente === 'labtest') {
       /* El Lab Test no tiene "c\u00f3mo se reparten": su desglose es por
          distancia, que dice mucho m\u00e1s que un histograma de puntajes. */
@@ -523,6 +529,7 @@
     var sel = $('mSel');
     if (sel) sel.onchange = function () {
       ESTADO.metrica = this.value;
+      ESTADO.periodo = periodoPorDefecto(ESTADO.metrica);
       ESTADO.atras = 0;
       guardarURL();
       pintar();
@@ -547,10 +554,19 @@
 
   /* La métrica vive en la URL para que desde Hoy se pueda abrir directo el
      área que se tocó, y para que el jugador pueda guardar la dirección. */
+  /* Qué período abre cada métrica. La SSC se anota varias veces por semana y
+     el mes es la vista natural; un Lab Test se hace una vez al mes, así que en
+     la vista de mes lo normal es no ver ninguno. */
+  function periodoPorDefecto(id) {
+    var m = M.metricaPorId(id);
+    return (m && m.fuente === 'labtest') ? 'ano' : 'mes';
+  }
+
   function leerURL() {
     var q = new URLSearchParams(location.search);
     var m = q.get('m');
     if (m && M.metricaPorId(m)) ESTADO.metrica = m;
+    ESTADO.periodo = periodoPorDefecto(ESTADO.metrica);
     var p = q.get('p');
     if (p && M.periodoPorId(p).id === p) ESTADO.periodo = p;
   }

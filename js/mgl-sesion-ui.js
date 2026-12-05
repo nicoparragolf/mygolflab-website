@@ -1137,6 +1137,21 @@
     cerrar: cerrarHoja,
     alTerminar: function (fn) { AL_TERMINAR = fn; },
     /* puras, para probarlas */
-    _fecha: fecha
+    _fecha: fecha,
+
+    /* 2026-12-05 · La hoja, para que otros módulos abran una igual en vez de
+       inventarse la suya. La captura del Lab Test vive en mgl-labtest-ui.js
+       porque es larga, pero tiene que verse y cerrarse exactamente como las
+       demás: mismo fondo, mismo Escape, mismo botón de error. */
+    _hoja: {
+      abrir: abrirHoja,
+      cerrar: cerrarHoja,
+      horas: cablearHoras,
+      rueda: cablearRueda,
+      hhmm: hhmm,
+      fecha: fecha,
+      mal: mostrarMal,
+      esc: esc
+    }
   };
 })();
