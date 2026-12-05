@@ -10,10 +10,13 @@ vm.runInContext(fs.readFileSync('./js/mgl-dash-datos.js', 'utf8'), sandbox);
 /* mgl-metrica.js lee el promedio de la SSC desde MGL_DASH, así que va
    después y en el mismo sandbox. */
 vm.runInContext(fs.readFileSync('./js/mgl-metrica.js', 'utf8'), sandbox);
+/* mgl-labtest.js lee las distancias desde MGL_METRICA, así que va después. */
+vm.runInContext(fs.readFileSync('./js/mgl-labtest.js', 'utf8'), sandbox);
 
 const D = sandbox.window.MGL_DASH;
 const U = sandbox.window.MGL_MOTOR.umbrales;
 const MET = sandbox.window.MGL_METRICA;
+const LAB = sandbox.window.MGL_LABTEST;
 
 let pasaron = 0, fallaron = 0;
 function ok(n, c, d) { if (c) { pasaron++; console.log('  ✅ ' + n); } else { fallaron++; console.log('  ❌ ' + n + (d ? '  → ' + d : '')); } }
@@ -484,6 +487,31 @@ console.log('\n── 9 · estados de madurez ──');
   ok('el mini lab test no se mezcla con el completo',
      M.serie(conMini, m, 'ano').length === 3,
      String(M.serie(conMini, m, 'ano').length));
+}
+
+/* 2026-12-05 · El puntaje del Lab Test. */
+{
+  console.log('\n── el puntaje del Lab Test ──');
+
+  ok('zona A vale 3 y zona B vale 1', LAB.PUNTOS_A === 3 && LAB.PUNTOS_B === 1);
+  ok('6 bolas por bloque en el completo', LAB.bolasPorBloque(2) === 6);
+  ok('3 en el mini', LAB.bolasPorBloque(1) === 3);
+  ok('el máximo del completo es 144', LAB.maximoDe(2) === 144, String(LAB.maximoDe(2)));
+  ok('y el del mini es 72', LAB.maximoDe(1) === 72, String(LAB.maximoDe(1)));
+
+  ok('3 en A y 2 en B son 11', LAB.puntosDeBloque(3, 2) === 11);
+  ok('todo fuera es 0', LAB.puntosDeBloque(0, 0) === 0);
+  ok('las 6 en zona A son 18, el tope del bloque', LAB.puntosDeBloque(6, 0) === 18);
+
+  const perfecto = LAB.distancias().map(d => ({ d: d.d, a: 6, b: 0 }));
+  ok('las 48 en zona A dan el máximo', LAB.totalDe(perfecto) === 144,
+     String(LAB.totalDe(perfecto)));
+
+  /* no puede haber más bolas en zona que bolas tiradas */
+  ok('no avisa cuando cuadra', LAB.revisar([{ d: '50', a: 4, b: 2 }], 2).length === 0);
+  ok('avisa cuando se pasa', LAB.revisar([{ d: '50', a: 5, b: 2 }], 2).join() === '50');
+  ok('y en el mini el tope es la mitad',
+     LAB.revisar([{ d: '50', a: 2, b: 2 }], 1).join() === '50');
 }
 
 console.log('\n════════════════════════════════════════');

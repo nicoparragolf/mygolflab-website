@@ -289,8 +289,44 @@ const ok = (n, c, d) => {
   {
     const p = await abrir('dashboard');
     const bs = await p.$$eval('.yaentrene button', ns => ns.map(b => b.textContent.trim()));
-    ok('ofrece las dos', bs.join(' | ') === 'Ya entren\u00e9 | Ya jugu\u00e9', bs.join(' | '));
-    ok('y ya no ofrece Combine', !(await p.$('#btnCombine')));
+    ok('ofrece las tres', bs.join(' | ') === 'Ya entren\u00e9 | Ya jugu\u00e9 | Lab Test',
+       bs.join(' | '));
+    ok('con el nombre nuevo, no "Combine"', !(await p.$('#btnCombine')));
+
+    /* 2026-12-05 · El botón abre la CAPTURA, no la pantalla de lectura: se
+       ve igual que los de al lado, así que hace lo mismo que ellos. */
+    await p.click('#btnLabTest');
+    await p.waitForTimeout(500);
+    ok('el botón abre la captura', (await p.textContent('.mgs h3')).trim() === 'Lab Test');
+    ok('con las 8 distancias', (await p.$$eval('.mlb-tr', ns => ns.length)) === 8);
+    ok('dos números por distancia, no 48 casillas',
+       (await p.$$eval('.mlb-n', ns => ns.length)) === 16);
+    ok('y un total en vivo', (await p.textContent('#mlbTotal')) === '0');
+
+    /* 3 en zona A y 2 en B son 3x3 + 2x1 = 11 */
+    await p.fill('.mlb-n[data-z="a"][data-i="0"]', '3');
+    await p.fill('.mlb-n[data-z="b"][data-i="0"]', '2');
+    await p.waitForTimeout(200);
+    ok('el bloque vale 3 por zona A y 1 por zona B',
+       (await p.textContent('.mlb-p[data-p="0"]')) === '11',
+       await p.textContent('.mlb-p[data-p="0"]'));
+    ok('y el total lo suma', (await p.textContent('#mlbTotal')) === '11');
+
+    await p.fill('.mlb-n[data-z="a"][data-i="0"]', '5');
+    await p.waitForTimeout(200);
+    ok('avisa si se pasa de las 6 bolas del bloque',
+       await p.$eval('.mlb-n[data-z="a"][data-i="0"]', n => n.classList.contains('mal')));
+
+    /* el test se completa o no cuenta */
+    await p.fill('.mlb-n[data-z="a"][data-i="0"]', '3');
+    await p.click('#mlbOk');
+    await p.waitForTimeout(350);
+    ok('no deja guardarlo a medias',
+       /falta anotar 7/i.test(await p.textContent('.mgs-mal')),
+       await p.textContent('.mgs-mal'));
+
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(250);
 
     /* la puerta al Lab Test vive bajo la SSC */
     const lt = await p.$('.labtest');

@@ -15,6 +15,9 @@
 <script src="/js/auth-guard.js" data-require="login"></script>
 <script src="/js/mgl-sesiones.js"></script>
 <script src="/js/mgl-sesion-ui.js"></script>
+<script src="/js/mgl-metrica.js"></script>
+<script src="/js/mgl-labtest.js"></script>
+<script src="/js/mgl-labtest-ui.js"></script>
 
 <!-- PDF export -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -419,9 +422,64 @@ header { position:fixed; top:0; left:0; right:0; z-index:1000; height:var(--nav-
   </div></div>
 </section>
 
+<style>
+/* 2026-12-05 · El recuadro del Lab Test en MyLab. Usa las variables de la
+   página para no traer una paleta propia. */
+.labtest-caja{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap;
+  background:var(--bg-card);border:1px solid var(--border);
+  border-radius:16px;padding:22px}
+.labtest-txt{flex:1;min-width:260px}
+.labtest-eyebrow{font-family:'Barlow Condensed',sans-serif;font-weight:700;
+  font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--teal);margin-bottom:7px}
+.labtest-caja h3{font-family:'Barlow Condensed',sans-serif;font-weight:700;
+  font-size:23px;letter-spacing:.01em;margin:0 0 9px}
+.labtest-caja p{font-size:14px;line-height:1.6;color:var(--text-muted);margin:0 0 8px}
+.labtest-fino{font-size:12.5px;color:var(--text-faint)}
+.labtest-acciones{display:flex;flex-direction:column;gap:9px;min-width:210px}
+.labtest-ok{background:var(--teal);color:#07201d;border:none;cursor:pointer;
+  border-radius:11px;padding:13px 18px;min-height:46px;
+  font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;
+  letter-spacing:.07em;text-transform:uppercase}
+.labtest-ok:hover{filter:brightness(1.08)}
+.labtest-sec{display:block;text-align:center;text-decoration:none;
+  border:1px solid var(--border-mid);color:var(--text-muted);
+  border-radius:11px;padding:13px 18px;min-height:46px;box-sizing:border-box;
+  font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;
+  letter-spacing:.07em;text-transform:uppercase}
+.labtest-sec:hover{color:var(--text);border-color:var(--border-hover)}
+@media(max-width:620px){.labtest-acciones{width:100%}}
+</style>
+
 <!-- BARRA DE LA SESIÓN · aparece si hay una abierta, o invita a empezar -->
 <section class="section" style="padding-top:0">
   <div class="wrap"><div id="mglBarraSesion"></div></div>
+</section>
+
+<!-- LAB TEST
+     2026-12-05 · Esta es la casa del Lab Test, no el dashboard. Quedó decidido
+     en el chat: el test vive en MyLab, junto a los drills y sus récords, porque
+     es rendimiento; el dashboard sólo tiene un atajo.
+     Dos puertas, y distintas a propósito: una para hacerlo y otra para ver cómo
+     vas. Un solo botón obligaría a elegir cuál de las dos cosas significa. -->
+<section class="section" style="padding-top:0">
+  <div class="wrap">
+    <div class="labtest-caja">
+      <div class="labtest-txt">
+        <div class="labtest-eyebrow">Lab Test</div>
+        <h3>Mide tu juego largo</h3>
+        <p>8 distancias, 48 bolas, una hora. Cada bola suma según qué tan cerca
+        quede: 3 puntos en la zona chica, 1 en la grande. Máximo 144.</p>
+        <p class="labtest-fino">Los drills te dicen cómo vas en una cosa. El Lab
+        Test te dice cómo va tu juego largo entero, con el mismo formato siempre,
+        para que dos tests se puedan comparar.</p>
+      </div>
+      <div class="labtest-acciones">
+        <button type="button" id="btnHacerLabTest" class="labtest-ok">Anotar un Lab Test</button>
+        <a class="labtest-sec" href="/es/metrica.html?m=labtest&amp;p=ano">Ver mis resultados</a>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- BIBLIOTECA -->
@@ -1187,6 +1245,17 @@ async function pintarBarraSesion(){
 
 <!-- El marco de la aplicación: header, pestañas y menú del perfil.
      Una sola copia para las seis páginas; antes cada una llevaba la suya. -->
+<script>
+/* 2026-12-05 · La puerta del Lab Test desde MyLab. */
+(function () {
+  var b = document.getElementById('btnHacerLabTest');
+  if (!b) return;
+  b.addEventListener('click', function () {
+    if (window.MGL_LABTEST_UI) window.MGL_LABTEST_UI.abrir();
+    else location.href = '/es/metrica.html?m=labtest&p=ano';
+  });
+})();
+</script>
 <script src="/js/mgl-marco-app.js"></script>
 </body>
 </html>
